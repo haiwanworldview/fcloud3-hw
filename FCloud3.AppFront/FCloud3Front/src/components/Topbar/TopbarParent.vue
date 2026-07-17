@@ -29,13 +29,13 @@ function toggleFold(){
 <template>
 <div class="topbarParent">
     <div class="logo" @click="router.push('/')">
-        <img src="/fcloud.svg" alt="fcloudLogo" />
+        <img src="/hw.png" alt="fcloudLogo" />
         <div class="logoText">
             <div class="logoText1">
-                FicCloud
+                海岏世界观
             </div>
             <div class="logoText2">
-                架空世界云
+                Haiwan WorldView
             </div>
         </div>
     </div>
@@ -66,7 +66,7 @@ function toggleFold(){
     top:-1px;right: -1px;
 }
 .logo{
-    width: 130px;
+    width: 140px;
     height: 42px;
     position: absolute;
     left: 10px;
@@ -91,8 +91,6 @@ function toggleFold(){
         }
         .logoText2{
             font-size: 10px;
-            letter-spacing: 4px;
-            padding-left: 4px;
         }
     }
 }
@@ -155,7 +153,7 @@ function toggleFold(){
 
 .topbarHori{
     display: none;
-    margin-left: 140px;
+    margin-left: 155px;
 }
 @media screen and (min-width: 600px){
     .foldBtn{

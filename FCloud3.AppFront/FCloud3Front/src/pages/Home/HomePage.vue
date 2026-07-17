@@ -33,10 +33,7 @@ onMounted(async()=>{
     <div class="welcome">
         {{ guideInfo.welcome }}
         <RouterLink v-if="introPathName" :to="jumpToViewWikiRoute(introPathName)">平台介绍</RouterLink>
-        -
-        <a href="http://wiki.jowei19.com/#/w/mermaid-latex-code" style="color:green">最新高级功能</a>
-        - 
-        <a href="/#/Fork" style="background: linear-gradient(90deg, cornflowerblue, #4ecdc4);background-clip: text;color: transparent;font-weight: bold;">搭建自有私服</a>
+        <p style="color:palevioletred">请注意，当前域名为临时域名，几天或几周后会搬迁，请勿分享或保存链接，仅进行创作</p>
     </div>
     <div class="search">
         <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'"></Search>
