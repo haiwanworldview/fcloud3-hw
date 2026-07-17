@@ -13,40 +13,49 @@ defineExpose({display})
 
 <template>
 <div class="footer" v-show="display">
-    <div class="vital" v-if="model && model.linksLeft.length>=1">
-        <div v-for="item in model?.linksLeft">
-            <a :href="item.url||'/'" target="_blank">{{ item.text }}</a>
+    <div class="footerInner">
+        <div class="vital" v-if="model && model.linksLeft.length>=1">
+            <div v-for="item in model?.linksLeft">
+                <a :href="item.url||'/'" target="_blank">{{ item.text }}</a>
+            </div>
         </div>
-    </div>
-    <div class="others">
-        <div v-for="item in model?.linksRight">
-            <a :href="item.url||'/'" target="_blank">{{ item.text }}</a>
+        <div class="others">
+            <div v-for="item in model?.linksRight">
+                <a :href="item.url||'/'" target="_blank">{{ item.text }}</a>
+            </div>
         </div>
     </div>
 </div>
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/globalValues' as gv;
+
 .footer{
-    height: 30px;
-    font-size: 12px;
+    border-top: 1px solid gv.$slate-100;
+    background-color: gv.$white;
+}
+.footerInner{
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 20px;
     display: flex;
     justify-content: space-between;
-    padding: 0px 5px 0px 5px;
+    align-items: center;
 }
 .footer div{
-    line-height: 30px;
+    line-height: 1.5;
 }
 .vital, .others{
     display: flex;
     justify-content: right;
     flex-wrap: wrap;
     overflow-y: hidden;
+    gap: 16px;
     div{
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        margin-left: 5px;
     }
 }
 .vital{
@@ -57,6 +66,10 @@ defineExpose({display})
     }
 }
 a{
-    color: #999;
+    font-size: 12px;
+    color: gv.$slate-400;
+    &:hover{
+        color: gv.$blue-500;
+    }
 }
 </style>

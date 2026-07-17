@@ -83,13 +83,17 @@ let swl: SwipeListener|undefined
 </template>
 
 <style scoped lang="scss">
-@use '@/styles/globalValues';
+@use '@/styles/globalValues' as gv;
 
-$topbar-body-vert-width: 180px;
+$topbar-body-vert-width: 200px;
 .notifExists{
     position: absolute;
-    top: 9px;
-    left: 46px;
+    top: 12px;
+    left: 50px;
+    background-color: #ef4444;
+    height: 8px;
+    width: 8px;
+    border-radius: 1000px;
 }
 .topbarBodyVertical{
     position: fixed;
@@ -98,17 +102,17 @@ $topbar-body-vert-width: 180px;
     height: 100vh;
     width: $topbar-body-vert-width;
     transition: 0.3s;
-    box-shadow: 0px 0px 12px 0px black;
-    background-color: white;
+    box-shadow: gv.$shadow-lg;
+    background-color: gv.$white;
     z-index: 960;
-    padding-top: globalValues.$topbar-height;
+    padding-top: gv.$topbar-height + 12px;
     display: flex;
     flex-direction: column;
     user-select: none;
 }
 .topbarBodyVertical.folded{
     right: - $topbar-body-vert-width;
-    box-shadow: 0px 0px 0px 0px black;
+    box-shadow: none;
 }
 .topbarText{
     display: flex;
@@ -127,22 +131,28 @@ $topbar-body-vert-width: 180px;
 }
 .topbarItem{
     position: relative;
-    padding: 10px;
-    font-size: 20px;
-    border-top: 1px solid #ddd;
-    color: #333;
+    padding: 12px 16px;
+    font-size: 16px;
+    border-top: 1px solid gv.$slate-100;
+    color: gv.$slate-700;
     cursor: pointer;
+    transition: 0.15s;
+    &:hover{
+        background-color: gv.$blue-50;
+    }
 }
 .topbarSubItemList{
-    font-size: 16px;
-    margin:10px 0px 0px 8px;
+    font-size: 14px;
+    margin: 8px 0px 0px 8px;
     div{
-        border-top: 1px solid #ddd;
-        padding: 8px;
-        color: #666;
+        border-top: 1px solid gv.$slate-100;
+        padding: 10px 12px;
+        color: gv.$slate-500;
+        border-radius: gv.$radius-sm;
+        transition: 0.15s;
         &:hover{
-            background-color: #ccc;
-            color: black;
+            background-color: gv.$blue-50;
+            color: gv.$blue-600;
         }
     }
 }

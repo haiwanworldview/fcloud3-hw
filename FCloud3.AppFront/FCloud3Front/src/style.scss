@@ -1,6 +1,6 @@
 @use './styles/wikiViewStyles.scss';
 @use './styles/paraListItem.scss';
-@use './styles/globalValues';
+@use './styles/globalValues' as gv;
 @use './styles/fileDir.scss';
 
 
@@ -10,8 +10,9 @@
 }
 
 body{
-  background-color: white;
-  font-family: system-ui, sans-serif;
+  background-color: gv.$slate-50;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: gv.$slate-700;
 }
 
 .main {
@@ -32,15 +33,16 @@ body{
 
 table td {
   padding: 5px;
-  background-color: #eee;
+  background-color: gv.$slate-100;
   text-align: center;
+  border-radius: gv.$radius-sm;
 }
 table.index tr:hover td{
-  background-color: #ddd;
+  background-color: gv.$blue-100;
 }
 table th{
-  background-color: cornflowerblue;
-  color:white;
+  background-color: gv.$blue-500;
+  color: gv.$white;
   padding: 5px;
 }
 table tr.noneBackground td{
@@ -52,13 +54,18 @@ input {
   font-size: unset;
   margin: 5px;
   padding: 3px;
-  border: 1px solid #aaa;
+  border: 1px solid gv.$slate-300;
   box-sizing: border-box;
-  border-radius: 5px;
+  border-radius: gv.$radius-sm;
+  outline: none;
+  transition: border-color 0.2s;
+  &:focus{
+    border-color: gv.$blue-400;
+  }
 }
 input[type=file]{
   width: 200px;
-  background-color: white;
+  background-color: gv.$white;
 }
 input[type=checkbox]{
   height: 1.5em;
@@ -68,33 +75,35 @@ select {
   font-size: 18px;
   padding: 3px;
   vertical-align: middle;
-  border: 1px solid #ccc;
-  border-radius: 3px;
+  border: 1px solid gv.$slate-300;
+  border-radius: gv.$radius-sm;
   margin: 5px;
 }
 
 button {
-  background-color: cornflowerblue;
-  color: white;
-  padding: 5px;
+  background-color: gv.$blue-500;
+  color: gv.$white;
+  padding: 8px 20px;
   margin: 2px;
-  border-radius: 5px;
+  border-radius: gv.$radius-md;
   border: none;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.4em;
   margin-bottom: 2px;
-  transition: 0.4s;
+  transition: 0.25s ease;
   vertical-align: middle;
   cursor: pointer;
   &:hover{
-    background-color:rgb(0, 49, 139);
+    background-color: gv.$blue-600;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
   }
 }
 button.confirm {
-  background-color: cornflowerblue;
+  background-color: gv.$blue-500;
 }
 button.confirm:hover{
-  background-color:rgb(0, 49, 139);
+  background-color: gv.$blue-600;
 }
 button.ok{
   background-color: olivedrab;
@@ -105,45 +114,47 @@ button.ok:hover{
 button.queryAdjust{
   border: none;
   background: none;
-  color:white;
+  color: gv.$white;
   margin: 0px;
 }
 button.minor{
-  background-color: white;
-  border:2px solid #aaa;
+  background-color: gv.$white;
+  border: 2px solid gv.$slate-300;
   padding: 3px;
-  color:#aaa;
+  color: gv.$slate-500;
 }
 button.minor:hover{
-  color:black;
-  border-color: black;
+  color: gv.$slate-700;
+  border-color: gv.$slate-500;
 }
 button.cancel{
-  background-color:plum
+  background-color: #c084fc;
 }
 button.cancel:hover{
-  background-color:palevioletred
+  background-color: #a855f7;
 }
 button.danger{
-  background-color: red;
+  background-color: #ef4444;
 }
 button.danger:hover{
-  background-color: darkred;
+  background-color: #dc2626;
 }
 button.off{
-  background-color: #666;
+  background-color: gv.$slate-500;
 }
 button.off:hover{
-  background-color: #222;
+  background-color: gv.$slate-700;
 }
 button.lite{
   background-color: transparent;
   border: none;
-  color:#666;
+  color: gv.$slate-500;
   padding: 0px;
   margin: 0px;
   &:hover{
     text-decoration: underline;
+    transform: none;
+    box-shadow: none;
   }
 }
 
@@ -153,7 +164,7 @@ button.lite{
 }
 .section>h2{
   font-size: 16px;
-  color: #666;
+  color: gv.$slate-500;
   letter-spacing: 0.1em;
   font-weight: normal;
   margin-bottom: 10px;
@@ -164,19 +175,19 @@ h1 {
   padding-bottom: 10px;
   margin-bottom: 10px;
   margin-top: 20px;
-  border-bottom: 2px solid #aaa;
-  color: #666;
+  border-bottom: 2px solid gv.$slate-200;
+  color: gv.$slate-600;
   letter-spacing: 0.1em;
   font-weight: normal;
 }
 
 
 a{
-  color:#666;
+  color: gv.$slate-600;
   text-decoration: none;
   cursor: pointer;
   &:hover{
-    color:black;
+    color: gv.$blue-600;
     text-decoration: underline;
   }
 }
@@ -204,15 +215,15 @@ a{
 .bigAvatar{
   width: 150px;
   height: 150px;
-  border:2px solid #eee;
+  border: 2px solid gv.$slate-200;
   border-radius: 1000px;
   object-fit: contain;
 }
 
 .notifExists{
-  background-color: red;
-  height: 10px;
-  width: 10px;
+  background-color: #ef4444;
+  height: 8px;
+  width: 8px;
   border-radius: 1000px;
 }
 
@@ -221,10 +232,10 @@ a{
   height: 20px;
   line-height: 20px;
   text-align: center;
-  border: 1px solid white;
+  border: 1px solid gv.$white;
   border-radius: 3px;
   font-size: 10px;
-  color:white;
+  color: gv.$white;
   flex-shrink: 0;
 }
 .wikiIcon{
@@ -233,9 +244,9 @@ a{
   line-height: 20px;
   border-radius: 3px;
   text-align: center;
-  background-color: white;
-  border:1px solid black;
-  color:black;
+  background-color: gv.$white;
+  border: 1px solid gv.$slate-400;
+  color: gv.$slate-700;
   font-family: 'Times New Roman', Times, serif;
   font-size: 15px;
   flex-shrink: 0;

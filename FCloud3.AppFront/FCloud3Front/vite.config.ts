@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+      allowedHosts: ['.monkeycode-ai.online'],
       proxy:{
         '/api':{
           target: env.VITE_ProxyTarget,

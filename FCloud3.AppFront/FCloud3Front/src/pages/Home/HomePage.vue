@@ -26,52 +26,313 @@ const introPathName = ref<string|null|undefined>();
 onMounted(async()=>{
     introPathName.value = guideInfo.siteIntro
 })
+
+const searchCategories = [
+    { label: '词条', value: 'wiki' },
+    { label: '素材', value: 'material' },
+    { label: '用户', value: 'user' },
+]
 </script>
 
 <template>
-    <h1>欢迎</h1>
-    <div class="welcome">
-        {{ guideInfo.welcome }}
-        <RouterLink v-if="introPathName" :to="jumpToViewWikiRoute(introPathName)">平台介绍</RouterLink>
-        -
-        <a href="http://wiki.jowei19.com/#/w/mermaid-latex-code" style="color:green">最新高级功能</a>
-        - 
-        <a href="/#/Fork" style="background: linear-gradient(90deg, cornflowerblue, #4ecdc4);background-clip: text;color: transparent;font-weight: bold;">搭建自有私服</a>
+    <div class="homePage">
+        <div class="heroSection">
+            <div class="heroBg">
+                <div class="heroGradient"></div>
+                <div class="heroPattern"></div>
+            </div>
+            <div class="heroContent">
+                <div class="sloganBlock">
+                    <div class="sloganMain">架空世界</div>
+                    <div class="sloganSub">Wiki</div>
+                    <div class="sloganDesc">探索虚构的国度、语言与文明</div>
+                    <div class="sloganLinks">
+                        <RouterLink v-if="introPathName" :to="jumpToViewWikiRoute(introPathName)" class="sloganLinkItem">平台介绍</RouterLink>
+                        <a href="/#/Fork" class="sloganLinkItem sloganLinkHighlight">搭建自有私服</a>
+                    </div>
+                </div>
+
+                <div class="heroCard">
+                    <div class="heroCardContent">
+                        <div class="heroWelcome">
+                            {{ guideInfo.welcome }}
+                        </div>
+                        <div class="searchBlock">
+                            <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'" :categories="searchCategories"></Search>
+                        </div>
+                        <div class="heroActions">
+                            <button @click="toggleSidebar" class="createBtn">创建新词条</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <SideBar ref="createWikiSidebar">
+            <CreateWiki></CreateWiki>
+        </SideBar>
+
+        <div class="contentSection">
+            <WikiCenteredHomePage></WikiCenteredHomePage>
+        </div>
+
+        <div class="overviewSection">
+            <div class="overviewGrid">
+                <div class="overviewCard">
+                    <div class="overviewCardIcon overviewIconWiki"></div>
+                    <div class="overviewCardNum">--</div>
+                    <div class="overviewCardLabel">收录词条</div>
+                </div>
+                <div class="overviewCard">
+                    <div class="overviewCardIcon overviewIconUser"></div>
+                    <div class="overviewCardNum">--</div>
+                    <div class="overviewCardLabel">注册用户</div>
+                </div>
+                <div class="overviewCard">
+                    <div class="overviewCardIcon overviewIconEdit"></div>
+                    <div class="overviewCardNum">--</div>
+                    <div class="overviewCardLabel">编辑次数</div>
+                </div>
+                <div class="overviewCard">
+                    <div class="overviewCardIcon overviewIconFile"></div>
+                    <div class="overviewCardNum">--</div>
+                    <div class="overviewCardLabel">素材资源</div>
+                </div>
+            </div>
+        </div>
+
+        <Footer></Footer>
     </div>
-    <div class="search">
-        <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'"></Search>
-        <button @click="toggleSidebar">创建新词条</button>
-    </div>
-    <SideBar ref="createWikiSidebar">
-        <CreateWiki></CreateWiki>
-    </SideBar>
-    <WikiCenteredHomePage>
-    </WikiCenteredHomePage>
-    <Footer></Footer>
 </template>
 
-<style scoped>
-a{
-    color: cornflowerblue;
+<style scoped lang="scss">
+@use '@/styles/globalValues' as gv;
+@use '@/styles/globalValues';
+
+.homePage{
+    min-height: 100vh;
+    background-color: gv.$slate-50;
 }
-.search{
-    overflow: visible;
+
+.heroSection{
+    position: relative;
+    min-height: 500px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px 60px;
+}
+.heroBg{
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+.heroGradient{
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #1e3a8a 0%, #2563eb 30%, #3b82f6 55%, #60a5fa 80%, #93c5fd 100%);
+}
+.heroPattern{
+    position: absolute;
+    inset: 0;
+    opacity: 0.06;
+    background-image:
+        radial-gradient(circle at 20% 50%, rgba(255,255,255,0.3) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(255,255,255,0.2) 0%, transparent 40%),
+        radial-gradient(circle at 50% 80%, rgba(255,255,255,0.15) 0%, transparent 50%);
+}
+.heroContent{
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 60px;
+    max-width: 1000px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.sloganBlock{
+    flex-shrink: 0;
+    writing-mode: horizontal-tb;
+    .sloganMain{
+        font-size: 48px;
+        font-weight: 300;
+        color: rgba(255,255,255,0.9);
+        letter-spacing: 0.15em;
+        line-height: 1.3;
+    }
+    .sloganSub{
+        font-size: 56px;
+        font-weight: 200;
+        color: rgba(255,255,255,0.5);
+        letter-spacing: 0.3em;
+        line-height: 1.2;
+    }
+    .sloganDesc{
+        margin-top: 20px;
+        font-size: 15px;
+        color: rgba(255,255,255,0.55);
+        letter-spacing: 0.08em;
+        line-height: 1.8;
+    }
+    .sloganLinks{
+        margin-top: 24px;
+        display: flex;
+        gap: 16px;
+    }
+    .sloganLinkItem{
+        font-size: 14px;
+        color: rgba(255,255,255,0.75);
+        padding: 8px 20px;
+        border-radius: gv.$radius-xl;
+        border: 1px solid rgba(255,255,255,0.25);
+        transition: 0.25s ease;
+        text-decoration: none;
+        &:hover{
+            background: rgba(255,255,255,0.12);
+            border-color: rgba(255,255,255,0.5);
+            color: rgba(255,255,255,0.95);
+            text-decoration: none;
+        }
+    }
+    .sloganLinkHighlight{
+        background: linear-gradient(135deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05));
+        border-color: rgba(255,255,255,0.35);
+        font-weight: 500;
+    }
+}
+
+.heroCard{
+    flex: 1;
+    min-width: 0;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(16px);
+    border-radius: gv.$radius-lg;
+    padding: 36px 32px;
+    box-shadow: 0 8px 32px rgba(30, 64, 175, 0.15);
+    border: 1px solid rgba(255,255,255,0.5);
+}
+.heroCardContent{
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.heroWelcome{
+    font-size: 14px;
+    color: gv.$slate-500;
+    text-align: center;
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+.searchBlock{
     display: flex;
     justify-content: center;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
 }
-.welcome{
-    text-align: center;
-    margin: 10px;
-    color: #666;
-    white-space: pre-wrap;
+.heroActions{
+    display: flex;
+    justify-content: center;
+    gap: 12px;
 }
-h1{
+.createBtn{
+    background: linear-gradient(135deg, gv.$blue-500, gv.$blue-600);
+    color: gv.$white;
+    font-size: 15px;
+    padding: 10px 32px;
+    border-radius: gv.$radius-xl;
+    font-weight: 500;
+    transition: 0.25s ease;
+    &:hover{
+        background: linear-gradient(135deg, gv.$blue-600, gv.$blue-700);
+        box-shadow: 0 4px 16px rgba(59,130,246,0.35);
+    }
+}
+
+.contentSection{
+    max-width: 1100px;
+    margin: -30px auto 0;
+    padding: 0 20px;
+    position: relative;
+    z-index: 10;
+}
+
+.overviewSection{
+    max-width: 1100px;
+    margin: 40px auto 20px;
+    padding: 0 20px;
+}
+.overviewGrid{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+.overviewCard{
+    background: gv.$white;
+    border-radius: gv.$radius-md;
+    padding: 24px 16px;
     text-align: center;
-    border: none;
-    padding: 0px;
-    font-size: 22px;
+    box-shadow: gv.$shadow-card;
+    border: 1px solid gv.$slate-100;
+    transition: 0.25s ease;
+    &:hover{
+        transform: translateY(-2px);
+        box-shadow: gv.$shadow-md;
+        border-color: gv.$blue-100;
+    }
+    .overviewCardIcon{
+        width: 40px;
+        height: 40px;
+        margin: 0 auto 12px;
+        border-radius: gv.$radius-md;
+    }
+    .overviewIconWiki{
+        background: linear-gradient(135deg, gv.$blue-400, gv.$blue-500);
+    }
+    .overviewIconUser{
+        background: linear-gradient(135deg, #60a5fa, #818cf8);
+    }
+    .overviewIconEdit{
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    }
+    .overviewIconFile{
+        background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    }
+    .overviewCardNum{
+        font-size: 26px;
+        font-weight: 600;
+        color: gv.$slate-800;
+        margin-bottom: 4px;
+    }
+    .overviewCardLabel{
+        font-size: 13px;
+        color: gv.$slate-400;
+    }
+}
+
+@media screen and (max-width: 768px){
+    .heroContent{
+        flex-direction: column;
+        gap: 30px;
+        text-align: center;
+    }
+    .sloganBlock{
+        text-align: center;
+        .sloganLinks{
+            justify-content: center;
+        }
+    }
+    .heroCard{
+        width: 100%;
+    }
+    .overviewGrid{
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .heroSection{
+        padding: 20px 16px 40px;
+    }
 }
 </style>

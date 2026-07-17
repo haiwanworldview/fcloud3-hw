@@ -67,10 +67,6 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Title: "身份",
                 SubItems:[
                     {
-                        Title: "登录",
-                        Link: "/Login"
-                    },
-                    {
                         Title: "用户组",
                         Link: "/UserGroup"
                     },
