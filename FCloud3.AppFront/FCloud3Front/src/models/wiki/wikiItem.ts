@@ -4,7 +4,8 @@ export interface WikiItem{
     Description?:string,
     UrlPathName:string,
     OwnerId:number,
-    AllowCopy:number
+    AllowCopy:number,
+    CoverFileId?:number|null
 }
 
 export interface WikiInDirLocationView{

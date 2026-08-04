@@ -17,7 +17,7 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "10.0.9")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -684,6 +684,9 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
 
                     b.Property<byte>("CCLicense")
                         .HasColumnType("tinyint");
+
+                    b.Property<int?>("CoverFileId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("Created")
                         .HasColumnType("datetime2");

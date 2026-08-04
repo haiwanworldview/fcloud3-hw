@@ -55,13 +55,11 @@ namespace FCloud3.Services.Wiki
                 where p.Type == WikiParaType.File && f.Id == p.ObjectId
                 where f.ByteCount < sizeLimit
                 orderby p.Order
-                select new
-                {
+                select new PotentialCover(
                     p.WikiItemId,
-                    p.ObjectId,
-                    p.Order,
-                    f.StorePathName,
-                }).ToList();
+                    f.StorePathName))
+                .ToList();
+            var wikiItems = wikiItemRepo.GetRangeByIdsOrdered(wikiIds, x => x.ToDictionary(w => w.Id, w => w));
             var now = DateTime.Now;
             foreach (var item in items)
             {
@@ -69,17 +67,28 @@ namespace FCloud3.Services.Wiki
                 item.LeftHr = (int)Math.Floor(leftHr);
                 if (item.LeftHr < 0)
                     item.LeftHr = 0;
-                
-                var coverStoreName = potentialCovers
-                    .Find(c => 
-                        c.WikiItemId == item.WikiItemId 
-                        && IsImage(c.StorePathName))
-                    ?.StorePathName;
-                if (coverStoreName is not null)
-                    item.CoverUrl = storage.FullUrl(coverStoreName);
+
+                var wiki = wikiItems.Find(w => w.Id == item.WikiItemId);
+                item.CoverUrl = ResolveCoverUrl(wiki, potentialCovers);
             }
             return items;
         }
+
+        private string? ResolveCoverUrl(WikiItem? wiki, List<PotentialCover> potentialCovers)
+        {
+            if (wiki?.CoverFileId is { } coverId)
+            {
+                var coverFile = fileItemRepo.GetById(coverId);
+                if (coverFile?.StorePathName is { } storePathName && IsImage(storePathName))
+                    return storage.FullUrl(storePathName);
+            }
+            var coverStoreName = potentialCovers
+                .Find(c => c.WikiItemId == wiki?.Id && IsImage(c.StorePathName ?? ""))
+                ?.StorePathName;
+            return coverStoreName is { } ? storage.FullUrl(coverStoreName) : null;
+        }
+
+        private record PotentialCover(int WikiItemId, string? StorePathName);
 
         public bool Insert(WikiSelectedDto model, out string? errmsg)
         {
