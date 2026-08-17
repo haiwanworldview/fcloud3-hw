@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef} from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef} from 'vue'
 import { WikiParaDisplay, WikiParaRendered, wikiParaDisplayPlaceholder} from '@/models/wiki/wikiPara'
 import { WikiParaType} from '@/models/wiki/wikiParaType'
 import { MouseDragListener } from '@/utils/eventListeners/mouseDrag';
@@ -266,6 +266,12 @@ const editingAllowCopy = ref(0)
 const editingCoverFileId = ref<number|null>(null)
 const editingCoverDetail = ref<FileItemDetail>()
 const coverEditMode = ref<'none'|'upload'|'select'>('none')
+const showCoverEdit = computed<boolean>(()=>{
+    const mode = import.meta.env.VITE_WikiCoverEdit
+    if(mode == 'hide'){ return false }
+    if(mode == 'admin'){ return idenStore.isAdmin }
+    return true
+})
 
 async function loadCoverDetail(){
     if(!editingCoverFileId.value){
@@ -476,7 +482,7 @@ onUnmounted(()=>{
                         </select>
                     </td>
                 </tr>
-                <tr>
+                <tr v-if="showCoverEdit">
                     <td>封面图</td>
                     <td>
                         <div class="coverPreview" v-if="editingCoverDetail">
