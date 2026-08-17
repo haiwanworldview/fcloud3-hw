@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import {ref,onMounted,onBeforeUnmount} from 'vue'
 
-const props = defineProps<{reached:()=>void}>()
+const props = defineProps<{reached:()=>unknown}>()
 
 const progress = ref<number>(0);
 const pressed = ref<boolean>(false);
 const refreshInterval = 10;
 const offsetEveryRefresh = 1;
 const resting = ref<boolean>(false);
+const acting = ref<boolean>(false);
 
 function press(){
     pressed.value = true;
@@ -17,12 +18,15 @@ function release(){
     pressed.value = false;
 }
 function refresh(){
-    if(pressed.value && !resting.value){
+    if(pressed.value && !resting.value && !acting.value){
         if(progress.value<100){
             progress.value+=offsetEveryRefresh;
             if(progress.value>=100){
-                props.reached();
+                acting.value = true;
                 resting.value = true;
+                Promise.resolve()
+                    .then(()=>props.reached())
+                    .finally(()=>{ acting.value = false; });
             }
         }
     }
@@ -49,7 +53,7 @@ onBeforeUnmount(()=>{
             <div class="progressInner" :class="{resting:resting}" :style="{width:`${progress}%`}">
             </div>
         </div>
-        <button class="btn" @touchstart="press" @mousedown="press" @touchend="release" @mouseup="release" @mouseleave="release">
+        <button class="btn" @touchstart="press" @mousedown="press" @touchend="release" @touchcancel="release" @mouseup="release" @mouseleave="release" @contextmenu.prevent>
             <slot></slot>
         </button>
         <div class="progress">
@@ -75,6 +79,9 @@ onBeforeUnmount(()=>{
     color: #666;
     border: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
     background-color: transparent;
 }
 .progress{
