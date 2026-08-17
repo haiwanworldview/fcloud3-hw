@@ -1,11 +1,10 @@
 using FCloud3.Entities.Identities;
-using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Etc;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
-using Microsoft.Extensions.Configuration;
+using FCloud3.Services.Wiki.Support;
 using Newtonsoft.Json;
 
 namespace FCloud3.Services.Etc
@@ -16,32 +15,19 @@ namespace FCloud3.Services.Etc
         FileDirRepo fileDirRepo,
         UserRepo userRepo,
         MaterialRepo materialRepo,
-        WikiParaRepo wikiParaRepo,
-        FileItemRepo fileItemRepo,
         LatestWikiExchangeService latestWikiExchangeService,
+        WikiCoverService wikiCoverService,
         IOperatingUserIdProvider userIdProvider,
-        IStorage storage,
-        IConfiguration config)
+        IStorage storage)
     {
         private readonly WikiItemRepo _wikiItemRepo = wikiItemRepo;
         private readonly WikiToDirRepo _wikiToDirRepo = wikiToDirRepo;
         private readonly FileDirRepo _fileDirRepo = fileDirRepo;
         private readonly UserRepo _userRepo = userRepo;
         private readonly MaterialRepo _materialRepo = materialRepo;
-        private readonly WikiParaRepo _wikiParaRepo = wikiParaRepo;
-        private readonly FileItemRepo _fileItemRepo = fileItemRepo;
+        private readonly WikiCoverService _wikiCoverService = wikiCoverService;
         private readonly IOperatingUserIdProvider _userIdProvider = userIdProvider;
         private readonly IStorage _storage = storage;
-        private readonly IConfiguration _config = config;
-
-        private int CoverImgSizeLimit => CoverImgSizeLimitConfig.Value;
-        private Lazy<int> CoverImgSizeLimitConfig = new(() =>
-        {
-            var configVal = config["WikiSelected:CoverImgSizeLimit"];
-            if (int.TryParse(configVal, out int val))
-                return val;
-            return 1000 * 1000;
-        });
 
         public WikiCenteredHomePage Get(int latestCount)
         {
@@ -155,16 +141,7 @@ namespace FCloud3.Services.Etc
                 select new { Uid = u.Id, m.StorePathName })
                 .ToList();
             var latestWikiIds = latestWikisRaw.ConvertAll(x => x.Id);
-            var sizeLimit = CoverImgSizeLimit;
-            var potentialCovers = (
-                from f in _fileItemRepo.Existing
-                from p in _wikiParaRepo.Existing
-                where latestWikiIds.Contains(p.WikiItemId)
-                where p.Type == WikiParaType.File && f.Id == p.ObjectId
-                where f.ByteCount < sizeLimit
-                orderby p.Order
-                select new PotentialCover(p.WikiItemId, f.StorePathName))
-                .ToList();
+            var potentialCovers = _wikiCoverService.GetPotentialCovers(latestWikiIds);
             var latestWikiItems = _wikiItemRepo.GetRangeByIdsOrdered(latestWikiIds, x => x.ToDictionary(w => w.Id, w => w));
 
             List<WikiCenteredHomePage.WikiWithAvt> latestWikis = latestWikisRaw.ConvertAll(x =>
@@ -172,7 +149,7 @@ namespace FCloud3.Services.Etc
                 var avt = avtInfo.Find(y => y.Uid == x.OwnerId)?.StorePathName;
                 string avtUrl = avt is { } ? _storage.FullUrl(avt) : User.defaultAvatar;
                 var wikiItem = latestWikiItems.Find(w => w.Id == x.Id);
-                string? coverUrl = ResolveCoverUrl(wikiItem, potentialCovers);
+                string? coverUrl = _wikiCoverService.ResolveCoverUrl(wikiItem, potentialCovers);
                 return new WikiCenteredHomePage.WikiWithAvt(x.UrlPathName, x.Title, avtUrl, x.Active, coverUrl);
             });
             var randomWikiIds = randomWikisRaw.ConvertAll(x => x.Id);
@@ -182,7 +159,7 @@ namespace FCloud3.Services.Etc
                 var avt = avtInfo.Find(y => y.Uid == x.Owner)?.StorePathName;
                 string avtUrl = avt is { } ? _storage.FullUrl(avt) : User.defaultAvatar;
                 var wikiItem = randomWikiItems.Find(w => w.Id == x.Id);
-                string? coverUrl = ResolveCoverUrl(wikiItem, []);
+                string? coverUrl = _wikiCoverService.ResolveCoverUrl(wikiItem, []);
                 return new WikiCenteredHomePage.WikiWithAvt(x.Path, x.Title, avtUrl, x.Active, coverUrl);
             });
             foreach (var pulled in latestWikiExchangeService.GetItems())
@@ -218,29 +195,6 @@ namespace FCloud3.Services.Etc
             return model;
         }
 
-        private string? ResolveCoverUrl(WikiItem? wiki, List<PotentialCover> potentialCovers)
-        {
-            if (wiki?.CoverFileId is { } coverId)
-            {
-                var coverFile = _fileItemRepo.GetById(coverId);
-                if (coverFile?.StorePathName is { } storePathName && IsImage(storePathName))
-                    return _storage.FullUrl(storePathName);
-            }
-            var coverStoreName = potentialCovers
-                .Find(c => c.WikiItemId == wiki?.Id && IsImage(c.StorePathName ?? ""))
-                ?.StorePathName;
-            return coverStoreName is { } ? _storage.FullUrl(coverStoreName) : null;
-        }
-
-        private record PotentialCover(int WikiItemId, string? StorePathName);
-
-        private static string[] coverExts = [".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".bmp"];
-        private static bool IsImage(string fileName)
-        {
-            return coverExts.Any(e => fileName.EndsWith(e, StringComparison.OrdinalIgnoreCase));
-        }
-
-        
         private static List<int> RandomPick(List<int> fromIds, int maxCount)
         {
             var r = new Random();
