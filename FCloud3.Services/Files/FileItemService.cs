@@ -1,10 +1,11 @@
-﻿using FCloud3.Repos.Files;
+using FCloud3.Repos.Files;
 using FCloud3.Entities.Files;
 using FCloud3.Services.Files.Storage.Abstractions;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Processing;
 using FCloud3.Entities.Messages;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Wiki;
 
 namespace FCloud3.Services.Files
 {
@@ -12,13 +13,15 @@ namespace FCloud3.Services.Files
     {
         private readonly FileItemRepo _fileItemRepo;
         private readonly FileDirRepo _fileDirRepo;
+        private readonly WikiItemRepo _wikiItemRepo;
         private readonly IStorage _storage;
         private readonly OpRecordRepo _opRecordRepo; 
 
-        public FileItemService(FileItemRepo fileItemRepo, FileDirRepo fileDirRepo, IStorage storage, OpRecordRepo opRecordRepo)
+        public FileItemService(FileItemRepo fileItemRepo, FileDirRepo fileDirRepo, WikiItemRepo wikiItemRepo, IStorage storage, OpRecordRepo opRecordRepo)
         {
             _fileItemRepo = fileItemRepo;
             _fileDirRepo = fileDirRepo;
+            _wikiItemRepo = wikiItemRepo;
             _storage = storage;
             _opRecordRepo = opRecordRepo;
         }
@@ -86,10 +89,21 @@ namespace FCloud3.Services.Files
                     return false;
             }
             _fileItemRepo.Remove(item);
+            ClearWikiItemCoverReferences(id);
             _opRecordRepo.Record(OpRecordOpType.Remove, OpRecordTargetType.FileItem, id, 0,
                 $"{item.DisplayName} ({item.StorePathName})");
             errmsg = null;
             return true;
+        }
+
+        private void ClearWikiItemCoverReferences(int fileId)
+        {
+            var wikis = _wikiItemRepo.Existing.Where(x => x.CoverFileId == fileId).ToList();
+            foreach (var w in wikis)
+            {
+                w.CoverFileId = null;
+                _wikiItemRepo.TryUpdate(w, out _);
+            }
         }
         public int Save(Stream stream, int byteCount, string displayName, string storePath, string? storeName, string? hash, out string? errmsg)
         {

@@ -15,7 +15,7 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.0");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
 
             modelBuilder.Entity("FCloud3.Entities.Diff.DiffContent", b =>
                 {
@@ -644,6 +644,9 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.Property<byte>("CCLicense")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CoverFileId")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("Created")
