@@ -24,6 +24,14 @@
 - 改完后通过 dotnet build 验证编译是否通过
 - 如果需要二次开发且维持 upstream：必须在单独的 DbContext 中创建和修改新的实体类，使用分离的迁移目录，与项目原有的 DbContext 和迁移保持隔离，不要动原有的实体类和迁移目录！如果不确定当前是不是维持 upstream 的二开：在相关修改前询问用户确认
 
+### EF Core 迁移与数据库更新
+
+- FCloud3.DbContexts 中的 `FCloudSqliteContextFactory` / `FCloudSqlServerContextFactory` 是 `IDesignTimeDbContextFactory` 设计时工厂，里面的连接字符串是写死的占位值，仅供 `dotnet ef` 工具在**无法从应用宿主解析 DbContext 时**兜底使用
+    - 生效时机：`dotnet ef` 优先从启动项目（`--startup-project FCloud3.App`）的 `Program.cs` 构建宿主，从 DI 拿到使用真实配置（appsettings 的 `Db` 节）的上下文；只有宿主构建失败（例如直接在 FCloud3.DbContexts 目录下运行、或不指定启动项目）才会回退到工厂类
+    - `migrations add` 不需要连数据库，用工厂生成迁移没问题；`database update` 会真实连接：SqlServer 工厂会连本机假实例导致异常，Sqlite 工厂的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
+- 因此执行 `database update` 时必须指定启动项目以确保使用真实配置：
+    - `dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext`（或 FCloudSqlServerContext）
+
 ## 前端
 
 - style 统一使用 `<style lang="scss" scoped>`
