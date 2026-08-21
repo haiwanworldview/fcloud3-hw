@@ -26,15 +26,19 @@
 
 ### EF Core 迁移与数据库更新
 
-- FCloud3.DbContexts 中的 `FCloudSqliteContextFactory` / `FCloudSqlServerContextFactory` 是 `IDesignTimeDbContextFactory` 设计时工厂，里面的连接字符串是写死的占位值，仅供 `dotnet ef` 工具在**无法从应用宿主解析 DbContext 时**兜底使用
-    - 生效时机：`dotnet ef` 优先从启动项目（`--startup-project FCloud3.App`）的 `Program.cs` 构建宿主，从 DI 拿到使用真实配置（appsettings 的 `Db` 节）的上下文；只有宿主构建失败（例如直接在 FCloud3.DbContexts 目录下运行、或不指定启动项目）才会回退到工厂类
-    - `migrations add` 不需要连数据库，用工厂生成迁移没问题；`database update` 会真实连接：SqlServer 工厂会连本机假实例导致异常，Sqlite 工厂的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
-- 因此执行 `database update` 时必须指定启动项目以确保使用真实配置：
-    - `dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext`（或 FCloudSqlServerContext）
+- FCloud3.DbContexts 中的 `FCloudSqliteContextFactory` / `FCloudSqlServerContextFactory` 是 `IDesignTimeDbContextFactory` 设计时工厂，里面的连接字符串是写死的占位值
+    - **关键**：自 EF Core 9 起，只要项目中存在 `IDesignTimeDbContextFactory` 实现，`dotnet ef` 就直接使用工厂，不会构建应用宿主（即使指定 `--startup-project FCloud3.App` 也一样），因此**永远不会读取 appsettings 中的 `Db` 节配置**
+    - 工厂占位连接串的危害：SqlServer 工厂会连本机假实例导致异常；Sqlite 工厂的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
+    - `migrations add` 不需要连数据库，用工厂生成迁移没问题，无需 `--connection`
+- 因此开发时执行 `database update` 必须通过 `--connection` 显式传入目标数据库的连接字符串（从 appsettings 的 `Db:ConnStr` 复制）：
+    - `dotnet ef database update --project FCloud3.DbContexts --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"`
+    - `dotnet ef database update --project FCloud3.DbContexts --context FCloudSqlServerContext --connection "<sqlserver连接串>"`
+    - 注意 Sqlite 连接串中的相对路径基于命令运行目录
 
 ## 前端
 
 - style 统一使用 `<style lang="scss" scoped>`
+- FicKit TransportPaint 模块的编辑器页面由 `@fickit/transportpaint` 包提供，作为约定：`dev`/`build` 不会自动复制页面，首次使用或升级该包后需手动执行一次 `pnpm run copy:transportpaint`（复制到 `public/transportpaint`，该目录已被 gitignore）
 - src/models 定义接口传输的数据结构（目录结构与后端 FCloud3.App/Controllers 大致保持一致，应 ls/dir 确认）
 - src/pages 所有页面（目录结构同上，应 ls/dir 确认）
     - 怎么注册路由：参考 src\pages\Diff\routes 目录的内容
