@@ -7,6 +7,7 @@ const versionConfig:ViteAppVersionConfig = {filePath: 'feVersion.txt'}
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, 'env', 'VITE_')
+  const dirname = import.meta.dirname
 
   return {
     plugins: [
@@ -47,7 +48,7 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
-        '@': resolve(__dirname, './src'),
+        '@': resolve(dirname, './src'),
         '~': resolve('')
       }
     },
