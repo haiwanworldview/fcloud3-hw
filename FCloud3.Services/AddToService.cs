@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using FCloud3.Services.Identities;
 using FCloud3.Services.Wiki;
@@ -42,6 +42,7 @@ namespace FCloud3.Services
             services.AddScoped<MaterialService>();
             services.AddScoped<DiffContentService>();
             services.AddScoped<WikiSelectedService>();
+            services.AddScoped<WikiCoverService>();
 
             services.AddScoped<WikiParserProviderService>();
             services.AddScoped<WikiParserConvertingProvider>();

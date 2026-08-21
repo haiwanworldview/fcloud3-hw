@@ -1,7 +1,9 @@
-﻿using FCloud3.Entities.Wiki;
+using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.TextSec;
 using FCloud3.Repos.Wiki;
+using FCloud3.Services.Files.Storage.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FCloud3.App.Controllers.Etc
@@ -11,7 +13,9 @@ namespace FCloud3.App.Controllers.Etc
         WikiToDirRepo wikiToDirRepo,
         WikiParaRepo wikiParaRepo,
         UserRepo userRepo,
-        TextSectionRepo textSectionRepo
+        TextSectionRepo textSectionRepo,
+        FileItemRepo fileItemRepo,
+        IStorage storage
         ) : Controller
     {
         public IActionResult Get([FromBody] WikiTopBriefOfDirRequest req)
@@ -37,6 +41,7 @@ namespace FCloud3.App.Controllers.Etc
                     w.UrlPathName,
                     w.Title,
                     w.LastActive,
+                    w.CoverFileId,
                     OwnerName = u.Name
                 };
             var newestWs = newestWsQ.Skip(skip).Take(take).ToList();
@@ -46,6 +51,17 @@ namespace FCloud3.App.Controllers.Etc
                 where newestWIds.Contains(wp.WikiItemId)
                 where wp.Type == WikiParaType.Text
                 select wp).ToList();
+
+            var coverImgSizeLimit = 1000 * 1000;
+            var potentialCovers = (
+                from f in fileItemRepo.Existing
+                from p in wikiParaRepo.Existing
+                where newestWIds.Contains(p.WikiItemId)
+                where p.Type == WikiParaType.File && f.Id == p.ObjectId
+                where f.ByteCount < coverImgSizeLimit
+                orderby p.Order
+                select new PotentialCover(p.WikiItemId, f.StorePathName))
+                .ToList();
 
             var briefParas = new List<(int wikiId, int textId)>();
             var kvPairParas = new List<(int wikiId, int textId)>();
@@ -105,6 +121,7 @@ namespace FCloud3.App.Controllers.Etc
                 if (briefText is { } || kvPairText is { })
                 {
                     var pairs = ParseKvPairs(kvPairText);
+                    string? coverUrl = ResolveCoverUrl(w, potentialCovers);
                     resp.Items.Add(new()
                     {
                         Id = w.Id,
@@ -114,10 +131,33 @@ namespace FCloud3.App.Controllers.Etc
                         Time = w.LastActive.ToString("MM/dd"),
                         Title = w.Title,
                         KvPairs = pairs,
+                        CoverUrl = coverUrl,
                     });
                 }
             }
             return this.ApiResp(resp);
+        }
+
+        private string? ResolveCoverUrl(dynamic w, List<PotentialCover> potentialCovers)
+        {
+            if (w.CoverFileId is int coverId && coverId > 0)
+            {
+                var coverFile = fileItemRepo.GetById(coverId);
+                if (coverFile?.StorePathName is { } storePathName && IsImage(storePathName))
+                    return storage.FullUrl(storePathName);
+            }
+            var coverStoreName = potentialCovers
+                .Find(c => c.WikiItemId == (int)w.Id && IsImage(c.StorePathName ?? ""))
+                ?.StorePathName;
+            return coverStoreName is { } ? storage.FullUrl(coverStoreName) : null;
+        }
+
+        private record PotentialCover(int WikiItemId, string? StorePathName);
+
+        private static string[] coverExts = [".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".bmp"];
+        private static bool IsImage(string fileName)
+        {
+            return coverExts.Any(e => fileName.EndsWith(e, StringComparison.OrdinalIgnoreCase));
         }
 
         private static readonly char[] kvSep = [':', '：'];
@@ -159,6 +199,7 @@ namespace FCloud3.App.Controllers.Etc
                 public string? OwnerName { get; set; }
                 public string? Brief { get; set; }
                 public Dictionary<string, string>? KvPairs { get; set; }
+                public string? CoverUrl { get; set; }
             }
         }
     }

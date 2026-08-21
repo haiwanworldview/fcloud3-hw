@@ -646,6 +646,9 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.Property<byte>("CCLicense")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("CoverFileId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("Created")
                         .HasColumnType("TEXT");
 

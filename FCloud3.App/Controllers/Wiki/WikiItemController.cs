@@ -1,4 +1,4 @@
-﻿using FCloud3.App.Models.COM;
+using FCloud3.App.Models.COM;
 using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
 using FCloud3.Entities.Wiki;
@@ -96,6 +96,7 @@ namespace FCloud3.App.Controllers.Wiki
                 UrlPathName = w.UrlPathName,
                 OwnerId = w.OwnerUserId,
                 AllowCopy = w.AllowCopy,
+                CoverFileId = w.CoverFileId,
             });
         }
         [Authorize]
@@ -106,7 +107,7 @@ namespace FCloud3.App.Controllers.Wiki
             //并不使用model的ownerId属性，无overposting风险
             if (!_wikiService.EditInfo(
                 model.Id, model.Title, model.Description,
-                model.UrlPathName, model.AllowCopy,
+                model.UrlPathName, model.AllowCopy, model.CoverFileId,
                 out string? errmsg))
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp();
@@ -209,6 +210,7 @@ namespace FCloud3.App.Controllers.Wiki
             public string? UrlPathName { get; set; }
             public int OwnerId { get; set; }
             public byte AllowCopy { get; set; }
+            public int? CoverFileId { get; set; }
             public int AuthGrantOnId => Id;
         }
         public class WikiItemParaOrdersComModel : IAuthGrantableRequestModel

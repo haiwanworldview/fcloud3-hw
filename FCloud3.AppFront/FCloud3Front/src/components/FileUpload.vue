@@ -8,7 +8,8 @@ import { Api } from '../utils/com/api';
 
 const props = defineProps<{
     dist:FileUploadDist,
-    single?:boolean
+    single?:boolean,
+    accept?:string
 }>();
 
 async function inputChange(e:Event){
@@ -134,8 +135,8 @@ onMounted(()=>{
                 选择文件夹
             </label>
         </div>
-        <input @change="inputChange" :id="`fileInput_${randId}`" type="file" multiple/>
-        <input @change="inputChange" :id="`dirInput_${randId}`" type="file" webkitdirectory>
+        <input @change="inputChange" :id="`fileInput_${randId}`" type="file" :accept="props.accept" multiple/>
+        <input @change="inputChange" :id="`dirInput_${randId}`" type="file" :accept="props.accept" webkitdirectory>
         <div class="note">提示：点击文件名可上传前重命名</div>
     </div>
 </template>

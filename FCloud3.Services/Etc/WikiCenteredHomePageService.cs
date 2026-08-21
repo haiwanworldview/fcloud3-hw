@@ -4,6 +4,7 @@ using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
+using FCloud3.Services.Wiki.Support;
 using Newtonsoft.Json;
 
 namespace FCloud3.Services.Etc
@@ -15,6 +16,7 @@ namespace FCloud3.Services.Etc
         UserRepo userRepo,
         MaterialRepo materialRepo,
         LatestWikiExchangeService latestWikiExchangeService,
+        WikiCoverService wikiCoverService,
         IOperatingUserIdProvider userIdProvider,
         IStorage storage)
     {
@@ -23,6 +25,7 @@ namespace FCloud3.Services.Etc
         private readonly FileDirRepo _fileDirRepo = fileDirRepo;
         private readonly UserRepo _userRepo = userRepo;
         private readonly MaterialRepo _materialRepo = materialRepo;
+        private readonly WikiCoverService _wikiCoverService = wikiCoverService;
         private readonly IOperatingUserIdProvider _userIdProvider = userIdProvider;
         private readonly IStorage _storage = storage;
 
@@ -67,7 +70,7 @@ namespace FCloud3.Services.Etc
                 .OrderByDescending(x => x.LastActive)
                 .Take(latestTakeCount).ToList()
                 .ConvertAll(x => new WikiInfoRaw(
-                    x.OwnerUserId, x.UrlPathName, x.Title, x.LastActive));
+                    x.Id, x.OwnerUserId, x.UrlPathName, x.Title, x.CoverFileId, x.LastActive));
             var removing = new HashSet<WikiInfoRaw>();
             Dictionary<int, int> ownerWorkCount = [];
             latestWikisRaw.ForEach(x =>
@@ -86,11 +89,11 @@ namespace FCloud3.Services.Etc
                 .Take(randRange).ToList();
             var randedWikisIds = RandomPick(randFromWikiIds, latestWikisRaw.Count);
             var randomWikisRaw = _wikiItemRepo.GetRangeByIdsOrdered(randedWikisIds, x
-                => x.Select(w => new { w.Id, w.UrlPathName, w.Title, w.OwnerUserId, w.LastActive })
+                => x.Select(w => new { w.Id, w.UrlPathName, w.Title, w.OwnerUserId, w.LastActive, w.CoverFileId })
                     .ToDictionary(
                         w => w.Id,
                         w => new WikiCenteredHomePage.WikiWithOwner(
-                            w.UrlPathName ?? "??", w.Title ?? "??", w.OwnerUserId, w.LastActive)));
+                            w.Id, w.UrlPathName ?? "??", w.Title ?? "??", w.OwnerUserId, w.LastActive, w.CoverFileId)));
 
             int uid = _userIdProvider.Get();
             if (uid > 0)
@@ -137,17 +140,27 @@ namespace FCloud3.Services.Etc
                 where u.AvatarMaterialId == m.Id
                 select new { Uid = u.Id, m.StorePathName })
                 .ToList();
+            var latestWikiIds = latestWikisRaw.ConvertAll(x => x.Id);
+            var potentialCovers = _wikiCoverService.GetPotentialCovers(latestWikiIds);
+            var latestWikiItems = _wikiItemRepo.GetRangeByIdsOrdered(latestWikiIds, x => x.ToDictionary(w => w.Id, w => w));
+
             List<WikiCenteredHomePage.WikiWithAvt> latestWikis = latestWikisRaw.ConvertAll(x =>
             {
                 var avt = avtInfo.Find(y => y.Uid == x.OwnerId)?.StorePathName;
                 string avtUrl = avt is { } ? _storage.FullUrl(avt) : User.defaultAvatar;
-                return new WikiCenteredHomePage.WikiWithAvt(x.UrlPathName, x.Title, avtUrl, x.Active);
+                var wikiItem = latestWikiItems.Find(w => w.Id == x.Id);
+                string? coverUrl = _wikiCoverService.ResolveCoverUrl(wikiItem, potentialCovers);
+                return new WikiCenteredHomePage.WikiWithAvt(x.UrlPathName, x.Title, avtUrl, x.Active, coverUrl);
             });
+            var randomWikiIds = randomWikisRaw.ConvertAll(x => x.Id);
+            var randomWikiItems = _wikiItemRepo.GetRangeByIdsOrdered(randomWikiIds, x => x.ToDictionary(w => w.Id, w => w));
             List<WikiCenteredHomePage.WikiWithAvt> randomWikis = randomWikisRaw.ConvertAll(x =>
             {
                 var avt = avtInfo.Find(y => y.Uid == x.Owner)?.StorePathName;
                 string avtUrl = avt is { } ? _storage.FullUrl(avt) : User.defaultAvatar;
-                return new WikiCenteredHomePage.WikiWithAvt(x.Path, x.Title, avtUrl, x.Active);
+                var wikiItem = randomWikiItems.Find(w => w.Id == x.Id);
+                string? coverUrl = _wikiCoverService.ResolveCoverUrl(wikiItem, []);
+                return new WikiCenteredHomePage.WikiWithAvt(x.Path, x.Title, avtUrl, x.Active, coverUrl);
             });
             foreach (var pulled in latestWikiExchangeService.GetItems())
             {
@@ -182,7 +195,6 @@ namespace FCloud3.Services.Etc
             return model;
         }
 
-        
         private static List<int> RandomPick(List<int> fromIds, int maxCount)
         {
             var r = new Random();
@@ -227,15 +239,18 @@ namespace FCloud3.Services.Etc
                 [JsonIgnore]
                 public DateTime Active { get; set; } = active;
             }
-            public class WikiWithAvt(string urlPathName, string title, string avt, DateTime active) 
+            public class WikiWithAvt(string urlPathName, string title, string avt, DateTime active, string? coverUrl = null) 
                 :Wiki(urlPathName, title, active)
             {
                 public string Avt { get; set; } = avt;
+                public string? CoverUrl { get; set; } = coverUrl;
             }
-            public class WikiWithOwner(string urlPathName, string title, int owner, DateTime active) 
+            public class WikiWithOwner(int id, string urlPathName, string title, int owner, DateTime active, int? coverFileId) 
                 :Wiki(urlPathName, title, active)
             {
+                public int Id { get; set; } = id;
                 public int Owner { get; set; } = owner;
+                public int? CoverFileId { get; set; } = coverFileId;
             }
             public struct FileDir(string urlPathName, string name)
             {
@@ -243,11 +258,13 @@ namespace FCloud3.Services.Etc
                 public string Name { get; set; } = name;
             }
         }
-        private class WikiInfoRaw(int ownerId, string? urlPathName, string? title, DateTime lastActive)
+        private class WikiInfoRaw(int id, int ownerId, string? urlPathName, string? title, int? coverFileId, DateTime lastActive)
         {
+            public int Id { get; } = id;
             public int OwnerId { get; } = ownerId;
             public string UrlPathName { get; } = urlPathName ?? "??";
             public string Title { get; } = title ?? "??";
+            public int? CoverFileId { get; } = coverFileId;
             public DateTime Active { get; } = lastActive;
         }
     }

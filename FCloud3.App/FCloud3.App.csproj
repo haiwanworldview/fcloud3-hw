@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Aurouscia.FicKit.Article" Version="1.0.1" />
     <PackageReference Include="Aurouscia.FicKit.Currency" Version="1.0.0" />
+    <PackageReference Include="Aurouscia.FicKit.TransportPaint" Version="1.0.1" />
     <PackageReference Include="Aurouscia.TableEditor.Core" Version="0.6.3" />
     <PackageReference Include="EzPinyin" Version="1.1.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.9" />

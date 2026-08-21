@@ -60,6 +60,7 @@ http://wiki.jowei19.com
     - **必须**更改jwt密钥（Jwt:SecretKey）
 5. 点击`Visual Studio`顶部绿色启动按钮启动调试，检查是否正常
 6. 在浏览器地址栏访问`调试域名/init/<配置文件内的总密码>/initDb`以初始化数据库
+    - 该接口内部通过 EF Core 迁移（`Database.Migrate()`）自动建库并更新表结构，无需手动执行`dotnet ef`
     - 有点蠢...如果不是自己的电脑，记得删除浏览器历史记录，密码会留在里面
 7. 准备服务器环境
     - windows服务器：安装[.net9.0 hosting bundle](https://dotnet.microsoft.com/zh-cn/download/dotnet/9.0) (9.0内尽可能新版)
@@ -78,11 +79,32 @@ http://wiki.jowei19.com
         - `-p 33442:8080`将会把容器内的8080端口映射到宿主机的`33442`端口
         - 如果容器启动后立刻自己关了，检查json配置文件的json语法是否有误
 10. 在浏览器地址栏访问`域名/init/<配置文件内的总密码>/initDb`以初始化数据库（即使调试时做过，这时也必须做）
+    - 此后每次部署包含新迁移的新版本，也应重新访问此接口以应用新的数据库结构变更
 11. 在浏览器地址栏访问`域名/init/<配置文件内的总密码>/initUser`以注册初始用户
     - 用户名为`admin`
     - 密码为`fcloud987123`
     - 权限为超级管理员
     - **立即登录和修改密码，不要保留原始密码**
+
+## 数据库迁移（开发者向）
+
+修改实体类后需要为 sqlite 和 sqlserver 两套上下文分别生成迁移：
+
+1. 确保`dotnet-ef`工具可用：在项目根目录运行`dotnet tool restore`（工具版本见`dotnet-tools.json`）
+2. 生成迁移（无需连接真实数据库）：
+    ```
+    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --context FCloudSqliteContext
+    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --context FCloudSqlServerContext
+    ```
+3. 把迁移应用到数据库：
+    ```
+    dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext
+    ```
+
+注意：
+- `database update`必须指定`--startup-project FCloud3.App`，这样 EF 工具会从应用宿主解析上下文，使用`appsettings.json`中`Db`节的真实连接字符串
+- 若不指定启动项目，EF 工具会回退到`FCloud3.DbContexts`中的`FCloudSqliteContextFactory`/`FCloudSqlServerContextFactory`设计时工厂，其中是写死的占位连接字符串：SqlServer 会连接本机假实例导致异常，Sqlite 的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
+- 正常运行/部署时不需手动执行上述命令，访问`init/.../initDb`接口即会自动应用迁移
 
 ## 注意
 - 命令行启动时，请确保命令行工作目录（pwd）和程序文件目录（exe所在的目录）一致，否则可能会出现各种问题

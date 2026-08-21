@@ -9,6 +9,8 @@ using FCloud3.Sso.Issuer;
 using FCloud3.App.Services.FicKit;
 using Aurouscia.FicKit.Currency;
 using Aurouscia.FicKit.Article;
+using Aurouscia.FicKit.TransportPaint;
+using Aurouscia.FicKit.TransportPaint.Options;
 
 try
 {
@@ -35,8 +37,14 @@ try
     builder.AddFicKitServices();
     builder.SetupFicKitCurrency();
     builder.SetupFicKitArticle();
+    builder.SetupFicKitTransportPaint();
 
     var app = builder.Build();
+
+    //TransportPaint 素材/数据静态文件须在默认静态文件之前
+    var tpOptions = app.Services.GetService<TransportPaintOptions>();
+    if (tpOptions is not null)
+        app.UseFicKitTransportPaintStaticFiles(tpOptions);
 
     //配置请求管道
     app.UseConfiguredCors();
@@ -56,6 +64,11 @@ try
     app.InitializeFicKitArticleDatabase();
     app.MapFicKitCurrency();
     app.MapFicKitArticle();
+    if (tpOptions is not null)
+    {
+        app.InitializeFicKitTransportPaintDatabase();
+        app.MapFicKitTransportPaint();
+    }
     app.MapF3SsoIssuerEndpoints();
 
     app.MapControllerRoute(

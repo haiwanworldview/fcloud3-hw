@@ -1,9 +1,6 @@
-using FCloud3.Entities.Wiki;
-using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Wiki;
-using FCloud3.Services.Files.Storage.Abstractions;
-using Microsoft.Extensions.Configuration;
+using FCloud3.Services.Wiki.Support;
 using Newtonsoft.Json;
 
 namespace FCloud3.Services.Wiki
@@ -11,20 +8,9 @@ namespace FCloud3.Services.Wiki
     public class WikiSelectedService(
         WikiSelectedRepo wikiSelectedRepo,
         WikiItemRepo wikiItemRepo,
-        WikiParaRepo wikiParaRepo,
-        FileItemRepo fileItemRepo,
         UserRepo userRepo,
-        IStorage storage,
-        IConfiguration config)
+        WikiCoverService wikiCoverService)
     {
-        private int CoverImgSizeLimit => CoverImgSizeLimitConfig.Value;
-        private Lazy<int> CoverImgSizeLimitConfig = new(() =>
-        {
-            var configVal = config["WikiSelected:CoverImgSizeLimit"];
-            if (int.TryParse(configVal, out int val))
-                return val;
-            return 1000*1000;
-        });
         public List<WikiSelectedDto> GetList()
         {
             var items = (
@@ -47,21 +33,8 @@ namespace FCloud3.Services.Wiki
                     Created = ws.Created
                 }).ToList();
             var wikiIds = items.ConvertAll(x => x.WikiItemId);
-            var sizeLimit = CoverImgSizeLimit;
-            var potentialCovers = (
-                from f in fileItemRepo.Existing
-                from p in wikiParaRepo.Existing
-                where wikiIds.Contains(p.WikiItemId)
-                where p.Type == WikiParaType.File && f.Id == p.ObjectId
-                where f.ByteCount < sizeLimit
-                orderby p.Order
-                select new
-                {
-                    p.WikiItemId,
-                    p.ObjectId,
-                    p.Order,
-                    f.StorePathName,
-                }).ToList();
+            var potentialCovers = wikiCoverService.GetPotentialCovers(wikiIds);
+            var wikiItems = wikiItemRepo.GetRangeByIdsOrdered(wikiIds, x => x.ToDictionary(w => w.Id, w => w));
             var now = DateTime.Now;
             foreach (var item in items)
             {
@@ -69,14 +42,9 @@ namespace FCloud3.Services.Wiki
                 item.LeftHr = (int)Math.Floor(leftHr);
                 if (item.LeftHr < 0)
                     item.LeftHr = 0;
-                
-                var coverStoreName = potentialCovers
-                    .Find(c => 
-                        c.WikiItemId == item.WikiItemId 
-                        && IsImage(c.StorePathName))
-                    ?.StorePathName;
-                if (coverStoreName is not null)
-                    item.CoverUrl = storage.FullUrl(coverStoreName);
+
+                var wiki = wikiItems.Find(w => w.Id == item.WikiItemId);
+                item.CoverUrl = wikiCoverService.ResolveCoverUrl(wiki, potentialCovers);
             }
             return items;
         }
@@ -95,12 +63,6 @@ namespace FCloud3.Services.Wiki
         public bool Remove(int id, out string? errmsg)
         {
             return wikiSelectedRepo.TryRemove(id, out errmsg);
-        }
-
-        private static string[] coverExts = [".png", ".jpg", ".jpeg", ".svg"];
-        private static bool IsImage(string fileName)
-        {
-            return coverExts.Any(e => fileName.EndsWith(e, StringComparison.OrdinalIgnoreCase));
         }
     }
     

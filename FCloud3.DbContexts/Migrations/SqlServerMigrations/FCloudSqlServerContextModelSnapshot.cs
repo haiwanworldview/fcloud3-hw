@@ -685,6 +685,9 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
                     b.Property<byte>("CCLicense")
                         .HasColumnType("tinyint");
 
+                    b.Property<int?>("CoverFileId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("Created")
                         .HasColumnType("datetime2");
 
