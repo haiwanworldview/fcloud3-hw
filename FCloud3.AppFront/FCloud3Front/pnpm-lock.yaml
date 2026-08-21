@@ -23,9 +23,12 @@ importers:
       '@fickit/currency':
         specifier: ^1.1.0
         version: 1.1.0(pinia@3.0.4(typescript@6.0.3)(vue@3.5.39(typescript@6.0.3)))(vue@3.5.39(typescript@6.0.3))
+      '@fickit/transportpaint':
+        specifier: ^1.0.0
+        version: 1.0.0
       axios:
         specifier: ^1.18.1
-        version: 1.18.1
+        version: 1.18.1(debug@4.4.3)
       bowser:
         specifier: ^2.14.1
         version: 2.14.1
@@ -316,6 +319,10 @@ packages:
     peerDependencies:
       pinia: ^3.0.0
       vue: ^3.4.0
+
+  '@fickit/transportpaint@1.0.0':
+    resolution: {integrity: sha512-QK4opiwVkXPsmUuP4/1qQQ5kKCHXWCFdFWEWf5ssBzdBXOeW+xoN31Zgu4L5TYRpAKUGjZ/zbZg88fHoOR/nGA==, tarball: https://registry.npmjs.org/@fickit/transportpaint/-/transportpaint-1.0.0.tgz}
+    hasBin: true
 
   '@intlify/core-base@11.2.8':
     resolution: {integrity: sha512-nBq6Y1tVkjIUsLsdOjDSJj4AsjvD0UG3zsg9Fyc+OivwlA/oMHSKooUy9tpKj0HqZ+NWFifweHavdljlBLTwdA==}
@@ -1466,6 +1473,8 @@ snapshots:
       vue: 3.5.39(typescript@6.0.3)
       vue-i18n: 11.2.8(vue@3.5.39(typescript@6.0.3))
 
+  '@fickit/transportpaint@1.0.0': {}
+
   '@intlify/core-base@11.2.8':
     dependencies:
       '@intlify/message-compiler': 11.2.8
@@ -1821,9 +1830,9 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  axios@1.18.1:
+  axios@1.18.1(debug@4.4.3):
     dependencies:
-      follow-redirects: 1.16.0
+      follow-redirects: 1.16.0(debug@4.4.3)
       form-data: 4.0.6
       https-proxy-agent: 5.0.1
       proxy-from-env: 2.1.0
@@ -1961,7 +1970,9 @@ snapshots:
     dependencies:
       is-unicode-supported: 2.1.0
 
-  follow-redirects@1.16.0: {}
+  follow-redirects@1.16.0(debug@4.4.3):
+    optionalDependencies:
+      debug: 4.4.3
 
   form-data@4.0.6:
     dependencies:

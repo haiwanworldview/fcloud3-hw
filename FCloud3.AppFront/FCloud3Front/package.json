@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsx build.ts",
+    "copy:transportpaint": "transportpaint-copy-pages public/transportpaint",
     "build-here": "tsx build.ts --here",
     "type-check": "tsx build.ts --ts-check-only",
     "toggleEnvLocal": "node env/toggleLocalEnvFile.cjs",
@@ -21,6 +22,7 @@
     "@aurouscia/vite-app-version": "^1.0.1",
     "@fickit/article": "^1.1.5",
     "@fickit/currency": "^1.1.0",
+    "@fickit/transportpaint": "^1.0.0",
     "axios": "^1.18.1",
     "bowser": "^2.14.1",
     "copy-to-clipboard": "^4.0.2",
