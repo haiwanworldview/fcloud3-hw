@@ -22,7 +22,7 @@
     "@aurouscia/vite-app-version": "^1.0.1",
     "@fickit/article": "^1.1.5",
     "@fickit/currency": "^1.1.0",
-    "@fickit/transportpaint": "^1.0.0",
+    "@fickit/transportpaint": "^1.1.0",
     "axios": "^1.18.1",
     "bowser": "^2.14.1",
     "copy-to-clipboard": "^4.0.2",

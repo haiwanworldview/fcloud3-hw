@@ -6,3 +6,4 @@ minimumReleaseAgeExclude:
   - '@aurouscia/au-table-editor@0.7.0'
   - '@aurouscia/vite-app-version@1.0.1'
   - '@fickit/transportpaint@1.0.0'
+  - '@fickit/transportpaint@1.1.0'
