@@ -115,6 +115,10 @@ http://wiki.jowei19.com
 - 需要帮助请加qq群：798877093 <a target="_blank" href="https://qm.qq.com/cgi-bin/qm/qr?k=4oMUQMONpSEqiV8up23fZ_vUn5OjD9JI&jump_from=webapi&authKey=dJxZX5kBCr46IASe9YH6V9aBvwHG/CNs13kgTm6k4nKYrVcsWI+zndBiypF5H4lW"><img src="//pub.idqqimg.com/wpa/images/group.png" alt="Au的软件开发交流群" title="Au的软件开发交流群"></a>
 - `robots.txt`位于`/FCloud3.AppFront/FCloud3Front/public`中，默认情况下不允许任何爬虫，请按需自行修改
 
+## 关于 transportpaint 模块的提醒
+
+`FCloud3.AppFront\tp-assets` 内的所有素材包和 `FCloud3.AppFront/FCloud3Front` 内的 `@fickit/transportpaint`包是**可选模块**，如果不使用的话，请勿执行相关脚本进行文件复制工作，避免将它们打包到生产环境。特别注意 transportpaint 的原作者**保留所有权利**（参考包内 LICENSE 等文件），原作者有权要求任何人停止使用该模块。
+
 ## 主要缺陷
 - 只能单实例部署（内部的“编辑互斥锁”为sqlite实现，不能跨实例互斥）
 - 没有代码生成器和布局设计器，二次开发较为麻烦
