@@ -82,6 +82,8 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp(new { Models = models });
         }
 
+        /// <summary>新增/更新实例配置（[AuthGranted] 经 IAuthGrantableRequestModel.AuthGrantOnId => GroupId 完成团体授权）</summary>
+        [AuthGranted]
         [UserTypeRestricted]
         public IActionResult Set([FromBody] AiInstanceConfigModel model)
         {
