@@ -10,6 +10,7 @@ namespace FCloud3.Services.Identities
         AiInstanceConfigRepo repo,
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
+        UserRepo userRepo,
         IAiApiKeyEncryption apiKeyEncryption,
         IOperatingUserIdProvider userIdProvider)
     {
@@ -114,9 +115,10 @@ namespace FCloud3.Services.Identities
                 errmsg = "团体不存在";
                 return false;
             }
-            if (group.OwnerUserId != _userId)
+            var isSuperAdmin = (userRepo.CachedItemById(_userId)?.Type ?? UserType.Tourist) >= UserType.SuperAdmin;
+            if (group.OwnerUserId != _userId && !isSuperAdmin)
             {
-                errmsg = "仅团体所有者可以修改 AI 配置";
+                errmsg = "仅团体所有者或超级管理员可以修改 AI 配置";
                 return false;
             }
 
