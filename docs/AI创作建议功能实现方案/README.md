@@ -2,7 +2,7 @@
 
 为 FCloud3 添加内置 AI 支持，使用 `Microsoft.Extensions.AI` + OpenAI 兼容的 API 提供商。功能核心是让 AI 为词条编辑提供"创作建议"。AI 可以调用工具获取词条内容、搜索词条，从而给出更精准的建议。
 
-**关键约束**：AI 配置以**团体（UserGroup）**为单位，每个团体可独立设置 API 源和 API Key。
+**关键约束**：AI 配置以 **AI 实例（AiInstanceConfig）**为单位，每个实例归属于一个团体（UserGroup），一个团体可拥有多个实例，各自独立设置 API 源和 API Key。对话与用量记录均通过 `AiInstanceConfigId` 关联实例。
 
 ---
 
