@@ -44,4 +44,8 @@
 		<Content Remove="Data\**" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<None Update="Assets\**\*" CopyToPublishDirectory="PreserveNewest" />
+	</ItemGroup>
+
 </Project>

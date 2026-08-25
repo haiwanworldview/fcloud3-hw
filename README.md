@@ -96,14 +96,17 @@ http://wiki.jowei19.com
     dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --context FCloudSqliteContext
     dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --context FCloudSqlServerContext
     ```
-3. 把迁移应用到数据库：
+3. 把迁移应用到数据库（必须显式传入连接字符串）：
     ```
-    dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext
+    dotnet ef database update --project FCloud3.DbContexts --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"
+    dotnet ef database update --project FCloud3.DbContexts --context FCloudSqlServerContext --connection "<sqlserver连接串>"
     ```
 
 注意：
-- `database update`必须指定`--startup-project FCloud3.App`，这样 EF 工具会从应用宿主解析上下文，使用`appsettings.json`中`Db`节的真实连接字符串
-- 若不指定启动项目，EF 工具会回退到`FCloud3.DbContexts`中的`FCloudSqliteContextFactory`/`FCloudSqlServerContextFactory`设计时工厂，其中是写死的占位连接字符串：SqlServer 会连接本机假实例导致异常，Sqlite 的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
+- `database update`不会读取`appsettings.json`/`appsettings.Development.json`中的`Db`节配置：自 EF Core 9 起，只要项目中存在`IDesignTimeDbContextFactory`实现（本项目为`FCloud3.DbContexts`中的`FCloudSqliteContextFactory`/`FCloudSqlServerContextFactory`），EF 工具就直接使用工厂，不会构建应用宿主（即使指定`--startup-project`也一样）
+- 这两个工厂中的连接字符串是写死的占位值：SqlServer 会连接本机假实例导致异常，Sqlite 的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
+- 因此开发时应用迁移必须通过`--connection`显式传入目标数据库的连接字符串（可从`appsettings.Development.json`的`Db:ConnStr`复制）；注意 Sqlite 的相对路径同样基于命令运行目录
+- `migrations add`不需要连数据库，使用工厂没有问题，无需`--connection`
 - 正常运行/部署时不需手动执行上述命令，访问`init/.../initDb`接口即会自动应用迁移
 
 ## 注意
@@ -111,6 +114,10 @@ http://wiki.jowei19.com
 - **部署或使用遇到问题欢迎提出issue或者PR**  
 - 需要帮助请加qq群：798877093 <a target="_blank" href="https://qm.qq.com/cgi-bin/qm/qr?k=4oMUQMONpSEqiV8up23fZ_vUn5OjD9JI&jump_from=webapi&authKey=dJxZX5kBCr46IASe9YH6V9aBvwHG/CNs13kgTm6k4nKYrVcsWI+zndBiypF5H4lW"><img src="//pub.idqqimg.com/wpa/images/group.png" alt="Au的软件开发交流群" title="Au的软件开发交流群"></a>
 - `robots.txt`位于`/FCloud3.AppFront/FCloud3Front/public`中，默认情况下不允许任何爬虫，请按需自行修改
+
+## 关于 transportpaint 模块的提醒
+
+`FCloud3.AppFront\tp-assets` 内的所有素材包和 `FCloud3.AppFront/FCloud3Front` 内的 `@fickit/transportpaint`包是**可选模块**，如果不使用的话，请勿执行相关脚本进行文件复制工作，避免将它们打包到生产环境。特别注意 transportpaint 的原作者**保留所有权利**（参考包内 LICENSE 等文件），原作者有权要求任何人停止使用该模块。
 
 ## 主要缺陷
 - 只能单实例部署（内部的“编辑互斥锁”为sqlite实现，不能跨实例互斥）
