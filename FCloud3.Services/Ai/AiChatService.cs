@@ -66,9 +66,11 @@ namespace FCloud3.Services.Ai
             }
 
             // 构建消息列表
+            const string defaultSystemPrompt = "你是一个创作助手，可以帮助用户改进作品内容，提供创作建议。你可以使用工具获取词条内容或搜索相关词条。";
+            var systemPrompt = string.IsNullOrWhiteSpace(config.SystemPrompt) ? defaultSystemPrompt : config.SystemPrompt;
             var messages = new List<ChatMessage>
             {
-                new ChatMessage(ChatRole.System, config.SystemPrompt ?? "你是一个 wiki 创作助手，可以帮助用户改进词条内容、提供创作建议。你可以使用工具获取词条内容或搜索相关词条。")
+                new ChatMessage(ChatRole.System, systemPrompt)
             };
 
             string? effectiveModelName = config.DefaultModelName;

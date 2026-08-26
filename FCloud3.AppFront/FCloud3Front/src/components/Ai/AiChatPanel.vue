@@ -62,6 +62,7 @@ async function onSendMessage(prompt: string) {
         await fetchStreamSuggestions(prompt);
     } catch (e) {
         pop.value.show('AI 请求失败', 'failed');
+        console.error(e);
     } finally {
         messageAreaRef.value?.setLoading(false);
         convListRef.value?.loadConversations();
@@ -77,7 +78,7 @@ async function onRename(title: string) {
 }
 
 async function fetchStreamSuggestions(userPrompt: string) {
-    const url = new URL(`${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`);
+    const url = new URL(`${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`, window.location.origin);
     url.searchParams.set('aiInstanceConfigId', effectiveInstanceId.value.toString());
     url.searchParams.set('prompt', userPrompt);
     if (currentConversationId.value) {

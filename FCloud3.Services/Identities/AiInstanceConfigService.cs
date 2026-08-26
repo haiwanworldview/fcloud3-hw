@@ -39,7 +39,8 @@ namespace FCloud3.Services.Identities
         public List<AiInstanceConfigSummary> GetMyAvailableInstances()
         {
             var myGroupIds = userToGroupRepo.Existing
-                .Where(x => x.UserId == _userId && x.Type.IsFormalMember())
+                .FilterFormalMember()
+                .Where(x => x.UserId == _userId)
                 .Select(x => x.GroupId)
                 .ToList();
 
