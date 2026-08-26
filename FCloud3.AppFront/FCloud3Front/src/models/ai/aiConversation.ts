@@ -22,6 +22,15 @@ export interface AiMessage {
     InputTokenCount: number
     OutputTokenCount: number
     ModelName: string | null
+    Status: AiMessageStatus
+    ErrorMessage: string | null
+}
+
+export enum AiMessageStatus {
+    Pending = 0,
+    Sent = 1,
+    Received = 2,
+    Failed = 3
 }
 
 export enum AiMessageRole {

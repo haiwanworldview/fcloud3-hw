@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue';
 import { injectApi } from '@/provides';
-import type { AiMessage, AiMessageRole } from '@/models/ai/aiConversation';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
+import type { AiMessage } from '@/models/ai/aiConversation';
+import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
+
+marked.setOptions({ breaks: true });
 
 const props = defineProps<{
     conversationId: number;
@@ -65,20 +70,36 @@ async function rename() {
 
 function roleClass(role: AiMessageRole): string {
     switch (role) {
-        case 1: return 'user';      // User
-        case 2: return 'assistant'; // Assistant
-        case 3: return 'tool';      // Tool
+        case AiMessageRole.User: return 'user';
+        case AiMessageRole.Assistant: return 'assistant';
+        case AiMessageRole.Tool: return 'tool';
         default: return 'system';
     }
 }
 
 function roleLabel(role: AiMessageRole): string {
     switch (role) {
-        case 1: return '我';
-        case 2: return 'AI';
-        case 3: return '工具';
+        case AiMessageRole.User: return '我';
+        case AiMessageRole.Assistant: return 'AI';
+        case AiMessageRole.Tool: return '工具';
         default: return '系统';
     }
+}
+
+function renderMarkdown(content: string | null): string {
+    if (!content) return '';
+    const html = marked.parse(content) as string;
+    return DOMPurify.sanitize(html);
+}
+
+function isFailed(m: AiMessage): boolean {
+    return m.Status === AiMessageStatus.Failed;
+}
+
+function displayContent(m: AiMessage): string {
+    if (m.Content) return m.Content;
+    if (isFailed(m)) return `请求失败：${m.ErrorMessage ?? '未知错误'}`;
+    return '';
 }
 
 defineExpose({ loadMessages, appendUserMessage, appendAssistantMessage, setLoading });
@@ -87,31 +108,35 @@ function appendUserMessage(content: string) {
     messages.value.push({
         Id: 0,
         ConversationId: props.conversationId,
-        Role: 1,
+        Role: AiMessageRole.User,
         Content: content,
         ToolCalls: null,
         Order: messages.value.length + 1,
         InputTokenCount: 0,
         OutputTokenCount: 0,
-        ModelName: null
+        ModelName: null,
+        Status: AiMessageStatus.Sent,
+        ErrorMessage: null
     });
 }
 
 function appendAssistantMessage(content: string) {
     const last = messages.value[messages.value.length - 1];
-    if (last && last.Role === 2) {
+    if (last && last.Role === AiMessageRole.Assistant && !isFailed(last)) {
         last.Content = (last.Content || '') + content;
     } else {
         messages.value.push({
             Id: 0,
             ConversationId: props.conversationId,
-            Role: 2,
+            Role: AiMessageRole.Assistant,
             Content: content,
             ToolCalls: null,
             Order: messages.value.length + 1,
             InputTokenCount: 0,
             OutputTokenCount: 0,
-            ModelName: null
+            ModelName: null,
+            Status: AiMessageStatus.Received,
+            ErrorMessage: null
         });
     }
 }
@@ -128,9 +153,10 @@ function setLoading(value: boolean) {
             <span v-if="loading" class="loadingIndicator">思考中...</span>
         </div>
         <div class="messages">
-            <div v-for="m in messages" :key="m.Order" :class="['msg', roleClass(m.Role)]">
+            <div v-for="m in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
                 <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
-                <div class="msgContent">{{ m.Content }}</div>
+                <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md" v-html="renderMarkdown(displayContent(m))"></div>
+                <div v-else class="msgContent">{{ m.Content }}</div>
             </div>
             <div ref="messagesEndRef"></div>
         </div>
@@ -187,6 +213,53 @@ function setLoading(value: boolean) {
     .msgContent {
         white-space: pre-wrap;
         word-break: break-word;
+        &.md {
+            white-space: normal;
+            :deep(p) {
+                margin: 4px 0;
+                &:first-child { margin-top: 0; }
+                &:last-child { margin-bottom: 0; }
+            }
+            :deep(ul), :deep(ol) {
+                margin: 4px 0;
+                padding-left: 20px;
+            }
+            :deep(h1), :deep(h2), :deep(h3), :deep(h4) {
+                margin: 8px 0 4px 0;
+                font-size: 15px;
+            }
+            :deep(code) {
+                background: rgba(0, 0, 0, 0.06);
+                padding: 1px 4px;
+                border-radius: 3px;
+            }
+            :deep(pre) {
+                background: rgba(0, 0, 0, 0.06);
+                padding: 8px;
+                border-radius: 4px;
+                overflow-x: auto;
+                code {
+                    background: none;
+                    padding: 0;
+                }
+            }
+            :deep(table) {
+                border-collapse: collapse;
+                th, td {
+                    border: 1px solid #ddd;
+                    padding: 4px 8px;
+                }
+            }
+            :deep(blockquote) {
+                margin: 4px 0;
+                padding-left: 8px;
+                border-left: 3px solid #ccc;
+                color: #666;
+            }
+            :deep(a) {
+                color: #1976d2;
+            }
+        }
     }
 }
 .msg.user {
@@ -196,6 +269,12 @@ function setLoading(value: boolean) {
 .msg.assistant {
     background: #f5f5f5;
     margin-right: 20%;
+}
+.msg.failed {
+    background: #ffebee;
+    .msgContent {
+        color: #c62828;
+    }
 }
 .msg.tool {
     background: #fff3e0;
