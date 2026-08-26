@@ -22,7 +22,13 @@ const routes = [
         name: "aiInstanceList"
     },
     {
-        path: "/AiInstance/Edit/:instanceId(\\d+)?",
+        path: "/AiInstance/Create",
+        component: AiInstanceEditPage,
+        props: true,
+        name: "aiInstanceCreate"
+    },
+    {
+        path: "/AiInstance/Edit/:instanceId(\\d+)",
         component: AiInstanceEditPage,
         props: true,
         name: "aiInstanceEdit"

@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const api = injectApi();
 const pop = injectPop();
-const { jumpToAiInstanceEdit } = useAiRoutesJump();
+const { jumpToAiInstanceCreate, jumpToAiInstanceEdit } = useAiRoutesJump();
 
 const loadComplete = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
@@ -45,7 +45,7 @@ onUnmounted(() => {
     <div v-if="loadComplete" class="aiInstanceListPage">
         <h1>AI 实例管理</h1>
         <div class="toolbar">
-            <button @click="jumpToAiInstanceEdit(undefined, parseInt(groupId))">+ 新增实例</button>
+            <button @click="jumpToAiInstanceCreate(parseInt(groupId))">+ 新增实例</button>
         </div>
         <table><tbody>
             <tr>

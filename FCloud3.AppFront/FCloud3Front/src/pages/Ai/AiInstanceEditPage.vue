@@ -149,7 +149,7 @@ onUnmounted(() => {
             </tr>
             <tr>
                 <td>API Key</td>
-                <td><input v-model="config.ApiKey" type="password" :placeholder="apiKeyPlaceholder"/></td>
+                <td><input v-model="config.ApiKey" :placeholder="apiKeyPlaceholder"/></td>
             </tr>
             <tr>
                 <td>默认模型名</td>

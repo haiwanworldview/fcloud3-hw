@@ -14,21 +14,25 @@ export function useAiRoutesJump() {
     const jumpToAiInstanceList = (groupId: number) => {
         router.push(jumpToAiInstanceListRoute(groupId));
     };
-    const jumpToAiInstanceEditRoute = (instanceId?: number, groupId?: number) => {
-        return {
-            name: "aiInstanceEdit",
-            params: { instanceId: instanceId?.toString() },
-            query: groupId !== undefined ? { groupId: groupId.toString() } : undefined
-        };
+    const jumpToAiInstanceCreateRoute = (groupId: number) => {
+        return { name: "aiInstanceCreate", query: { groupId: groupId.toString() } };
     };
-    const jumpToAiInstanceEdit = (instanceId?: number, groupId?: number) => {
-        router.push(jumpToAiInstanceEditRoute(instanceId, groupId));
+    const jumpToAiInstanceCreate = (groupId: number) => {
+        router.push(jumpToAiInstanceCreateRoute(groupId));
+    };
+    const jumpToAiInstanceEditRoute = (instanceId: number) => {
+        return { name: "aiInstanceEdit", params: { instanceId: instanceId.toString() } };
+    };
+    const jumpToAiInstanceEdit = (instanceId: number) => {
+        router.push(jumpToAiInstanceEditRoute(instanceId));
     };
     return {
         jumpToAiChatRoute,
         jumpToAiChat,
         jumpToAiInstanceListRoute,
         jumpToAiInstanceList,
+        jumpToAiInstanceCreateRoute,
+        jumpToAiInstanceCreate,
         jumpToAiInstanceEditRoute,
         jumpToAiInstanceEdit
     };
