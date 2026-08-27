@@ -62,6 +62,9 @@ async function onSendMessage(prompt: string) {
         await fetchStreamSuggestions(prompt);
     } catch (e) {
         pop.value.show('AI 请求失败', 'failed');
+        if (e instanceof Error) {
+            messageAreaRef.value?.markAssistantFailed(e.message);
+        }
         console.error(e);
     } finally {
         messageAreaRef.value?.setLoading(false);

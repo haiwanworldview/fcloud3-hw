@@ -97,12 +97,15 @@ function isFailed(m: AiMessage): boolean {
 }
 
 function displayContent(m: AiMessage): string {
-    if (m.Content) return m.Content;
-    if (isFailed(m)) return `请求失败：${m.ErrorMessage ?? '未知错误'}`;
-    return '';
+    const content = m.Content ?? '';
+    if (isFailed(m) && m.ErrorMessage) {
+        const errorText = `请求失败：${m.ErrorMessage}`;
+        return content ? `${content}\n\n${errorText}` : errorText;
+    }
+    return content;
 }
 
-defineExpose({ loadMessages, appendUserMessage, appendAssistantMessage, setLoading });
+defineExpose({ loadMessages, appendUserMessage, appendAssistantMessage, setLoading, markAssistantFailed });
 
 function appendUserMessage(content: string) {
     messages.value.push({
@@ -143,6 +146,14 @@ function appendAssistantMessage(content: string) {
 
 function setLoading(value: boolean) {
     loading.value = value;
+}
+
+function markAssistantFailed(errorMessage: string) {
+    const last = messages.value[messages.value.length - 1];
+    if (last && last.Role === AiMessageRole.Assistant && !isFailed(last)) {
+        last.Status = AiMessageStatus.Failed;
+        last.ErrorMessage = errorMessage;
+    }
 }
 </script>
 
