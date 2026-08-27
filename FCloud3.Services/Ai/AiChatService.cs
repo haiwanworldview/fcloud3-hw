@@ -23,6 +23,10 @@ namespace FCloud3.Services.Ai
     {
         private readonly int _userId = userIdProvider.Get();
 
+        private const string fixedInitPrompt = 
+            "你是一个wiki创作助手，可以帮助用户改进作品内容，提供创作建议" + 
+            "（不要混淆：上下文中的“wiki”，指的是用户在私有环境中创作的内容，而不是官方Wikipedia内容）。";
+
         /// <summary>
         /// 获取 AI 建议。conversationId 为 null 时不保存历史（无状态模式）。
         /// </summary>
@@ -65,9 +69,12 @@ namespace FCloud3.Services.Ai
                 }
             }
 
+            var systemPrompt = fixedInitPrompt;
             // 构建消息列表
-            const string defaultSystemPrompt = "你是一个创作助手，可以帮助用户改进作品内容，提供创作建议。你可以使用工具获取词条内容或搜索相关词条。";
-            var systemPrompt = string.IsNullOrWhiteSpace(config.SystemPrompt) ? defaultSystemPrompt : config.SystemPrompt;
+            if (!string.IsNullOrWhiteSpace(config.SystemPrompt))
+            {
+                systemPrompt += "以下为用户提供的初始化prompt：" + config.SystemPrompt;
+            }
             var messages = new List<ChatMessage>
             {
                 new ChatMessage(ChatRole.System, systemPrompt)
