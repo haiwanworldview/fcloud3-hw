@@ -175,7 +175,7 @@ onUnmounted(() => {
             </tr>
             <tr>
                 <td>最大上下文消息数</td>
-                <td><input v-model.number="config.MaxContextMessages" type="number"/></td>
+                <td><input v-model.number="config.MaxContextMessages" type="number" placeholder="0表示不限，达到上限后该对话禁止继续发送"/></td>
             </tr>
             <tr>
                 <td>每日 Token 限额</td>

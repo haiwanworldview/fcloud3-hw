@@ -93,7 +93,12 @@ namespace FCloud3.Services.Ai
                     yield break;
                 }
                 effectiveModelName = conv.ModelName ?? config.DefaultModelName;
-                history = LoadHistoryMessages(conversationId.Value, config.MaxContextMessages);
+                history = messageRepo.GetByConversationId(conversationId.Value);
+                if (config.MaxContextMessages > 0 && history.Count >= config.MaxContextMessages)
+                {
+                    yield return new AiChatChunk($"本对话已达到消息数上限（{config.MaxContextMessages}条），请新建对话继续");
+                    yield break;
+                }
                 foreach (var h in history)
                 {
                     messages.Add(ConvertToChatMessage(h));
@@ -407,16 +412,6 @@ namespace FCloud3.Services.Ai
             }
             conversationRepo.RemoveConversation(conv);
             return true;
-        }
-
-        private List<AiMessage> LoadHistoryMessages(int conversationId, int maxContextMessages)
-        {
-            var all = messageRepo.GetByConversationId(conversationId);
-            if (maxContextMessages > 0 && all.Count > maxContextMessages)
-            {
-                return all.TakeLast(maxContextMessages).ToList();
-            }
-            return all;
         }
 
         private static ChatMessage ConvertToChatMessage(AiMessage msg)
