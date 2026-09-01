@@ -1,23 +1,26 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue';
-import { injectApi } from '@/provides';
+import { injectApi, injectPop } from '@/provides';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import type { AiMessage } from '@/models/ai/aiConversation';
+import type { AiMessage, AiChatChunk } from '@/models/ai/aiConversation';
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 
 marked.setOptions({ breaks: true });
 
 const props = defineProps<{
-    conversationId: number;
+    aiInstanceConfigId: number;
+    conversationId?: number;
+    currentWikiItemId?: number;
 }>();
 
 const emit = defineEmits<{
-    (e: 'send', prompt: string): void;
-    (e: 'rename', title: string): void;
+    (e: 'sent'): void;
+    (e: 'renamed'): void;
 }>();
 
 const api = injectApi();
+const pop = injectPop();
 
 const messages = ref<AiMessage[]>([]);
 const prompt = ref('');
@@ -49,9 +52,81 @@ async function loadMessages(conversationId: number) {
 
 async function send() {
     if (!prompt.value.trim()) return;
+    if (!props.conversationId) {
+        pop.value.show('请先创建或选择一个对话', 'warning');
+        return;
+    }
     const userPrompt = prompt.value;
     prompt.value = '';
-    emit('send', userPrompt);
+    appendUserMessage(userPrompt);
+    loading.value = true;
+    try {
+        await fetchStreamSuggestions(userPrompt);
+    } catch (e) {
+        pop.value.show('AI 请求失败', 'failed');
+        if (e instanceof Error) {
+            markAssistantFailed(e.message);
+        }
+        console.error(e);
+    } finally {
+        loading.value = false;
+        emit('sent');
+    }
+}
+
+async function fetchStreamSuggestions(userPrompt: string) {
+    const url = new URL(`${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`, window.location.origin);
+    url.searchParams.set('aiInstanceConfigId', props.aiInstanceConfigId.toString());
+    url.searchParams.set('prompt', userPrompt);
+    if (props.conversationId) {
+        url.searchParams.set('conversationId', props.conversationId.toString());
+    }
+    if (props.currentWikiItemId) {
+        url.searchParams.set('currentWikiItemId', props.currentWikiItemId.toString());
+    }
+
+    const token = localStorage.getItem('fcloudAuthToken');
+    const response = await fetch(url.toString(), {
+        headers: {
+            'Authorization': `Bearer ${token ?? ''}`
+        }
+    });
+
+    if (!response.ok) {
+        if (response.status === 401) {
+            throw new Error('请登录');
+        }
+        if (response.status === 429) {
+            throw new Error('请求频率过高，请稍后再试');
+        }
+        throw new Error(`请求失败: ${response.status}`);
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+        throw new Error('无法读取响应流');
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+            if (!line.trim()) continue;
+            const chunk = JSON.parse(line) as AiChatChunk;
+            appendAssistantMessage(chunk.Text);
+        }
+    }
+
+    if (buffer.trim()) {
+        const chunk = JSON.parse(buffer) as AiChatChunk;
+        appendAssistantMessage(chunk.Text);
+    }
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -62,9 +137,14 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 async function rename() {
+    if (!props.conversationId) return;
     const newTitle = window.prompt('请输入新标题:', title.value);
     if (newTitle && newTitle !== title.value) {
-        emit('rename', newTitle);
+        const ok = await api.ai.chat.renameConversation(props.conversationId, newTitle);
+        if (ok) {
+            title.value = newTitle;
+            emit('renamed');
+        }
     }
 }
 
@@ -105,12 +185,10 @@ function displayContent(m: AiMessage): string {
     return content;
 }
 
-defineExpose({ loadMessages, appendUserMessage, appendAssistantMessage, setLoading, markAssistantFailed });
-
 function appendUserMessage(content: string) {
     messages.value.push({
         Id: 0,
-        ConversationId: props.conversationId,
+        ConversationId: props.conversationId ?? 0,
         Role: AiMessageRole.User,
         Content: content,
         ToolCalls: null,
@@ -130,7 +208,7 @@ function appendAssistantMessage(content: string) {
     } else {
         messages.value.push({
             Id: 0,
-            ConversationId: props.conversationId,
+            ConversationId: props.conversationId ?? 0,
             Role: AiMessageRole.Assistant,
             Content: content,
             ToolCalls: null,
@@ -142,10 +220,6 @@ function appendAssistantMessage(content: string) {
             ErrorMessage: null
         });
     }
-}
-
-function setLoading(value: boolean) {
-    loading.value = value;
 }
 
 function markAssistantFailed(errorMessage: string) {
@@ -160,25 +234,31 @@ function markAssistantFailed(errorMessage: string) {
 <template>
     <div class="aiChatMessageArea">
         <div class="chatHeader">
+            <slot name="header-left"></slot>
             <span class="title" @click="rename">{{ title }}</span>
             <span v-if="loading" class="loadingIndicator">思考中...</span>
         </div>
-        <div class="messages">
-            <div v-for="m in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
-                <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
-                <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md" v-html="renderMarkdown(displayContent(m))"></div>
-                <div v-else class="msgContent">{{ m.Content }}</div>
+        <template v-if="conversationId">
+            <div class="messages">
+                <div v-for="m in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
+                    <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
+                    <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md" v-html="renderMarkdown(displayContent(m))"></div>
+                    <div v-else class="msgContent">{{ m.Content }}</div>
+                </div>
+                <div ref="messagesEndRef"></div>
             </div>
-            <div ref="messagesEndRef"></div>
-        </div>
-        <div class="inputArea">
-            <textarea
-                v-model="prompt"
-                placeholder="向 AI 询问创作建议..."
-                @keydown="handleKeydown"
-                :disabled="loading"
-            />
-            <button class="ok" @click="send" :disabled="loading || !prompt.trim()">发送</button>
+            <div class="inputArea">
+                <textarea
+                    v-model="prompt"
+                    placeholder="向 AI 询问创作建议..."
+                    @keydown="handleKeydown"
+                    :disabled="loading"
+                />
+                <button class="ok" @click="send" :disabled="loading || !prompt.trim()">发送</button>
+            </div>
+        </template>
+        <div v-else class="noConversation">
+            <p>请选择或新建一个对话开始聊天</p>
         </div>
     </div>
 </template>
@@ -211,6 +291,16 @@ function markAssistantFailed(errorMessage: string) {
     flex: 1;
     overflow-y: auto;
     padding: 8px;
+}
+.noConversation {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+    p {
+        text-align: center;
+    }
 }
 .msg {
     padding: 8px;
@@ -307,6 +397,14 @@ function markAssistantFailed(errorMessage: string) {
         resize: none;
         height: 60px;
         padding: 8px;
+    }
+}
+@media (max-width: 800px) {
+    .msg.user {
+        margin-left: 8%;
+    }
+    .msg.assistant, .msg.tool, .msg.system {
+        margin-right: 8%;
     }
 }
 </style>
