@@ -47,6 +47,13 @@ function instanceName(id: number): string {
     return inst ? (inst.InstanceName || inst.GroupName || '未命名实例') : `实例 #${id}`;
 }
 
+// 对话未指定模型时，显示其实例的默认模型名
+function modelNameOf(c: AiConversation): string {
+    if (c.ModelName) return c.ModelName;
+    const inst = instances.value.find(x => x.Id === c.AiInstanceConfigId);
+    return inst?.DefaultModelName || '未设置模型';
+}
+
 async function openCreateDialog() {
     showCreateDialog.value = true;
     dialogModel.value = '';
@@ -56,6 +63,7 @@ async function openCreateDialog() {
     }
     dialogInstanceId.value = props.aiInstanceConfigId;
     await loadDialogModels();
+    dialogModel.value = dialogDefaultModel.value ?? '';
 }
 
 function closeCreateDialog() {
@@ -66,6 +74,7 @@ async function onDialogInstanceChange() {
     dialogModel.value = '';
     dialogModels.value = [];
     await loadDialogModels();
+    dialogModel.value = dialogDefaultModel.value ?? '';
 }
 
 async function loadDialogModels() {
@@ -160,6 +169,19 @@ const displayConversations = computed(() => {
     return conversations.value.filter(c => !c.IsArchived);
 });
 
+// 弹窗当前选中实例的默认模型名
+const dialogDefaultModel = computed(() => {
+    const inst = instances.value.find(x => x.Id === dialogInstanceId.value);
+    return inst?.DefaultModelName || null;
+});
+
+// 模型下拉选项：默认模型排在第一个
+const dialogModelOptions = computed(() => {
+    const def = dialogDefaultModel.value;
+    const rest = dialogModels.value.filter(m => m !== def);
+    return def ? [def, ...rest] : rest;
+});
+
 // 当前实例不在可用列表中时，补一个占位项让下拉框能显示当前实例
 const dialogInstanceOptions = computed(() => {
     if (props.aiInstanceConfigId <= 0 ||
@@ -198,7 +220,7 @@ defineExpose({ loadConversations });
                 <span class="pinIndicator" v-if="c.IsPinned">📌</span>
                 <div class="convText">
                     <span class="convTitle">{{ c.Title || '未命名对话' }}</span>
-                    <span class="convMeta">{{ instanceName(c.AiInstanceConfigId) }} · {{ c.ModelName || '默认模型' }}</span>
+                    <span class="convMeta">{{ instanceName(c.AiInstanceConfigId) }} · {{ modelNameOf(c) }}</span>
                 </div>
                 <span class="convCount">({{ c.MessageCount }})</span>
                 <button class="menuBtn" @click.stop="toggleMenu(c.Id, $event)">
@@ -242,8 +264,8 @@ defineExpose({ loadConversations });
                 <div class="createField">
                     <label class="formLabel">模型</label>
                     <select v-model="dialogModel" :disabled="dialogModelsLoading">
-                        <option value="">默认模型</option>
-                        <option v-for="m in dialogModels" :key="m" :value="m">{{ m }}</option>
+                        <option v-if="!dialogDefaultModel" value="">未设置模型</option>
+                        <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
                     </select>
                     <div v-if="dialogModelsLoading" class="formHint">模型加载中...</div>
                 </div>
