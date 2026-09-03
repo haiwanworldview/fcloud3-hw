@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import type { AiConversation } from '@/models/ai/aiConversation';
+import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 
 const props = defineProps<{
     aiInstanceConfigId: number;
@@ -9,7 +10,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    (e: 'select', conversationId: number): void;
+    (e: 'select', conversation: AiConversation): void;
     (e: 'create', conversation: AiConversation): void;
 }>();
 
@@ -20,25 +21,83 @@ const loading = ref(false);
 const showArchived = ref(false);
 const activeMenuId = ref<number | null>(null);
 
+const showCreateDialog = ref(false);
+const instances = ref<AiInstanceConfigSummary[]>([]);
+const instancesLoading = ref(false);
+const dialogInstanceId = ref<number>(0);
+const dialogModels = ref<string[]>([]);
+const dialogModel = ref<string>('');
+const dialogModelsLoading = ref(false);
+const creating = ref(false);
+
 onMounted(() => {
     loadConversations();
+    loadInstances();
 });
+
+async function loadInstances() {
+    instancesLoading.value = true;
+    const list = await api.ai.instanceConfig.getMyAvailableInstances();
+    instances.value = list || [];
+    instancesLoading.value = false;
+}
+
+function instanceName(id: number): string {
+    const inst = instances.value.find(x => x.Id === id);
+    return inst ? (inst.InstanceName || inst.GroupName || '未命名实例') : `实例 #${id}`;
+}
+
+async function openCreateDialog() {
+    showCreateDialog.value = true;
+    dialogModel.value = '';
+    dialogModels.value = [];
+    if (instances.value.length === 0) {
+        await loadInstances();
+    }
+    dialogInstanceId.value = props.aiInstanceConfigId;
+    await loadDialogModels();
+}
+
+function closeCreateDialog() {
+    showCreateDialog.value = false;
+}
+
+async function onDialogInstanceChange() {
+    dialogModel.value = '';
+    dialogModels.value = [];
+    await loadDialogModels();
+}
+
+async function loadDialogModels() {
+    if (!dialogInstanceId.value) return;
+    dialogModelsLoading.value = true;
+    const res = await api.ai.instanceConfig.getAvailableModels('', '', dialogInstanceId.value);
+    if (res) {
+        dialogModels.value = res.Models;
+    }
+    dialogModelsLoading.value = false;
+}
 
 async function loadConversations() {
     loading.value = true;
-    const list = await api.ai.chat.getConversations(props.aiInstanceConfigId, showArchived.value);
+    // 传 0：加载当前用户在所有实例下的对话
+    const list = await api.ai.chat.getConversations(0, showArchived.value);
     conversations.value = list || [];
     loading.value = false;
 }
 
 async function createConversation() {
+    if (!dialogInstanceId.value || creating.value) return;
+    creating.value = true;
     const conv = await api.ai.chat.createConversation(
-        props.aiInstanceConfigId,
+        dialogInstanceId.value,
         undefined,
-        undefined,
+        dialogModel.value || undefined,
         0
     );
+    creating.value = false;
     if (conv) {
+        closeCreateDialog();
         conversations.value.unshift(conv);
         emit('create', conv);
     }
@@ -83,8 +142,8 @@ function sortConversations() {
     });
 }
 
-function selectConversation(id: number) {
-    emit('select', id);
+function selectConversation(conv: AiConversation) {
+    emit('select', conv);
 }
 
 function toggleMenu(id: number, e: Event) {
@@ -101,13 +160,31 @@ const displayConversations = computed(() => {
     return conversations.value.filter(c => !c.IsArchived);
 });
 
+// 当前实例不在可用列表中时，补一个占位项让下拉框能显示当前实例
+const dialogInstanceOptions = computed(() => {
+    if (props.aiInstanceConfigId <= 0 ||
+        instances.value.some(x => x.Id === props.aiInstanceConfigId)) {
+        return instances.value;
+    }
+    const fallback: AiInstanceConfigSummary = {
+        Id: props.aiInstanceConfigId,
+        GroupId: 0,
+        GroupName: null,
+        InstanceName: '当前实例',
+        DefaultModelName: null,
+        SystemPrompt: null,
+        Enabled: true
+    };
+    return [fallback, ...instances.value];
+});
+
 defineExpose({ loadConversations });
 </script>
 
 <template>
     <div class="aiChatConversationList" @click="closeMenu">
         <div class="convHeader">
-            <button class="minor" @click="createConversation">+ 新建对话</button>
+            <button class="minor" @click="openCreateDialog">+ 新建对话</button>
             <label class="showArchived">
                 <input type="checkbox" v-model="showArchived" @change="loadConversations" />
                 显示归档
@@ -117,9 +194,12 @@ defineExpose({ loadConversations });
         <div v-else class="convItems">
             <div v-for="c in displayConversations" :key="c.Id"
                  :class="['convItem', { active: c.Id === currentConversationId, pinned: c.IsPinned, archived: c.IsArchived }]"
-                 @click="selectConversation(c.Id)">
+                 @click="selectConversation(c)">
                 <span class="pinIndicator" v-if="c.IsPinned">📌</span>
-                <span class="convTitle">{{ c.Title || '未命名对话' }}</span>
+                <div class="convText">
+                    <span class="convTitle">{{ c.Title || '未命名对话' }}</span>
+                    <span class="convMeta">{{ instanceName(c.AiInstanceConfigId) }} · {{ c.ModelName || '默认模型' }}</span>
+                </div>
                 <span class="convCount">({{ c.MessageCount }})</span>
                 <button class="menuBtn" @click.stop="toggleMenu(c.Id, $event)">
                     ⋮
@@ -137,7 +217,39 @@ defineExpose({ loadConversations });
                 </div>
             </div>
             <div v-if="displayConversations.length === 0" class="empty">
-                {{ showArchived ? '暂无对话' : '暂无未归档对话' }}
+                <template v-if="!instancesLoading && instances.length === 0">
+                    你暂无可用的 AI 实例，无法创建对话，请联系管理员
+                </template>
+                <template v-else-if="showArchived">
+                    暂无对话，点击上方「+ 新建对话」开始
+                </template>
+                <template v-else>
+                    暂无未归档对话，点击上方「+ 新建对话」开始
+                </template>
+            </div>
+        </div>
+        <div v-if="showCreateDialog" class="createModal" @click="closeCreateDialog">
+            <div class="createContent" @click.stop>
+                <div class="createField">
+                    <label class="formLabel">AI 实例</label>
+                    <select v-model.number="dialogInstanceId"
+                            :disabled="instancesLoading" @change="onDialogInstanceChange">
+                        <option v-for="inst in dialogInstanceOptions" :key="inst.Id" :value="inst.Id">
+                            {{ inst.InstanceName || inst.GroupName || '未命名实例' }}
+                        </option>
+                    </select>
+                </div>
+                <div class="createField">
+                    <label class="formLabel">模型</label>
+                    <select v-model="dialogModel" :disabled="dialogModelsLoading">
+                        <option value="">默认模型</option>
+                        <option v-for="m in dialogModels" :key="m" :value="m">{{ m }}</option>
+                    </select>
+                    <div v-if="dialogModelsLoading" class="formHint">模型加载中...</div>
+                </div>
+                <button class="ok" :disabled="creating || !dialogInstanceId" @click="createConversation">
+                    {{ creating ? '创建中...' : '新建对话' }}
+                </button>
             </div>
         </div>
     </div>
@@ -171,6 +283,48 @@ defineExpose({ loadConversations });
         }
     }
 }
+.createModal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+.createContent {
+    background: white;
+    border-radius: 8px;
+    width: 300px;
+    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    select {
+        width: 200px;
+    }
+    button {
+        width: 100px;
+    }
+}
+.createField {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    .formLabel {
+        font-size: 13px;
+        color: #666;
+    }
+    .formHint {
+        font-size: 12px;
+        color: #999;
+    }
+}
 .convItems {
     flex: 1;
     overflow-y: auto;
@@ -199,12 +353,23 @@ defineExpose({ loadConversations });
         font-size: 12px;
         flex-shrink: 0;
     }
-    .convTitle {
+    .convText {
         flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .convTitle {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        min-width: 0;
+    }
+    .convMeta {
+        color: #999;
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     .convCount {
         color: #999;

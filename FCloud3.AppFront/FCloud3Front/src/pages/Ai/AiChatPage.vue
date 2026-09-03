@@ -13,22 +13,26 @@ const props = defineProps<{
 
 const store = useAiSelectedInstanceStore();
 
-const currentConversationId = ref<number | undefined>();
+const currentConversation = ref<AiConversation | undefined>();
 const convListRef = useTemplateRef('convListRef');
 const sidebarRef = useTemplateRef('sidebarRef');
 
+const fromProp = computed(() => {
+    return props.aiInstanceConfigId ? parseInt(props.aiInstanceConfigId, 10) : undefined;
+});
+
+// 当前生效实例：优先取当前选中对话所属实例，其次是路由参数，最后是全局选择
 const effectiveInstanceId = computed(() => {
-    const fromProp = props.aiInstanceConfigId ? parseInt(props.aiInstanceConfigId, 10) : undefined;
-    return fromProp ?? store.selectedInstanceId ?? 0;
+    return currentConversation.value?.AiInstanceConfigId ?? fromProp.value ?? store.selectedInstanceId ?? 0;
 });
 
-const hasSelectedInstance = computed(() => effectiveInstanceId.value > 0);
-
-watch(effectiveInstanceId, (id) => {
-    if (id > 0) {
-        currentConversationId.value = undefined;
+// 路由参数变化（从别处跳入指定实例的聊天页）时清空当前对话，并同步全局选中实例使顶栏跟随
+watch(fromProp, (id) => {
+    currentConversation.value = undefined;
+    if (id && store.selectedInstanceId !== id) {
+        store.setSelectedInstanceId(id);
     }
-});
+}, { immediate: true });
 
 const windowWidth = ref<number>(600);
 function getWidth() {
@@ -43,14 +47,21 @@ onUnmounted(() => {
     window.removeEventListener('resize', getWidth);
 });
 
-function onSelectConversation(id: number) {
-    currentConversationId.value = id;
+function activateConversation(conv: AiConversation) {
+    currentConversation.value = conv;
+    // 同步全局选中实例，让顶部实例栏和后续新建对话默认到该实例
+    if (store.selectedInstanceId !== conv.AiInstanceConfigId) {
+        store.setSelectedInstanceId(conv.AiInstanceConfigId);
+    }
     sidebarRef.value?.fold();
 }
 
+function onSelectConversation(conv: AiConversation) {
+    activateConversation(conv);
+}
+
 function onCreateConversation(conv: AiConversation) {
-    currentConversationId.value = conv.Id;
-    sidebarRef.value?.fold();
+    activateConversation(conv);
 }
 
 function refreshConversations() {
@@ -60,62 +71,48 @@ function refreshConversations() {
 
 <template>
     <div class="aiChatPage">
-        <AiInstanceSelector
-            v-if="!hasSelectedInstance"
-            :showSwitchButton="false"
-        />
-        <template v-else>
-            <div v-if="wide" class="sideColumn">
+        <div v-if="wide" class="sideColumn">
+            <div class="instanceBar">
+                <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" />
+            </div>
+            <div class="convListWrap">
+                <AiChatConversationList
+                    ref="convListRef"
+                    :aiInstanceConfigId="effectiveInstanceId"
+                    :currentConversationId="currentConversation?.Id"
+                    @select="onSelectConversation"
+                    @create="onCreateConversation"
+                />
+            </div>
+        </div>
+        <SideBar v-else ref="sidebarRef" shrinkWay="v-show">
+            <div class="sidebarContent">
                 <div class="instanceBar">
-                    <AiInstanceSelector
-                        :showSwitchButton="false"
-                        @selected="currentConversationId = undefined"
-                    />
+                    <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" />
                 </div>
                 <div class="convListWrap">
                     <AiChatConversationList
                         ref="convListRef"
-                        :key="effectiveInstanceId"
                         :aiInstanceConfigId="effectiveInstanceId"
-                        :currentConversationId="currentConversationId"
+                        :currentConversationId="currentConversation?.Id"
                         @select="onSelectConversation"
                         @create="onCreateConversation"
                     />
                 </div>
             </div>
-            <SideBar v-else ref="sidebarRef">
-                <div class="sidebarContent">
-                    <div class="instanceBar">
-                        <AiInstanceSelector
-                            :showSwitchButton="false"
-                            @selected="currentConversationId = undefined"
-                        />
-                    </div>
-                    <div class="convListWrap">
-                        <AiChatConversationList
-                            ref="convListRef"
-                            :key="effectiveInstanceId"
-                            :aiInstanceConfigId="effectiveInstanceId"
-                            :currentConversationId="currentConversationId"
-                            @select="onSelectConversation"
-                            @create="onCreateConversation"
-                        />
-                    </div>
-                </div>
-            </SideBar>
-            <div class="chatMain">
-                <AiChatMessageArea
-                    :aiInstanceConfigId="effectiveInstanceId"
-                    :conversationId="currentConversationId"
-                    @sent="refreshConversations"
-                    @renamed="refreshConversations"
-                >
-                    <template v-if="!wide" #header-left>
-                        <button class="minor" @click="sidebarRef?.extend()">☰ 对话</button>
-                    </template>
-                </AiChatMessageArea>
-            </div>
-        </template>
+        </SideBar>
+        <div class="chatMain">
+            <AiChatMessageArea
+                :aiInstanceConfigId="effectiveInstanceId"
+                :conversationId="currentConversation?.Id"
+                @sent="refreshConversations"
+                @renamed="refreshConversations"
+            >
+                <template v-if="!wide" #header-left>
+                    <button class="minor" @click="sidebarRef?.extend()">☰ 对话</button>
+                </template>
+            </AiChatMessageArea>
+        </div>
     </div>
 </template>
 

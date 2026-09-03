@@ -273,9 +273,16 @@ namespace FCloud3.Services.Ai
             return conversationRepo.TryAddConversation(conversation, out errmsg);
         }
 
-        /// <summary>获取用户的对话列表</summary>
+        /// <summary>获取用户的对话列表。aiInstanceConfigId 小于等于 0 时不限实例，返回该用户所有对话</summary>
         public List<AiConversation>? GetConversations(int aiInstanceConfigId, bool includeArchived, out string? errmsg)
         {
+            if (aiInstanceConfigId <= 0)
+            {
+                errmsg = null;
+                if (includeArchived)
+                    return conversationRepo.GetByUserWithArchived(_userId);
+                return conversationRepo.GetByUser(_userId);
+            }
             var config = configService.GetConfig(aiInstanceConfigId, out errmsg);
             if (config is null)
                 return null;

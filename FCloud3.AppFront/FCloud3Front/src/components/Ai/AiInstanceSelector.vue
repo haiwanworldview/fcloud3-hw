@@ -5,7 +5,8 @@ import { useAiSelectedInstanceStore } from '@/utils/globalStores/aiSelectedInsta
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 
 const props = defineProps<{
-    showSwitchButton?: boolean;
+    fixed?: boolean;
+    modelName?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -23,6 +24,22 @@ const selectedInstance = computed(() => {
     return instances.value.find(x => x.Id === store.selectedInstanceId)
 });
 
+// 实例不在可用列表中时也保持显示，回退为占位名称
+const displayName = computed(() => {
+    if (selectedInstance.value) {
+        return selectedInstance.value.InstanceName || selectedInstance.value.GroupName || '未命名实例';
+    }
+    if (store.selectedInstanceId) {
+        return `实例 #${store.selectedInstanceId}`;
+    }
+    return '';
+});
+
+// 优先展示对话实际使用的模型，其次实例默认模型
+const displayModel = computed(() => {
+    return props.modelName || selectedInstance.value?.DefaultModelName || '未设置模型';
+});
+
 onMounted(() => {
     loadInstances();
 });
@@ -33,10 +50,7 @@ async function loadInstances() {
     instances.value = list || [];
     loading.value = false;
 
-    // 如果持久化的 instance 不在可用列表中，清除选择
-    if (store.selectedInstanceId && !instances.value.some(x => x.Id === store.selectedInstanceId)) {
-        store.clearSelectedInstanceId();
-    }
+    // 持久化的实例不在可用列表中时不再清除选择，顶栏以占位名称保持显示
 
     // 如果只有一个可用实例，自动选中
     if (instances.value.length === 1 && !store.selectedInstanceId) {
@@ -51,6 +65,7 @@ function selectInstance(id: number) {
 }
 
 function openSelector() {
+    if (props.fixed) return;
     loadInstances();
     showSelector.value = true;
 }
@@ -63,20 +78,19 @@ defineExpose({ openSelector, loadInstances });
 </script>
 
 <template>
-    <div class="aiInstanceSelector">
-        <div v-if="selectedInstance" class="selectedBar">
+    <div :class="['aiInstanceSelector', { fixed: props.fixed }]" @click="openSelector">
+        <div v-if="selectedInstance || store.selectedInstanceId" class="selectedBar">
             <div class="selectedInfo">
-                <span class="groupName">{{ selectedInstance.InstanceName || selectedInstance.GroupName || '未命名实例' }}</span>
-                <span class="modelName">{{ selectedInstance.DefaultModelName || '未设置模型' }}</span>
+                <span class="groupName">{{ displayName }}</span>
+                <span class="modelName">{{ displayModel }}</span>
             </div>
-            <button v-if="showSwitchButton !== false" class="minor" @click="openSelector">切换</button>
         </div>
         <div v-else class="noSelected">
             <p>未选择 AI 实例</p>
-            <button class="ok" @click="openSelector">选择 AI 实例</button>
+            <button v-if="!props.fixed" class="ok" @click.stop="openSelector">选择 AI 实例</button>
         </div>
 
-        <div v-if="showSelector" class="selectorModal" @click="closeSelector">
+        <div v-if="showSelector" class="selectorModal" @click.stop="closeSelector">
             <div class="selectorContent" @click.stop>
                 <div class="selectorHeader">
                     <h3>选择 AI 实例</h3>
@@ -107,6 +121,10 @@ defineExpose({ openSelector, loadInstances });
 <style lang="scss" scoped>
 .aiInstanceSelector {
     padding: 12px;
+    cursor: pointer;
+    &.fixed {
+        cursor: default;
+    }
 }
 .selectedBar {
     display: flex;

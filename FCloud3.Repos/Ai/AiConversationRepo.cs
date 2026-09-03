@@ -20,6 +20,20 @@ namespace FCloud3.Repos.Ai
                        .ThenByDescending(x => x.Updated)
                        .ToList();
 
+        /// <summary>获取用户在所有实例下的对话列表</summary>
+        public List<AiConversation> GetByUser(int userId)
+            => Existing.Where(x => x.UserId == userId && !x.IsArchived)
+                       .OrderByDescending(x => x.IsPinned)
+                       .ThenByDescending(x => x.Updated)
+                       .ToList();
+
+        /// <summary>获取用户在所有实例下的对话列表（包含已归档的）</summary>
+        public List<AiConversation> GetByUserWithArchived(int userId)
+            => Existing.Where(x => x.UserId == userId)
+                       .OrderByDescending(x => x.IsPinned)
+                       .ThenByDescending(x => x.Updated)
+                       .ToList();
+
         public bool TryAddConversation(AiConversation conversation, out string? errmsg)
         {
             errmsg = Validate(conversation);
