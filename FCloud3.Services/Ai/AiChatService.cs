@@ -194,7 +194,7 @@ namespace FCloud3.Services.Ai
                 {
                     streamingContext.Success = false;
                     streamingContext.ErrorMessage = ex.Message;
-                    await channel.Writer.WriteAsync(new AiChatChunk($"请求失败：{ex.Message}"), ct);
+                    await channel.Writer.WriteAsync(new AiChatChunk("", null, ex.Message), ct);
                 }
                 finally
                 {
@@ -507,6 +507,6 @@ namespace FCloud3.Services.Ai
         }
     }
 
-    public record AiChatChunk(string Text, List<AiToolCallInfo>? ToolCalls = null);
+    public record AiChatChunk(string Text, List<AiToolCallInfo>? ToolCalls = null, string? Error = null);
     public record AiToolCallInfo(string Name, string Arguments);
 }

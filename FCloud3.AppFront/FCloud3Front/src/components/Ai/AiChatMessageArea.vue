@@ -118,15 +118,21 @@ async function fetchStreamSuggestions(userPrompt: string) {
         buffer = lines.pop() ?? '';
         for (const line of lines) {
             if (!line.trim()) continue;
-            const chunk = JSON.parse(line) as AiChatChunk;
-            appendAssistantMessage(chunk.Text);
+            consumeChunk(JSON.parse(line) as AiChatChunk);
         }
     }
 
     if (buffer.trim()) {
-        const chunk = JSON.parse(buffer) as AiChatChunk;
-        appendAssistantMessage(chunk.Text);
+        consumeChunk(JSON.parse(buffer) as AiChatChunk);
     }
+}
+
+function consumeChunk(chunk: AiChatChunk) {
+    if (chunk.Error) {
+        markAssistantFailed(chunk.Error);
+        return;
+    }
+    appendAssistantMessage(chunk.Text);
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -227,7 +233,22 @@ function markAssistantFailed(errorMessage: string) {
     if (last && last.Role === AiMessageRole.Assistant && !isFailed(last)) {
         last.Status = AiMessageStatus.Failed;
         last.ErrorMessage = errorMessage;
+        return;
     }
+    // 错误发生在任何 AI 输出之前时，补一个失败状态的气泡
+    messages.value.push({
+        Id: 0,
+        ConversationId: props.conversationId ?? 0,
+        Role: AiMessageRole.Assistant,
+        Content: null,
+        ToolCalls: null,
+        Order: messages.value.length + 1,
+        InputTokenCount: 0,
+        OutputTokenCount: 0,
+        ModelName: null,
+        Status: AiMessageStatus.Failed,
+        ErrorMessage: errorMessage
+    });
 }
 </script>
 

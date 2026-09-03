@@ -48,4 +48,5 @@ export interface AiToolCallInfo {
 export interface AiChatChunk {
     Text: string
     ToolCalls: AiToolCallInfo[] | null
+    Error: string | null
 }
