@@ -101,6 +101,9 @@ namespace FCloud3.Services.Ai
                 }
                 foreach (var h in history)
                 {
+                    // 空消息（如未产生任何文本的失败回复）在上下文中是非法的，跳过
+                    if (string.IsNullOrWhiteSpace(h.Content))
+                        continue;
                     messages.Add(ConvertToChatMessage(h));
                 }
             }
