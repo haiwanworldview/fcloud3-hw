@@ -6,6 +6,7 @@ using FCloud3.Repos.Ai;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Identities;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using OpenAI;
 using System.ClientModel;
 
@@ -19,7 +20,8 @@ namespace FCloud3.Services.Ai
         AiUsageRecorder usageRecorder,
         AiUsageService usageService,
         WikiItemRepo wikiItemRepo,
-        IOperatingUserIdProvider userIdProvider)
+        IOperatingUserIdProvider userIdProvider,
+        ILogger<AiChatService> logger)
     {
         private readonly int _userId = userIdProvider.Get();
 
@@ -154,8 +156,11 @@ namespace FCloud3.Services.Ai
                 ]
             };
 
-            // 启用工具调用中间件
-            chatClient = chatClient.AsBuilder().UseFunctionInvocation().Build();
+            // 启用工具调用中间件；内侧再包一层空文本清理中间件（见 StripEmptyTextContents）
+            chatClient = chatClient.AsBuilder()
+                .UseFunctionInvocation()
+                .Use(StripEmptyTextContents, StripEmptyTextContentsStreaming)
+                .Build();
 
             var streamingContext = new StreamingContext();
             var channel = Channel.CreateUnbounded<AiChatChunk>();
@@ -496,6 +501,48 @@ namespace FCloud3.Services.Ai
             var wiki = wikiItemRepo.GetById(wikiItemId);
             return wiki?.UrlPathName;
         }
+
+        /// <summary>
+        /// 部分 OpenAI 兼容供应商（如 Kimi）会拒绝内容为空的 text 部分
+        /// （HTTP 400 "Invalid request: text content is empty"）。
+        /// 模型流式返回 tool_calls 时偶尔会携带空字符串的 content delta，MEAI 会将其保留为
+        /// 空 TextContent，并在工具调用循环中随 assistant 消息回传，导致 400。
+        /// 该中间件在发送前剥离这些空文本内容（仅当消息还有其他内容块时）。
+        /// 注意 TextReasoningContent 并非 TextContent 的子类，不会被误删。
+        /// </summary>
+        private IEnumerable<ChatMessage> StripEmptyTextContents(IEnumerable<ChatMessage> messages)
+        {
+            foreach (var msg in messages)
+            {
+                var emptyTexts = msg.Contents.OfType<TextContent>()
+                    .Where(t => string.IsNullOrWhiteSpace(t.Text))
+                    .ToList();
+                if (emptyTexts.Count > 0 && msg.Contents.Count > emptyTexts.Count)
+                {
+                    var remaining = msg.Contents.Except(emptyTexts).ToList();
+                    logger.LogWarning(
+                        "AI 请求中角色为 {Role} 的消息包含空文本内容块，已剥离（保留 {Count} 个内容块）",
+                        msg.Role, remaining.Count);
+                    yield return new ChatMessage(msg.Role, remaining)
+                    {
+                        AuthorName = msg.AuthorName,
+                        AdditionalProperties = msg.AdditionalProperties
+                    };
+                }
+                else
+                {
+                    yield return msg;
+                }
+            }
+        }
+
+        private Task<ChatResponse> StripEmptyTextContents(
+            IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
+            => next.GetResponseAsync(StripEmptyTextContents(messages), options, ct);
+
+        private IAsyncEnumerable<ChatResponseUpdate> StripEmptyTextContentsStreaming(
+            IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
+            => next.GetStreamingResponseAsync(StripEmptyTextContents(messages), options, ct);
 
         private class StreamingContext
         {
