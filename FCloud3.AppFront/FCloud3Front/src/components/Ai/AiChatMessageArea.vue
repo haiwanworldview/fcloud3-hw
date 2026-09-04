@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue';
 import { injectApi, injectPop } from '@/provides';
+import { useAiChatDraftStore } from '@/utils/globalStores/aiChatDraft';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { AiMessage, AiChatChunk } from '@/models/ai/aiConversation';
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 
 const api = injectApi();
 const pop = injectPop();
+const draftStore = useAiChatDraftStore();
 
 const messages = ref<AiMessage[]>([]);
 const prompt = ref('');
@@ -28,7 +30,12 @@ const loading = ref(false);
 const title = ref('对话');
 const messagesEndRef = ref<HTMLDivElement>();
 
-watch(() => props.conversationId, async (id) => {
+watch(() => props.conversationId, async (id, oldId) => {
+    // 切换前先保存旧对话的草稿，再填入新对话已保存的草稿（没有则置空）
+    if (oldId) {
+        draftStore.setDraft(oldId, prompt.value);
+    }
+    prompt.value = id ? draftStore.getDraft(id) : '';
     if (id) {
         await loadMessages(id);
     } else {
@@ -36,6 +43,13 @@ watch(() => props.conversationId, async (id) => {
         title.value = '新对话';
     }
 }, { immediate: true });
+
+// 输入内容变化时同步保存草稿（发送后清空也会顺带清除草稿）
+watch(prompt, (val) => {
+    if (props.conversationId) {
+        draftStore.setDraft(props.conversationId, val);
+    }
+});
 
 watch(messages, () => {
     nextTick(() => {
