@@ -7,6 +7,7 @@ import DOMPurify from 'dompurify';
 import type { AiMessage, AiChatChunk } from '@/models/ai/aiConversation';
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
+import AiChatTypingDots from '@/components/Ai/AiChatTypingDots.vue';
 
 marked.setOptions({ breaks: true });
 
@@ -28,6 +29,7 @@ const draftStore = useAiChatDraftStore();
 const messages = ref<AiMessage[]>([]);
 const prompt = ref('');
 const loading = ref(false);
+const streaming = ref(false);
 const title = ref('对话');
 const messagesEndRef = ref<HTMLDivElement>();
 const messagesContainerRef = ref<HTMLDivElement>();
@@ -106,6 +108,7 @@ async function send() {
     prompt.value = '';
     appendUserMessage(userPrompt);
     loading.value = true;
+    streaming.value = true;
     try {
         await fetchStreamSuggestions(userPrompt);
     } catch (e) {
@@ -116,6 +119,7 @@ async function send() {
         console.error(e);
     } finally {
         loading.value = false;
+        streaming.value = false;
         emit('sent');
     }
 }
@@ -303,13 +307,16 @@ function markAssistantFailed(errorMessage: string) {
         <div class="chatHeader">
             <slot name="header-left"></slot>
             <span class="title" @click="rename">{{ title }}</span>
-            <span v-if="loading" class="loadingIndicator">思考中...</span>
+            <span v-if="loading" class="loadingIndicator">正在输出...</span>
         </div>
         <template v-if="conversationId">
             <div class="messages" ref="messagesContainerRef">
-                <div v-for="m in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
+                <div v-for="(m, idx) in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
                     <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
-                    <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md" v-html="renderMarkdown(displayContent(m))"></div>
+                    <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md">
+                        <div v-html="renderMarkdown(displayContent(m))"></div>
+                        <AiChatTypingDots v-if="streaming && idx === messages.length - 1" />
+                    </div>
                     <div v-else class="msgContent">{{ m.Content }}</div>
                 </div>
                 <div ref="messagesEndRef"></div>
