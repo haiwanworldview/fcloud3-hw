@@ -156,10 +156,10 @@ namespace FCloud3.Services.Ai
                 ]
             };
 
-            // 启用工具调用中间件；内侧再包一层空文本清理中间件（见 StripEmptyTextContents）
+            // 启用工具调用中间件；内侧再包一层供应商兼容性修正中间件（见 PrepareMessagesForProvider）
             chatClient = chatClient.AsBuilder()
                 .UseFunctionInvocation()
-                .Use(StripEmptyTextContents, StripEmptyTextContentsStreaming)
+                .Use(PrepareMessagesForProvider, PrepareMessagesForProviderStreaming)
                 .Build();
 
             var streamingContext = new StreamingContext();
@@ -503,27 +503,53 @@ namespace FCloud3.Services.Ai
         }
 
         /// <summary>
-        /// 部分 OpenAI 兼容供应商（如 Kimi）会拒绝内容为空的 text 部分
-        /// （HTTP 400 "Invalid request: text content is empty"）。
-        /// 模型流式返回 tool_calls 时偶尔会携带空字符串的 content delta，MEAI 会将其保留为
-        /// 空 TextContent，并在工具调用循环中随 assistant 消息回传，导致 400。
-        /// 该中间件在发送前剥离这些空文本内容（仅当消息还有其他内容块时）。
-        /// 注意 TextReasoningContent 并非 TextContent 的子类，不会被误删。
+        /// 发送前对消息做供应商兼容性修正：
+        /// 1. 剥离空文本内容块：部分 OpenAI 兼容供应商（如 Kimi）会拒绝内容为空的 text 部分
+        ///    （HTTP 400 "Invalid request: text content is empty"）。模型流式返回 tool_calls 时
+        ///    偶尔会携带空字符串的 content delta，MEAI 会将其保留为空 TextContent，并在工具调用
+        ///    循环中随 assistant 消息回传。仅当消息还有其他内容块时才剥离。
+        ///    注意 TextReasoningContent 并非 TextContent 的子类，不会被误删。
+        /// 2. 回传 reasoning_content：思考模型（如 kimi-k2-thinking）要求带 tool_calls 的
+        ///    assistant 消息必须携带 reasoning_content，否则 HTTP 400
+        ///    "thinking is enabled but reasoning_content is missing in assistant tool call message"。
+        ///    MEAI 会把响应中的 reasoning_content 解析为 TextReasoningContent，但不会在请求中回传，
+        ///    这里通过 RawRepresentation 透传机制补上（见 ToReasoningAssistantMessage）。
         /// </summary>
-        private IEnumerable<ChatMessage> StripEmptyTextContents(IEnumerable<ChatMessage> messages)
+        internal static IEnumerable<ChatMessage> PrepareMessagesForProvider(
+            IEnumerable<ChatMessage> messages, ILogger? logger = null)
         {
             foreach (var msg in messages)
             {
                 var emptyTexts = msg.Contents.OfType<TextContent>()
                     .Where(t => string.IsNullOrWhiteSpace(t.Text))
                     .ToList();
+                List<AIContent>? stripped = null;
                 if (emptyTexts.Count > 0 && msg.Contents.Count > emptyTexts.Count)
                 {
-                    var remaining = msg.Contents.Except(emptyTexts).ToList();
-                    logger.LogWarning(
+                    stripped = msg.Contents.Except(emptyTexts).ToList();
+                    logger?.LogWarning(
                         "AI 请求中角色为 {Role} 的消息包含空文本内容块，已剥离（保留 {Count} 个内容块）",
-                        msg.Role, remaining.Count);
-                    yield return new ChatMessage(msg.Role, remaining)
+                        msg.Role, stripped.Count);
+                }
+                IList<AIContent> contents = stripped ?? msg.Contents;
+
+                // 思考模型的工具调用消息：把思考内容作为 reasoning_content 回传
+                if (msg.Role == ChatRole.Assistant && contents.Any(c => c is FunctionCallContent))
+                {
+                    var reasoningParts = msg.Contents.OfType<TextReasoningContent>()
+                        .Where(r => !string.IsNullOrWhiteSpace(r.Text))
+                        .ToList();
+                    if (reasoningParts.Count > 0)
+                    {
+                        yield return ToReasoningAssistantMessage(msg, contents,
+                            string.Concat(reasoningParts.Select(r => r.Text)), logger);
+                        continue;
+                    }
+                }
+
+                if (stripped is not null)
+                {
+                    yield return new ChatMessage(msg.Role, stripped)
                     {
                         AuthorName = msg.AuthorName,
                         AdditionalProperties = msg.AdditionalProperties
@@ -536,13 +562,60 @@ namespace FCloud3.Services.Ai
             }
         }
 
-        private Task<ChatResponse> StripEmptyTextContents(
-            IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
-            => next.GetResponseAsync(StripEmptyTextContents(messages), options, ct);
+        /// <summary>
+        /// 把含工具调用与思考内容的 assistant 消息转为 OpenAI SDK 的 AssistantChatMessage，
+        /// 经 JsonPatch 写入 reasoning_content 后挂到 ChatMessage.RawRepresentation 上——
+        /// MEAI 的 OpenAI 适配器对 RawRepresentation 已是 SDK 消息的情况会直接透传，
+        /// reasoning_content 随之进入最终请求 JSON。
+        /// </summary>
+        private static ChatMessage ToReasoningAssistantMessage(
+            ChatMessage msg, IList<AIContent> contents, string reasoningContent, ILogger? logger)
+        {
+            List<OpenAI.Chat.ChatMessageContentPart>? parts = null;
+            List<OpenAI.Chat.ChatToolCall>? toolCalls = null;
+            foreach (var content in contents)
+            {
+                switch (content)
+                {
+                    case FunctionCallContent fc:
+                        (toolCalls ??= []).Add(OpenAI.Chat.ChatToolCall.CreateFunctionToolCall(
+                            fc.CallId, fc.Name,
+                            BinaryData.FromBytes(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(fc.Arguments))));
+                        break;
+                    case TextContent tc when !string.IsNullOrWhiteSpace(tc.Text):
+                        (parts ??= []).Add(OpenAI.Chat.ChatMessageContentPart.CreateTextPart(tc.Text));
+                        break;
+                }
+            }
 
-        private IAsyncEnumerable<ChatResponseUpdate> StripEmptyTextContentsStreaming(
+            OpenAI.Chat.AssistantChatMessage assistant =
+                parts is not null ? new(parts) :
+                toolCalls is not null ? new(toolCalls) :
+                new(OpenAI.Chat.ChatMessageContentPart.CreateTextPart(string.Empty));
+            if (parts is not null && toolCalls is not null)
+            {
+                foreach (var tc in toolCalls)
+                    assistant.ToolCalls.Add(tc);
+            }
+#pragma warning disable SCME0001 // JsonPatch 为实验性 API，用于写入供应商扩展字段 reasoning_content
+            assistant.Patch.Set("$.reasoning_content"u8, reasoningContent);
+#pragma warning restore SCME0001
+            logger?.LogDebug("已在 assistant 工具调用消息上回传 reasoning_content（{Length} 字符）", reasoningContent.Length);
+            return new ChatMessage(ChatRole.Assistant, contents)
+            {
+                AuthorName = msg.AuthorName,
+                AdditionalProperties = msg.AdditionalProperties,
+                RawRepresentation = assistant
+            };
+        }
+
+        private Task<ChatResponse> PrepareMessagesForProvider(
             IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
-            => next.GetStreamingResponseAsync(StripEmptyTextContents(messages), options, ct);
+            => next.GetResponseAsync(PrepareMessagesForProvider(messages, logger), options, ct);
+
+        private IAsyncEnumerable<ChatResponseUpdate> PrepareMessagesForProviderStreaming(
+            IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
+            => next.GetStreamingResponseAsync(PrepareMessagesForProvider(messages, logger), options, ct);
 
         private class StreamingContext
         {
