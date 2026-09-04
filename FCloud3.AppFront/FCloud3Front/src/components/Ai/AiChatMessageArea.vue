@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, nextTick, computed, onMounted } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import { useAiChatDraftStore } from '@/utils/globalStores/aiChatDraft';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { AiMessage, AiChatChunk } from '@/models/ai/aiConversation';
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
+import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 
 marked.setOptions({ breaks: true });
 
@@ -29,6 +30,21 @@ const prompt = ref('');
 const loading = ref(false);
 const title = ref('对话');
 const messagesEndRef = ref<HTMLDivElement>();
+
+const instances = ref<AiInstanceConfigSummary[]>([]);
+onMounted(async () => {
+    const list = await api.ai.instanceConfig.getMyAvailableInstances();
+    instances.value = list || [];
+});
+
+// 当前实例名称，作为 AI 消息的发送者显示
+const instanceName = computed(() => {
+    const inst = instances.value.find(x => x.Id === props.aiInstanceConfigId);
+    if (inst) {
+        return inst.InstanceName || inst.GroupName || '未命名实例';
+    }
+    return 'AI';
+});
 
 watch(() => props.conversationId, async (id, oldId) => {
     // 切换前先保存旧对话的草稿，再填入新对话已保存的草稿（没有则置空）
@@ -180,7 +196,7 @@ function roleClass(role: AiMessageRole): string {
 function roleLabel(role: AiMessageRole): string {
     switch (role) {
         case AiMessageRole.User: return '我';
-        case AiMessageRole.Assistant: return 'AI';
+        case AiMessageRole.Assistant: return instanceName.value;
         case AiMessageRole.Tool: return '工具';
         default: return '系统';
     }
@@ -408,6 +424,9 @@ function markAssistantFailed(errorMessage: string) {
 }
 .msg.failed {
     background: #ffebee;
+    .msgLabel {
+        color: #c62828;
+    }
     .msgContent {
         color: #c62828;
     }
