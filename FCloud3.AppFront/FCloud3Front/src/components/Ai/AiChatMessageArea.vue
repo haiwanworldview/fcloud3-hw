@@ -30,6 +30,7 @@ const prompt = ref('');
 const loading = ref(false);
 const title = ref('对话');
 const messagesEndRef = ref<HTMLDivElement>();
+const messagesContainerRef = ref<HTMLDivElement>();
 
 const instances = ref<AiInstanceConfigSummary[]>([]);
 onMounted(async () => {
@@ -68,16 +69,31 @@ watch(prompt, (val) => {
 });
 
 watch(messages, () => {
+    // 仅在已处于底部附近时才跟随滚动，避免打断用户向上翻阅
+    if (isNearBottom()) {
+        scrollToBottom();
+    }
+}, { deep: true });
+
+function isNearBottom(): boolean {
+    const el = messagesContainerRef.value;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= 10;
+}
+
+function scrollToBottom() {
     nextTick(() => {
         messagesEndRef.value?.scrollIntoView({ behavior: 'smooth' });
     });
-}, { deep: true });
+}
 
 async function loadMessages(conversationId: number) {
     loading.value = true;
     const list = await api.ai.chat.getMessages(conversationId);
     messages.value = list || [];
     loading.value = false;
+    // 加载历史对话时始终滚到最底部
+    scrollToBottom();
 }
 
 async function send() {
@@ -290,7 +306,7 @@ function markAssistantFailed(errorMessage: string) {
             <span v-if="loading" class="loadingIndicator">思考中...</span>
         </div>
         <template v-if="conversationId">
-            <div class="messages">
+            <div class="messages" ref="messagesContainerRef">
                 <div v-for="m in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
                     <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
                     <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md" v-html="renderMarkdown(displayContent(m))"></div>
