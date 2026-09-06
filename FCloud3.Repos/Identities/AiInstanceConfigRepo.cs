@@ -36,14 +36,15 @@ namespace FCloud3.Repos.Identities
         {
             if (config.InstanceName?.Length > AiInstanceConfig.InstanceNameMaxLength)
                 return $"实例名称长度不能超过 {AiInstanceConfig.InstanceNameMaxLength}";
-            if (config.ApiBaseUrl?.Length > AiInstanceConfig.ApiBaseUrlMaxLength)
-                return $"API 地址长度不能超过 {AiInstanceConfig.ApiBaseUrlMaxLength}";
+            var ext = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig);
+            if (ext.ApiBaseUrl?.Length > AiInstanceExtendedConfig.ApiBaseUrlMaxLength)
+                return $"API 地址长度不能超过 {AiInstanceExtendedConfig.ApiBaseUrlMaxLength}";
             if (config.ApiKey?.Length > AiInstanceConfig.ApiKeyMaxLength)
                 return $"API Key 长度不能超过 {AiInstanceConfig.ApiKeyMaxLength}";
-            if (config.DefaultModelName?.Length > AiInstanceConfig.DefaultModelNameMaxLength)
-                return $"默认模型名长度不能超过 {AiInstanceConfig.DefaultModelNameMaxLength}";
-            if (config.SystemPrompt?.Length > AiInstanceConfig.SystemPromptMaxLength)
-                return $"系统提示词长度不能超过 {AiInstanceConfig.SystemPromptMaxLength}";
+            if (ext.DefaultModelName?.Length > AiInstanceExtendedConfig.DefaultModelNameMaxLength)
+                return $"默认模型名长度不能超过 {AiInstanceExtendedConfig.DefaultModelNameMaxLength}";
+            if (ext.SystemPrompt?.Length > AiInstanceExtendedConfig.SystemPromptMaxLength)
+                return $"系统提示词长度不能超过 {AiInstanceExtendedConfig.SystemPromptMaxLength}";
             return null;
         }
     }

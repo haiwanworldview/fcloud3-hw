@@ -32,8 +32,11 @@ namespace FCloud3.Services.Test.Ai
                 {
                     Id = 1,
                     GroupId = 100,
-                    DefaultModelName = "gpt-4o",
-                    ApiBaseUrl = "https://api.openai.com/v1",
+                    ExtendedConfig = new AiInstanceExtendedConfig
+                    {
+                        DefaultModelName = "gpt-4o",
+                        ApiBaseUrl = "https://api.openai.com/v1"
+                    }.ToJson(),
                     ApiKey = "key1",
                     CreatorUserId = 1,
                     Created = _baseTime,
@@ -43,8 +46,11 @@ namespace FCloud3.Services.Test.Ai
                 {
                     Id = 2,
                     GroupId = 200,
-                    DefaultModelName = "claude-3.5",
-                    ApiBaseUrl = "https://api.anthropic.com",
+                    ExtendedConfig = new AiInstanceExtendedConfig
+                    {
+                        DefaultModelName = "claude-3.5",
+                        ApiBaseUrl = "https://api.anthropic.com"
+                    }.ToJson(),
                     ApiKey = "key2",
                     CreatorUserId = 1,
                     Created = _baseTime,
@@ -54,8 +60,11 @@ namespace FCloud3.Services.Test.Ai
                 {
                     Id = 3,
                     GroupId = 300,
-                    DefaultModelName = "gpt-3.5",
-                    ApiBaseUrl = "https://api.openai.com/v1",
+                    ExtendedConfig = new AiInstanceExtendedConfig
+                    {
+                        DefaultModelName = "gpt-3.5",
+                        ApiBaseUrl = "https://api.openai.com/v1"
+                    }.ToJson(),
                     ApiKey = "key3",
                     CreatorUserId = 1,
                     Created = _baseTime,
@@ -65,8 +74,11 @@ namespace FCloud3.Services.Test.Ai
                 {
                     Id = 4,
                     GroupId = 300,
-                    DefaultModelName = "gpt-4",
-                    ApiBaseUrl = "https://api.openai.com/v1",
+                    ExtendedConfig = new AiInstanceExtendedConfig
+                    {
+                        DefaultModelName = "gpt-4",
+                        ApiBaseUrl = "https://api.openai.com/v1"
+                    }.ToJson(),
                     ApiKey = "key4",
                     CreatorUserId = 1,
                     Created = _baseTime,

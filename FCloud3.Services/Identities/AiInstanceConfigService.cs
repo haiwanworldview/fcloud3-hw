@@ -52,15 +52,19 @@ namespace FCloud3.Services.Identities
                 .Where(x => configs.Select(c => c.GroupId).Contains(x.Id))
                 .ToDictionary(x => x.Id, x => x.Name);
 
-            return configs.Select(x => new AiInstanceConfigSummary(
-                x.Id,
-                x.GroupId,
-                groupNames.GetValueOrDefault(x.GroupId),
-                x.InstanceName,
-                x.DefaultModelName,
-                x.SystemPrompt,
-                x.Enabled
-            )).ToList();
+            return configs.Select(x =>
+            {
+                var ext = AiInstanceExtendedConfig.FromJson(x.ExtendedConfig);
+                return new AiInstanceConfigSummary(
+                    x.Id,
+                    x.GroupId,
+                    groupNames.GetValueOrDefault(x.GroupId),
+                    x.InstanceName,
+                    ext.DefaultModelName,
+                    ext.SystemPrompt,
+                    x.Enabled
+                );
+            }).ToList();
         }
 
         public List<AiInstanceConfigSummary> GetListByGroupId(int groupId)
@@ -68,15 +72,20 @@ namespace FCloud3.Services.Identities
             var groupName = userGroupRepo.GetById(groupId)?.Name;
             return repo.Existing
                 .Where(x => x.GroupId == groupId)
-                .Select(x => new AiInstanceConfigSummary(
-                    x.Id,
-                    x.GroupId,
-                    groupName,
-                    x.InstanceName,
-                    x.DefaultModelName,
-                    x.SystemPrompt,
-                    x.Enabled
-                ))
+                .ToList()
+                .Select(x =>
+                {
+                    var ext = AiInstanceExtendedConfig.FromJson(x.ExtendedConfig);
+                    return new AiInstanceConfigSummary(
+                        x.Id,
+                        x.GroupId,
+                        groupName,
+                        x.InstanceName,
+                        ext.DefaultModelName,
+                        ext.SystemPrompt,
+                        x.Enabled
+                    );
+                })
                 .ToList();
         }
 
@@ -134,31 +143,21 @@ namespace FCloud3.Services.Identities
                 {
                     GroupId = groupId,
                     InstanceName = model.InstanceName,
-                    ApiBaseUrl = model.ApiBaseUrl,
                     ApiKey = apiKeyEncryption.Encrypt(model.ApiKey),
-                    DefaultModelName = model.DefaultModelName,
-                    SystemPrompt = model.SystemPrompt,
                     Enabled = model.Enabled,
                     DefaultDirId = model.DefaultDirId,
-                    MaxContextMessages = model.MaxContextMessages,
-                    DailyTokenLimit = model.DailyTokenLimit,
-                    MonthlyTokenLimit = model.MonthlyTokenLimit
+                    ExtendedConfig = model.ExtendedConfig
                 };
                 return repo.TryAddConfig(config, out errmsg);
             }
             else
             {
                 config.InstanceName = model.InstanceName;
-                config.ApiBaseUrl = model.ApiBaseUrl;
                 if (!string.IsNullOrWhiteSpace(model.ApiKey))
                     config.ApiKey = apiKeyEncryption.Encrypt(model.ApiKey);
-                config.DefaultModelName = model.DefaultModelName;
-                config.SystemPrompt = model.SystemPrompt;
                 config.Enabled = model.Enabled;
                 config.DefaultDirId = model.DefaultDirId;
-                config.MaxContextMessages = model.MaxContextMessages;
-                config.DailyTokenLimit = model.DailyTokenLimit;
-                config.MonthlyTokenLimit = model.MonthlyTokenLimit;
+                config.ExtendedConfig = model.ExtendedConfig;
                 return repo.TryUpdateConfig(config, out errmsg);
             }
         }

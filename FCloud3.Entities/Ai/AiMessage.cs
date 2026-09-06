@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
 namespace FCloud3.Entities.Ai
@@ -16,29 +17,58 @@ namespace FCloud3.Entities.Ai
         public string? ToolCalls { get; set; }
         /// <summary>消息在对话中的顺序</summary>
         public int Order { get; set; }
-        /// <summary>输入消息的 Token 数（用于上下文截断和用量统计）</summary>
-        public int InputTokenCount { get; set; }
-        /// <summary>输出消息的 Token 数（仅 Assistant 消息有值）</summary>
-        public int OutputTokenCount { get; set; }
-        /// <summary>生成本条消息时使用的模型名称</summary>
-        public string? ModelName { get; set; }
         /// <summary>消息状态</summary>
         public AiMessageStatus Status { get; set; }
-        /// <summary>状态为 Failed 时的错误信息</summary>
-        public string? ErrorMessage { get; set; }
-        /// <summary>生成响应耗时（毫秒）</summary>
-        public int DurationMs { get; set; }
-        /// <summary>AI 停止生成的原因，如 stop / length / tool_calls</summary>
-        public string? FinishReason { get; set; }
+        /// <summary>本条消息的生成元数据（JSON 序列化的 AiMessageGenerationMeta，仅 Assistant 消息有值）</summary>
+        public string? GenerationMeta { get; set; }
 
         public int CreatorUserId { get; set; }
         public DateTime Created { get; set; }
         public DateTime Updated { get; set; }
         public bool Deleted { get; set; }
+    }
+
+    /// <summary>
+    /// 单条消息的生成元数据，以 JSON 形式存于 AiMessage.GenerationMeta。
+    /// 消息的查询模式固定为按 ConversationId + Order 整批加载，
+    /// 以下字段均不进 WHERE/聚合（用量聚合走 AiUsageRecord），
+    /// 后续扩展（reasoning tokens、缓存命中 tokens、thinking 内容等）在此添加属性即可。
+    /// </summary>
+    public class AiMessageGenerationMeta
+    {
+        /// <summary>输入消息的 Token 数（用于上下文截断和用量统计）</summary>
+        public int InputTokenCount { get; set; }
+        /// <summary>输出消息的 Token 数</summary>
+        public int OutputTokenCount { get; set; }
+        /// <summary>生成本条消息时使用的模型名称</summary>
+        public string? ModelName { get; set; }
+        /// <summary>生成响应耗时（毫秒）</summary>
+        public int DurationMs { get; set; }
+        /// <summary>AI 停止生成的原因，如 stop / length / tool_calls</summary>
+        public string? FinishReason { get; set; }
+        /// <summary>状态为 Failed 时的错误信息</summary>
+        public string? ErrorMessage { get; set; }
 
         public const int ModelNameMaxLength = 128;
-        public const int ErrorMessageMaxLength = 1000;
         public const int FinishReasonMaxLength = 32;
+        public const int ErrorMessageMaxLength = 1000;
+
+        /// <summary>从 JSON 反序列化；json 为空或反序列化失败时返回 null</summary>
+        public static AiMessageGenerationMeta? FromJson(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+            try
+            {
+                return JsonSerializer.Deserialize<AiMessageGenerationMeta>(json);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        public string ToJson() => JsonSerializer.Serialize(this);
     }
 
     public enum AiMessageRole

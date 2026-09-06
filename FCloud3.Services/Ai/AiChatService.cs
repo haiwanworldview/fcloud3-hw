@@ -48,12 +48,13 @@ namespace FCloud3.Services.Ai
                 yield return new AiChatChunk("AI 功能未启用或配置不完整");
                 yield break;
             }
+            var ext = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig);
 
             // 检查AI实例日限额
-            if (config.DailyTokenLimit > 0)
+            if (ext.DailyTokenLimit > 0)
             {
                 var todayUsage = usageService.GetConfigUsage(config.Id, DateTime.Now.Date);
-                if (todayUsage >= config.DailyTokenLimit)
+                if (todayUsage >= ext.DailyTokenLimit)
                 {
                     yield return new AiChatChunk("本AI实例今日用量已达上限，请联系管理员");
                     yield break;
@@ -61,11 +62,11 @@ namespace FCloud3.Services.Ai
             }
 
             // 检查AI实例月限额
-            if (config.MonthlyTokenLimit > 0)
+            if (ext.MonthlyTokenLimit > 0)
             {
                 var monthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
                 var monthUsage = usageService.GetConfigUsage(config.Id, monthStart);
-                if (monthUsage >= config.MonthlyTokenLimit)
+                if (monthUsage >= ext.MonthlyTokenLimit)
                 {
                     yield return new AiChatChunk("本AI实例本月用量已达上限，请联系管理员");
                     yield break;
@@ -74,13 +75,13 @@ namespace FCloud3.Services.Ai
 
             var systemPrompt = fixedInitPrompt;
             // 构建消息列表
-            if (!string.IsNullOrWhiteSpace(config.SystemPrompt))
+            if (!string.IsNullOrWhiteSpace(ext.SystemPrompt))
             {
-                systemPrompt += "以下为用户提供的初始化prompt：" + config.SystemPrompt;
+                systemPrompt += "以下为用户提供的初始化prompt：" + ext.SystemPrompt;
             }
             var messages = new List<ChatMessage>();
 
-            string? effectiveModelName = config.DefaultModelName;
+            string? effectiveModelName = ext.DefaultModelName;
 
             // 加载对话历史（如果有）
             List<AiMessage> history = [];
@@ -93,11 +94,11 @@ namespace FCloud3.Services.Ai
                     yield return new AiChatChunk("对话不存在或无权限访问");
                     yield break;
                 }
-                effectiveModelName = conv.ModelName ?? config.DefaultModelName;
+                effectiveModelName = conv.ModelName ?? ext.DefaultModelName;
                 history = messageRepo.GetByConversationId(conversationId.Value);
-                if (config.MaxContextMessages > 0 && history.Count >= config.MaxContextMessages)
+                if (ext.MaxContextMessages > 0 && history.Count >= ext.MaxContextMessages)
                 {
-                    yield return new AiChatChunk($"本对话已达到消息数上限（{config.MaxContextMessages}条），请新建对话继续");
+                    yield return new AiChatChunk($"本对话已达到消息数上限（{ext.MaxContextMessages}条），请新建对话继续");
                     yield break;
                 }
 
@@ -105,7 +106,7 @@ namespace FCloud3.Services.Ai
                 // 未命中或已失效（漂移）时回退为 DB 纯文本回放
                 if (effectiveModelName is not null &&
                     contextCache.TryGet(conversationId.Value, effectiveModelName, systemPrompt,
-                        config.ApiBaseUrl ?? "", history.Count, out var cached) && cached is not null)
+                        ext.ApiBaseUrl ?? "", history.Count, out var cached) && cached is not null)
                 {
                     messages.AddRange(cached);
                     logger.LogDebug("对话 {ConversationId} 命中上下文缓存，复用 {Count} 条消息",
@@ -126,7 +127,7 @@ namespace FCloud3.Services.Ai
                 // 本轮流式正常结束后，捕获器会把完整上下文写回缓存；
                 // +2 为本轮将保存的用户消息与 AI 回复，供下一轮做漂移校验
                 contextCapture = new(contextCache, conversationId.Value, effectiveModelName ?? "",
-                    systemPrompt, config.ApiBaseUrl ?? "", history.Count + 2, logger);
+                    systemPrompt, ext.ApiBaseUrl ?? "", history.Count + 2, logger);
             }
             else
             {
@@ -142,7 +143,7 @@ namespace FCloud3.Services.Ai
             // 构建 OpenAI 客户端（支持任意 OpenAI 兼容端点）
             var openaiClient = new OpenAIClient(
                 new ApiKeyCredential(config.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(config.ApiBaseUrl!) });
+                new OpenAIClientOptions { Endpoint = new Uri(ext.ApiBaseUrl!) });
 
             IChatClient chatClient = openaiClient
                 .GetChatClient(effectiveModelName)
@@ -481,34 +482,42 @@ namespace FCloud3.Services.Ai
             var addedCount = 0;
 
             // 保存用户消息
+            var userMeta = new AiMessageGenerationMeta
+            {
+                ModelName = modelName,
+                InputTokenCount = inputTokenCount,
+                OutputTokenCount = 0
+            };
             if (!messageRepo.TryAddMessage(new AiMessage
             {
                 ConversationId = conversationId,
                 Role = AiMessageRole.User,
                 Content = userPrompt,
-                ModelName = modelName,
                 Status = AiMessageStatus.Sent,
-                InputTokenCount = inputTokenCount,
-                OutputTokenCount = 0,
+                GenerationMeta = userMeta.ToJson(),
                 Order = baseOrder + 1
             }, out _))
                 return false;
             addedCount++;
 
             // 保存 AI 回复
+            var aiMeta = new AiMessageGenerationMeta
+            {
+                ModelName = modelName,
+                ErrorMessage = errorMessage,
+                DurationMs = durationMs,
+                FinishReason = finishReason,
+                InputTokenCount = 0,
+                OutputTokenCount = outputTokenCount
+            };
             if (!messageRepo.TryAddMessage(new AiMessage
             {
                 ConversationId = conversationId,
                 Role = AiMessageRole.Assistant,
                 Content = aiResponse,
                 ToolCalls = toolCallsJson,
-                ModelName = modelName,
                 Status = aiStatus,
-                ErrorMessage = errorMessage,
-                DurationMs = durationMs,
-                FinishReason = finishReason,
-                InputTokenCount = 0,
-                OutputTokenCount = outputTokenCount,
+                GenerationMeta = aiMeta.ToJson(),
                 Order = baseOrder + 2
             }, out _))
                 return false;

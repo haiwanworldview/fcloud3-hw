@@ -21,21 +21,22 @@ namespace FCloud3.App.Controllers.Identities
             var res = configService.GetConfig(id, out var errmsg);
             if (res is null)
                 return this.ApiFailedResp(errmsg);
+            var ext = AiInstanceExtendedConfig.FromJson(res.ExtendedConfig);
             return this.ApiResp(new AiInstanceConfigModel
             {
                 Id = res.Id,
                 GroupId = res.GroupId,
                 InstanceName = res.InstanceName,
-                ApiBaseUrl = res.ApiBaseUrl,
+                ApiBaseUrl = ext.ApiBaseUrl,
                 ApiKeySet = !string.IsNullOrEmpty(res.ApiKey),
                 ApiKey = null,
-                DefaultModelName = res.DefaultModelName,
-                SystemPrompt = res.SystemPrompt,
+                DefaultModelName = ext.DefaultModelName,
+                SystemPrompt = ext.SystemPrompt,
                 Enabled = res.Enabled,
                 DefaultDirId = res.DefaultDirId,
-                MaxContextMessages = res.MaxContextMessages,
-                DailyTokenLimit = res.DailyTokenLimit,
-                MonthlyTokenLimit = res.MonthlyTokenLimit
+                MaxContextMessages = ext.MaxContextMessages,
+                DailyTokenLimit = ext.DailyTokenLimit,
+                MonthlyTokenLimit = ext.MonthlyTokenLimit
             });
         }
 
@@ -64,7 +65,8 @@ namespace FCloud3.App.Controllers.Identities
                 var config = configService.GetConfig(request.InstanceId.Value, out var errmsg);
                 if (config is null)
                     return this.ApiFailedResp(errmsg);
-                apiBaseUrl = config.ApiBaseUrl ?? request.ApiBaseUrl ?? string.Empty;
+                apiBaseUrl = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig).ApiBaseUrl
+                    ?? request.ApiBaseUrl ?? string.Empty;
                 apiKey = config.ApiKey ?? string.Empty;
             }
             else
@@ -87,20 +89,24 @@ namespace FCloud3.App.Controllers.Identities
         [UserTypeRestricted]
         public IActionResult Set([FromBody] AiInstanceConfigModel model)
         {
+            var ext = new AiInstanceExtendedConfig
+            {
+                ApiBaseUrl = model.ApiBaseUrl,
+                DefaultModelName = model.DefaultModelName,
+                SystemPrompt = model.SystemPrompt,
+                MaxContextMessages = model.MaxContextMessages,
+                DailyTokenLimit = model.DailyTokenLimit,
+                MonthlyTokenLimit = model.MonthlyTokenLimit
+            };
             var config = new AiInstanceConfig
             {
                 Id = model.Id,
                 GroupId = model.GroupId,
                 InstanceName = model.InstanceName,
-                ApiBaseUrl = model.ApiBaseUrl,
                 ApiKey = model.ApiKey,
-                DefaultModelName = model.DefaultModelName,
-                SystemPrompt = model.SystemPrompt,
                 Enabled = model.Enabled,
                 DefaultDirId = model.DefaultDirId,
-                MaxContextMessages = model.MaxContextMessages,
-                DailyTokenLimit = model.DailyTokenLimit,
-                MonthlyTokenLimit = model.MonthlyTokenLimit
+                ExtendedConfig = ext.ToJson()
             };
             var res = configService.SetConfig(config, out var errmsg);
             if (!res)

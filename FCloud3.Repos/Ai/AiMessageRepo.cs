@@ -26,12 +26,27 @@ namespace FCloud3.Repos.Ai
 
         private static void TruncateSideEffectFields(AiMessage message)
         {
-            if (message.ModelName?.Length > AiMessage.ModelNameMaxLength)
-                message.ModelName = message.ModelName[..AiMessage.ModelNameMaxLength];
-            if (message.ErrorMessage?.Length > AiMessage.ErrorMessageMaxLength)
-                message.ErrorMessage = message.ErrorMessage[..AiMessage.ErrorMessageMaxLength];
-            if (message.FinishReason?.Length > AiMessage.FinishReasonMaxLength)
-                message.FinishReason = message.FinishReason[..AiMessage.FinishReasonMaxLength];
+            var meta = AiMessageGenerationMeta.FromJson(message.GenerationMeta);
+            if (meta is null)
+                return;
+            var truncated = false;
+            if (meta.ModelName?.Length > AiMessageGenerationMeta.ModelNameMaxLength)
+            {
+                meta.ModelName = meta.ModelName[..AiMessageGenerationMeta.ModelNameMaxLength];
+                truncated = true;
+            }
+            if (meta.ErrorMessage?.Length > AiMessageGenerationMeta.ErrorMessageMaxLength)
+            {
+                meta.ErrorMessage = meta.ErrorMessage[..AiMessageGenerationMeta.ErrorMessageMaxLength];
+                truncated = true;
+            }
+            if (meta.FinishReason?.Length > AiMessageGenerationMeta.FinishReasonMaxLength)
+            {
+                meta.FinishReason = meta.FinishReason[..AiMessageGenerationMeta.FinishReasonMaxLength];
+                truncated = true;
+            }
+            if (truncated)
+                message.GenerationMeta = meta.ToJson();
         }
     }
 }

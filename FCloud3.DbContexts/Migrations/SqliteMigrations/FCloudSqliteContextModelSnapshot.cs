@@ -74,9 +74,6 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("ApiBaseUrl")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("ApiKey")
                         .HasColumnType("TEXT");
 
@@ -86,14 +83,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.Property<int>("CreatorUserId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("DailyTokenLimit")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("DefaultDirId")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("DefaultModelName")
-                        .HasColumnType("TEXT");
 
                     b.Property<bool>("Deleted")
                         .HasColumnType("INTEGER");
@@ -101,19 +92,13 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ExtendedConfig")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("GroupId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("InstanceName")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("MaxContextMessages")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("MonthlyTokenLimit")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("SystemPrompt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("Updated")
@@ -149,25 +134,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.Property<bool>("Deleted")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("DurationMs")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("FinishReason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("InputTokenCount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ModelName")
+                    b.Property<string>("GenerationMeta")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Order")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("OutputTokenCount")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Role")
