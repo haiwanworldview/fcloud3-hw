@@ -20,6 +20,7 @@ namespace FCloud3.Services.Ai
         AiUsageRecorder usageRecorder,
         AiUsageService usageService,
         WikiItemRepo wikiItemRepo,
+        AiConversationContextCache contextCache,
         IOperatingUserIdProvider userIdProvider,
         ILogger<AiChatService> logger)
     {
@@ -77,15 +78,13 @@ namespace FCloud3.Services.Ai
             {
                 systemPrompt += "以下为用户提供的初始化prompt：" + config.SystemPrompt;
             }
-            var messages = new List<ChatMessage>
-            {
-                new ChatMessage(ChatRole.System, systemPrompt)
-            };
+            var messages = new List<ChatMessage>();
 
             string? effectiveModelName = config.DefaultModelName;
 
             // 加载对话历史（如果有）
             List<AiMessage> history = [];
+            ConversationContextCapture? contextCapture = null;
             if (conversationId.HasValue)
             {
                 var conv = conversationRepo.GetById(conversationId.Value);
@@ -101,13 +100,37 @@ namespace FCloud3.Services.Ai
                     yield return new AiChatChunk($"本对话已达到消息数上限（{config.MaxContextMessages}条），请新建对话继续");
                     yield break;
                 }
-                foreach (var h in history)
+
+                // 优先复用上一轮实际发送给供应商的完整上下文（问题清单 15），
+                // 未命中或已失效（漂移）时回退为 DB 纯文本回放
+                if (effectiveModelName is not null &&
+                    contextCache.TryGet(conversationId.Value, effectiveModelName, systemPrompt,
+                        config.ApiBaseUrl ?? "", history.Count, out var cached) && cached is not null)
                 {
-                    // 空消息（如未产生任何文本的失败回复）在上下文中是非法的，跳过
-                    if (string.IsNullOrWhiteSpace(h.Content))
-                        continue;
-                    messages.Add(ConvertToChatMessage(h));
+                    messages.AddRange(cached);
+                    logger.LogDebug("对话 {ConversationId} 命中上下文缓存，复用 {Count} 条消息",
+                        conversationId.Value, cached.Count);
                 }
+                else
+                {
+                    messages.Add(new ChatMessage(ChatRole.System, systemPrompt));
+                    foreach (var h in history)
+                    {
+                        // 空消息（如未产生任何文本的失败回复）在上下文中是非法的，跳过
+                        if (string.IsNullOrWhiteSpace(h.Content))
+                            continue;
+                        messages.Add(ConvertToChatMessage(h));
+                    }
+                }
+
+                // 本轮流式正常结束后，捕获器会把完整上下文写回缓存；
+                // +2 为本轮将保存的用户消息与 AI 回复，供下一轮做漂移校验
+                contextCapture = new(contextCache, conversationId.Value, effectiveModelName ?? "",
+                    systemPrompt, config.ApiBaseUrl ?? "", history.Count + 2, logger);
+            }
+            else
+            {
+                messages.Add(new ChatMessage(ChatRole.System, systemPrompt));
             }
 
             if (string.IsNullOrEmpty(effectiveModelName))
@@ -156,10 +179,17 @@ namespace FCloud3.Services.Ai
                 ]
             };
 
-            // 启用工具调用中间件；内侧再包一层供应商兼容性修正中间件（见 PrepareMessagesForProvider）
+            // 启用工具调用中间件；内侧再包一层供应商兼容性修正 + 上下文捕获中间件
+            // （修正见 PrepareMessagesForProvider / 问题清单 14，捕获见 ConversationContextCapture / 问题清单 15）
             chatClient = chatClient.AsBuilder()
                 .UseFunctionInvocation()
-                .Use(PrepareMessagesForProvider, PrepareMessagesForProviderStreaming)
+                .Use(
+                    (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
+                        next.GetResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct),
+                    (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
+                        contextCapture is not null
+                            ? contextCapture.ProcessStreaming(msgs, opts, next, ct)
+                            : next.GetStreamingResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct))
                 .Build();
 
             var streamingContext = new StreamingContext();
@@ -426,6 +456,7 @@ namespace FCloud3.Services.Ai
                 return false;
             }
             conversationRepo.RemoveConversation(conv);
+            contextCache.Evict(conversationId);
             return true;
         }
 
@@ -608,14 +639,6 @@ namespace FCloud3.Services.Ai
                 RawRepresentation = assistant
             };
         }
-
-        private Task<ChatResponse> PrepareMessagesForProvider(
-            IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
-            => next.GetResponseAsync(PrepareMessagesForProvider(messages, logger), options, ct);
-
-        private IAsyncEnumerable<ChatResponseUpdate> PrepareMessagesForProviderStreaming(
-            IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next, CancellationToken ct)
-            => next.GetStreamingResponseAsync(PrepareMessagesForProvider(messages, logger), options, ct);
 
         private class StreamingContext
         {

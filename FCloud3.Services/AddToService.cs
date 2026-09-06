@@ -76,6 +76,7 @@ namespace FCloud3.Services
             services.AddScoped<AiToolService>();
             services.AddScoped<AiUsageService>();
             services.AddScoped<AiUsageRecorder>();
+            services.AddSingleton<AiConversationContextCache>();
             services.AddScoped<AiChatService>();
 
             string storageType = config["FileStorage:Type"] ?? "Local";
