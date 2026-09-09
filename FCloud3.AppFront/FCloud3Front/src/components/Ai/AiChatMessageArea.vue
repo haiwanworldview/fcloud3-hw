@@ -4,7 +4,7 @@ import { injectApi, injectPop } from '@/provides';
 import { useAiChatDraftStore } from '@/utils/globalStores/aiChatDraft';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import type { AiMessage, AiChatChunk } from '@/models/ai/aiConversation';
+import type { AiMessage, AiChatChunk, AiToolCallInfo } from '@/models/ai/aiConversation';
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import AiChatTypingDots from '@/components/Ai/AiChatTypingDots.vue';
@@ -26,7 +26,13 @@ const api = injectApi();
 const pop = injectPop();
 const draftStore = useAiChatDraftStore();
 
-const messages = ref<AiMessage[]>([]);
+// 本地展示用消息：附加解析后的工具调用列表与“正在使用”标记（仅流式期间为 true）
+interface DisplayMessage extends AiMessage {
+    toolCallList?: AiToolCallInfo[];
+    toolInUse?: boolean;
+}
+
+const messages = ref<DisplayMessage[]>([]);
 const prompt = ref('');
 const loading = ref(false);
 const streaming = ref(false);
@@ -92,10 +98,37 @@ function scrollToBottom() {
 async function loadMessages(conversationId: number) {
     loading.value = true;
     const list = await api.ai.chat.getMessages(conversationId);
-    messages.value = list || [];
+    messages.value = (list || []).map(m => ({
+        ...m,
+        toolCallList: parseToolCalls(m.ToolCalls),
+        toolInUse: false
+    }));
     loading.value = false;
     // 加载历史对话时始终滚到最底部
     scrollToBottom();
+}
+
+function parseToolCalls(toolCallsJson: string | null): AiToolCallInfo[] {
+    if (!toolCallsJson) return [];
+    try {
+        const parsed: unknown = JSON.parse(toolCallsJson);
+        if (Array.isArray(parsed)) {
+            const result: AiToolCallInfo[] = [];
+            for (const x of parsed as Record<string, unknown>[]) {
+                if (typeof x?.Name === 'string') {
+                    result.push({
+                        Name: x.Name,
+                        Arguments: typeof x.Arguments === 'string' ? x.Arguments : '',
+                        TextOffset: typeof x.TextOffset === 'number' ? x.TextOffset : null
+                    });
+                }
+            }
+            return result;
+        }
+    } catch {
+        // 历史数据中可能存在无法解析的内容，忽略即可
+    }
+    return [];
 }
 
 async function send() {
@@ -120,6 +153,10 @@ async function send() {
     } finally {
         loading.value = false;
         streaming.value = false;
+        // 流结束，所有工具调用视为已完成
+        for (const m of messages.value) {
+            m.toolInUse = false;
+        }
         emit('sent');
     }
 }
@@ -182,7 +219,26 @@ function consumeChunk(chunk: AiChatChunk) {
         markAssistantFailed(chunk.Error);
         return;
     }
-    appendAssistantMessage(chunk.Text);
+    if (chunk.ToolCalls && chunk.ToolCalls.length > 0) {
+        updateToolCalls(chunk.ToolCalls);
+    }
+    if (chunk.Text) {
+        appendAssistantMessage(chunk.Text);
+    }
+}
+
+// 更新当前 assistant 消息的工具调用列表（chunk 中携带的是累积列表，直接覆盖）。
+// 工具调用可能先于任何文本出现，此时补一个空的 assistant 气泡。
+function updateToolCalls(toolCalls: AiToolCallInfo[]) {
+    let last = messages.value[messages.value.length - 1];
+    if (!last || last.Role !== AiMessageRole.Assistant || isFailed(last)) {
+        appendAssistantMessage('');
+        last = messages.value[messages.value.length - 1];
+    }
+    if ((last.toolCallList?.length ?? 0) < toolCalls.length) {
+        last.toolInUse = true;
+    }
+    last.toolCallList = toolCalls;
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -241,6 +297,44 @@ function displayContent(m: AiMessage): string {
     return content;
 }
 
+interface ToolTag {
+    info: AiToolCallInfo;
+    /** 是否为该消息全部工具调用中的最后一个（“正在使用”状态只挂在它上面） */
+    last: boolean;
+}
+interface ContentSegment {
+    text: string;
+    tools: ToolTag[];
+}
+
+// 把 assistant 内容按工具调用的文本偏移（TextOffset）切段，工具标签插入对应位置；
+// 缺少偏移信息（旧数据）时回退为工具标签全部平铺在文本上方
+function contentSegments(m: DisplayMessage): ContentSegment[] {
+    const content = displayContent(m);
+    const tools = m.toolCallList ?? [];
+    if (tools.length === 0) {
+        return [{ text: content, tools: [] }];
+    }
+    const offsets: number[] = [];
+    for (const t of tools) {
+        if (typeof t.TextOffset !== 'number') {
+            const tags = tools.map((info, i) => ({ info, last: i === tools.length - 1 }));
+            return [{ text: '', tools: tags }, { text: content, tools: [] }];
+        }
+        offsets.push(t.TextOffset);
+    }
+    const segments: ContentSegment[] = [];
+    let pos = 0;
+    tools.forEach((t, i) => {
+        // 偏移量钳制在 [已消费位置, 文本长度] 内，容忍异常数据
+        const off = Math.min(Math.max(offsets[i], pos), content.length);
+        segments.push({ text: content.slice(pos, off), tools: [{ info: t, last: i === tools.length - 1 }] });
+        pos = off;
+    });
+    segments.push({ text: content.slice(pos), tools: [] });
+    return segments;
+}
+
 function appendUserMessage(content: string) {
     messages.value.push({
         Id: 0,
@@ -260,6 +354,8 @@ function appendUserMessage(content: string) {
 function appendAssistantMessage(content: string) {
     const last = messages.value[messages.value.length - 1];
     if (last && last.Role === AiMessageRole.Assistant && !isFailed(last)) {
+        // 工具调用后又出现文本，说明工具已返回、模型继续输出
+        last.toolInUse = false;
         last.Content = (last.Content || '') + content;
     } else {
         messages.value.push({
@@ -283,6 +379,7 @@ function markAssistantFailed(errorMessage: string) {
     if (last && last.Role === AiMessageRole.Assistant && !isFailed(last)) {
         last.Status = AiMessageStatus.Failed;
         last.ErrorMessage = errorMessage;
+        last.toolInUse = false;
         return;
     }
     // 错误发生在任何 AI 输出之前时，补一个失败状态的气泡
@@ -314,7 +411,14 @@ function markAssistantFailed(errorMessage: string) {
                 <div v-for="(m, idx) in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
                     <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
                     <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md">
-                        <div v-html="renderMarkdown(displayContent(m))"></div>
+                        <template v-for="(seg, si) in contentSegments(m)" :key="si">
+                            <div v-if="seg.tools.length" class="toolCalls">
+                                <span v-for="(tt, i) in seg.tools" :key="i" class="toolCall">
+                                    {{ tt.info.Name }}<span v-if="m.toolInUse && tt.last" class="toolStatus">正在使用...</span>
+                                </span>
+                            </div>
+                            <div v-if="seg.text" v-html="renderMarkdown(seg.text)"></div>
+                        </template>
                         <AiChatTypingDots v-if="streaming && idx === messages.length - 1" />
                     </div>
                     <div v-else class="msgContent">{{ m.Content }}</div>
@@ -328,7 +432,8 @@ function markAssistantFailed(errorMessage: string) {
                     @keydown="handleKeydown"
                     :disabled="loading"
                 />
-                <button class="ok" @click="send" :disabled="loading || !prompt.trim()">发送</button>
+                <button :class="{ sendDisabled: loading || !prompt.trim() }"
+                        @click="send" :disabled="loading || !prompt.trim()">发送</button>
             </div>
         </template>
         <div v-else class="noConversation">
@@ -381,7 +486,7 @@ function markAssistantFailed(errorMessage: string) {
     margin: 4px 0;
     border-radius: 4px;
     .msgLabel {
-        font-size: 12px;
+        font-size: 14px;
         color: #666;
         margin-bottom: 4px;
     }
@@ -389,6 +494,8 @@ function markAssistantFailed(errorMessage: string) {
         white-space: pre-wrap;
         word-break: break-word;
         &.md {
+            font-size: 15px;
+            line-height: 1.6em;
             white-space: normal;
             :deep(p) {
                 margin: 4px 0;
@@ -407,6 +514,7 @@ function markAssistantFailed(errorMessage: string) {
                 background: rgba(0, 0, 0, 0.06);
                 padding: 1px 4px;
                 border-radius: 3px;
+                font-size: 13px;
             }
             :deep(pre) {
                 background: rgba(0, 0, 0, 0.06);
@@ -442,7 +550,6 @@ function markAssistantFailed(errorMessage: string) {
     margin-left: 20%;
 }
 .msg.assistant {
-    background: #f5f5f5;
     margin-right: 20%;
 }
 .msg.failed {
@@ -459,6 +566,24 @@ function markAssistantFailed(errorMessage: string) {
     margin-right: 20%;
     font-size: 12px;
 }
+.toolCalls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 8px 0;
+    .toolCall {
+        font-size: 14px;
+        line-height: 1.2em;
+        color: #8d6e63;
+        background: rgba(0, 0, 0, 0.05);
+        border-radius: 3px;
+        padding: 1px 6px;
+    }
+    .toolStatus {
+        color: #ef6c00;
+        margin-left: 4px;
+    }
+}
 .msg.system {
     background: #e8f5e9;
     margin-right: 20%;
@@ -474,6 +599,19 @@ function markAssistantFailed(errorMessage: string) {
         resize: none;
         height: 60px;
         padding: 8px;
+        border: none;
+        background-color: #f5f5f5;
+        border-radius: 6px;
+    }
+    button {
+        margin: 0px;
+        &.sendDisabled {
+            background-color: #999;
+            cursor: not-allowed;
+            &:hover {
+                background-color: #999;
+            }
+        }
     }
 }
 @media (max-width: 800px) {

@@ -17,22 +17,24 @@ const api = injectApi();
 const store = useAiSelectedInstanceStore();
 
 const instances = ref<AiInstanceConfigSummary[]>([]);
-const loading = ref(false);
+const loading = ref(true);
 const showSelector = ref(false);
 
 const selectedInstance = computed(() => {
     return instances.value.find(x => x.Id === store.selectedInstanceId)
 });
 
-// 实例不在可用列表中时也保持显示，回退为占位名称
 const displayName = computed(() => {
     if (selectedInstance.value) {
         return selectedInstance.value.InstanceName || selectedInstance.value.GroupName || '未命名实例';
     }
-    if (store.selectedInstanceId) {
-        return `实例 #${store.selectedInstanceId}`;
-    }
     return '';
+});
+
+// 无选中实例时的状态文案：实例列表为空（含持久化的选中已失效）→ 无可用实例；否则 → 未选中实例
+const statusText = computed(() => {
+    if (loading.value) return '加载中...';
+    return instances.value.length === 0 ? '无可用实例' : '未选中实例';
 });
 
 // 优先展示对话实际使用的模型，其次实例默认模型
@@ -50,7 +52,7 @@ async function loadInstances() {
     instances.value = list || [];
     loading.value = false;
 
-    // 持久化的实例不在可用列表中时不再清除选择，顶栏以占位名称保持显示
+    // 持久化的实例不在可用列表中时不再清除选择，顶栏显示“无可用实例”/“未选中实例”
 
     // 如果只有一个可用实例，自动选中
     if (instances.value.length === 1 && !store.selectedInstanceId) {
@@ -79,15 +81,15 @@ defineExpose({ openSelector, loadInstances });
 
 <template>
     <div :class="['aiInstanceSelector', { fixed: props.fixed }]" @click="openSelector">
-        <div v-if="selectedInstance || store.selectedInstanceId" class="selectedBar">
+        <div v-if="selectedInstance" class="selectedBar">
             <div class="selectedInfo">
                 <span class="groupName">{{ displayName }}</span>
                 <span class="modelName">{{ displayModel }}</span>
             </div>
         </div>
         <div v-else class="noSelected">
-            <p>未选择 AI 实例</p>
-            <button v-if="!props.fixed" class="ok" @click.stop="openSelector">选择 AI 实例</button>
+            <p>{{ statusText }}</p>
+            <button v-if="!props.fixed && instances.length > 0" class="ok" @click.stop="openSelector">选择 AI 实例</button>
         </div>
 
         <div v-if="showSelector" class="selectorModal" @click.stop="closeSelector">

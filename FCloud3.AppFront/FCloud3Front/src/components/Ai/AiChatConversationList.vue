@@ -60,6 +60,8 @@ async function openCreateDialog() {
     dialogModels.value = [];
     if (instances.value.length === 0) {
         await loadInstances();
+        // 确实无可用实例时弹窗只显示提示，不再尝试加载模型
+        if (instances.value.length === 0) return;
     }
     dialogInstanceId.value = props.aiInstanceConfigId;
     await loadDialogModels();
@@ -252,26 +254,30 @@ defineExpose({ loadConversations });
         </div>
         <div v-if="showCreateDialog" class="createModal" @click="closeCreateDialog">
             <div class="createContent" @click.stop>
-                <div class="createField">
-                    <label class="formLabel">AI 实例</label>
-                    <select v-model.number="dialogInstanceId"
-                            :disabled="instancesLoading" @change="onDialogInstanceChange">
-                        <option v-for="inst in dialogInstanceOptions" :key="inst.Id" :value="inst.Id">
-                            {{ inst.InstanceName || inst.GroupName || '未命名实例' }}
-                        </option>
-                    </select>
-                </div>
-                <div class="createField">
-                    <label class="formLabel">模型</label>
-                    <select v-model="dialogModel" :disabled="dialogModelsLoading">
-                        <option v-if="!dialogDefaultModel" value="">未设置模型</option>
-                        <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
-                    </select>
-                    <div v-if="dialogModelsLoading" class="formHint">模型加载中...</div>
-                </div>
-                <button class="ok" :disabled="creating || !dialogInstanceId" @click="createConversation">
-                    {{ creating ? '创建中...' : '新建对话' }}
-                </button>
+                <p v-if="instancesLoading" class="noInstanceHint">加载中...</p>
+                <p v-else-if="instances.length === 0" class="noInstanceHint">无可用实例，请联系管理员</p>
+                <template v-else>
+                    <div class="createField">
+                        <label class="formLabel">AI 实例</label>
+                        <select v-model.number="dialogInstanceId"
+                                :disabled="instancesLoading" @change="onDialogInstanceChange">
+                            <option v-for="inst in dialogInstanceOptions" :key="inst.Id" :value="inst.Id">
+                                {{ inst.InstanceName || inst.GroupName || '未命名实例' }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="createField">
+                        <label class="formLabel">模型</label>
+                        <select v-model="dialogModel" :disabled="dialogModelsLoading">
+                            <option v-if="!dialogDefaultModel" value="">未设置模型</option>
+                            <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
+                        </select>
+                        <div v-if="dialogModelsLoading" class="formHint">模型加载中...</div>
+                    </div>
+                    <button class="ok" :disabled="creating || !dialogInstanceId" @click="createConversation">
+                        {{ creating ? '创建中...' : '新建对话' }}
+                    </button>
+                </template>
             </div>
         </div>
     </div>
@@ -346,6 +352,12 @@ defineExpose({ loadConversations });
         font-size: 12px;
         color: #999;
     }
+}
+.noInstanceHint {
+    margin: 0;
+    padding: 0 20px;
+    color: #999;
+    font-size: 14px;
 }
 .convItems {
     flex: 1;

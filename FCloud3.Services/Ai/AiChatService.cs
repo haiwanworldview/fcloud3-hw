@@ -215,7 +215,8 @@ namespace FCloud3.Services.Ai
                                     var args = fc.Arguments is not null
                                         ? System.Text.Json.JsonSerializer.Serialize(fc.Arguments)
                                         : "";
-                                    streamingContext.ToolCalls.Add(new AiToolCallInfo(fc.Name, args));
+                                    streamingContext.ToolCalls.Add(new AiToolCallInfo(fc.Name, args,
+                                        streamingContext.FullResponse.Length));
                                 }
                             }
                         }
@@ -663,5 +664,9 @@ namespace FCloud3.Services.Ai
     }
 
     public record AiChatChunk(string Text, List<AiToolCallInfo>? ToolCalls = null, string? Error = null);
-    public record AiToolCallInfo(string Name, string Arguments);
+    /// <summary>
+    /// TextOffset 为该工具调用发生时已生成文本的长度，用于前端按与文本的穿插顺序展示；
+    /// 旧数据无此字段，反序列化为 null，前端回退为顶部平铺显示
+    /// </summary>
+    public record AiToolCallInfo(string Name, string Arguments, int? TextOffset = null);
 }

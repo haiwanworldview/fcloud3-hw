@@ -43,6 +43,8 @@ export enum AiMessageRole {
 export interface AiToolCallInfo {
     Name: string
     Arguments: string
+    /** 工具调用发生时已生成文本的长度，用于按穿插顺序展示；旧数据无此字段 */
+    TextOffset?: number | null
 }
 
 export interface AiChatChunk {
