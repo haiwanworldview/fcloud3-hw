@@ -218,14 +218,27 @@ namespace FCloud3.Services.Ai
                         index, p.Id, p.ObjectId, title);
                     return new WikiParaInfo(index + 1, title, WikiParaTypes.Readable(p.Type), null);
                 }
-                var csv = AuTableCsvConverter.ConvertToCsv(table.GetData());
-                return new WikiParaInfo(index + 1, title, WikiParaTypes.Readable(p.Type), csv.Length);
+                return new WikiParaInfo(index + 1, title, WikiParaTypes.Readable(p.Type), GetParaTextLength(p));
             }
 
             // 文本段落
             var section = textSectionRepo.GetById(p.ObjectId);
             var textTitle = p.NameOverride ?? section?.Title ?? "（未命名文本段落）";
             return new WikiParaInfo(index + 1, textTitle, WikiParaTypes.Readable(p.Type), section?.Content?.Length);
+        }
+
+        /// <summary>计算单个段落的文本量（文本段落为内容长度，表格段落为 CSV 长度，文件段落为 null）</summary>
+        private int? GetParaTextLength(WikiPara p)
+        {
+            if (p.Type == WikiParaType.File)
+                return null;
+            if (p.Type == WikiParaType.Table)
+            {
+                var table = freeTableRepo.GetById(p.ObjectId);
+                return table is null ? null : AuTableCsvConverter.ConvertToCsv(table.GetData()).Length;
+            }
+            var section = textSectionRepo.GetById(p.ObjectId);
+            return section?.Content?.Length;
         }
 
         /// <summary>为每个以井号开头的行补两个井号（# → ###，## → ####），使段落内标题正确嵌套于段落标题（##）之下</summary>
@@ -240,16 +253,39 @@ namespace FCloud3.Services.Ai
             return string.Join('\n', lines);
         }
 
-        /// <summary>根据关键词搜索词条（经 QuickSearchService，排除封禁词条但包含当前用户自有的）</summary>
+        /// <summary>根据关键词搜索词条（经 QuickSearchService，排除封禁词条但包含当前用户自有的）。返回词条标题、路径名、总段落数量、总文本量（文本段落内容长度与表格段落数据字符串长度之和，为粗略估计值）</summary>
         public List<WikiSearchResult> SearchWiki(string keyword)
         {
             logger.LogInformation("AI工具 search_wiki 被调用，keyword={Keyword}", keyword);
-            var res = quickSearchService.SearchWikiItem(keyword, 0, false);
-            return res.Items.Take(5).Select(x => new WikiSearchResult(x.Name, x.Desc)).ToList();
+            var items = quickSearchService.SearchWikiItem(keyword, 0, false).Items.Take(5).ToList();
+            if (items.Count == 0)
+                return [];
+
+            // 批量查询：所有词条的段落一次取回，文本/表格数据按 Id 集合各一次取回，查询次数与段落数量无关
+            var wikiIds = items.ConvertAll(x => x.Id);
+            var allParas = wikiParaRepo.GetParasByWikiIds(wikiIds);
+
+            var textObjIds = allParas.Where(p => p.Type == WikiParaType.Text).Select(p => p.ObjectId).Distinct().ToList();
+            var tableObjIds = allParas.Where(p => p.Type == WikiParaType.Table).Select(p => p.ObjectId).Distinct().ToList();
+            var textLenById = textSectionRepo.GetRangeByIds(textObjIds).ToDictionary(x => x.Id, x => x.Content?.Length ?? 0);
+            var tableLenById = freeTableRepo.GetRangeByIds(tableObjIds).ToDictionary(x => x.Id, x => x.Data?.Length ?? 0);
+
+            return items.ConvertAll(x =>
+            {
+                var wikiParas = allParas.Where(p => p.WikiItemId == x.Id).ToList();
+                var totalTextLength = wikiParas.Sum(p => p.Type switch
+                {
+                    WikiParaType.Text => textLenById.GetValueOrDefault(p.ObjectId),
+                    WikiParaType.Table => tableLenById.GetValueOrDefault(p.ObjectId),
+                    _ => 0
+                });
+                return new WikiSearchResult(x.Name, x.Desc, wikiParas.Count, totalTextLength);
+            });
         }
     }
 
-    public record WikiSearchResult(string? Title, string? UrlPathName);
+    /// <summary>词条搜索结果：标题、路径名、总段落数量、总文本量（文本段落内容长度与表格段落数据字符串长度之和，为粗略估计值，文件段落不计）</summary>
+    public record WikiSearchResult(string? Title, string? UrlPathName, int ParaCount, int TotalTextLength);
 
     /// <summary>词条目录中的段落信息：序号（1 开始）、名称、类型、文本长度（文件段落无文本，为 null）</summary>
     public record WikiParaInfo(int Index, string Name, string Type, int? TextLength);

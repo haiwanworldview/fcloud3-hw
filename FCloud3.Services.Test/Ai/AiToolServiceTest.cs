@@ -284,6 +284,14 @@ namespace FCloud3.Services.Test.Ai
             var results = _svc.SearchWiki("测试");
             Assert.AreEqual(1, results.Count);
             Assert.AreEqual("测试词条", results[0].Title);
+
+            // 附带总段落数量与总文本量（文本内容长度 + 表格数据字符串长度，文件段落不计）
+            Assert.AreEqual(5, results[0].ParaCount);
+            var expectedTextLength =
+                "# 一级标题\n正文内容\n## 二级标题".Length
+                + "纯文本，没有标题".Length
+                + (_ctx.FreeTables.Find(1)?.Data?.Length ?? 0);
+            Assert.AreEqual(expectedTextLength, results[0].TotalTextLength);
         }
 
         [TestMethod]

@@ -1,4 +1,4 @@
-﻿using FCloud3.DbContexts;
+using FCloud3.DbContexts;
 using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Etc;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +68,11 @@ namespace FCloud3.Repos.Wiki
         public IQueryable<WikiPara> GetParasByWikiId(int wikiId)
         {
             return Existing.Where(x => x.WikiItemId == wikiId);
+        }
+
+        public List<WikiPara> GetParasByWikiIds(List<int> wikiIds)
+        {
+            return Existing.Where(x => wikiIds.Contains(x.WikiItemId)).ToList();
         }
         
         public List<WikiPara> ParaContainingThem(List<(WikiParaType type, int objId)> info)

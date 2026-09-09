@@ -172,7 +172,10 @@ namespace FCloud3.Services.Ai
                     AIFunctionFactory.Create(toolService.GetWikiContent, name: "get_wiki_content"),
                     AIFunctionFactory.Create(toolService.GetWikiParaList, name: "get_wiki_para_list"),
                     AIFunctionFactory.Create(toolService.GetWikiParas, name: "get_wiki_paras"),
-                    AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki")
+                    AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
+                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）。"
+                            + "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，再按需用 get_wiki_paras 获取部分段落；"
+                            + "较小的词条直接用 get_wiki_content 获取全文。")
                 ]
             };
 
