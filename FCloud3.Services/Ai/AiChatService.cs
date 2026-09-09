@@ -140,14 +140,8 @@ namespace FCloud3.Services.Ai
                 yield break;
             }
 
-            // 构建 OpenAI 客户端（支持任意 OpenAI 兼容端点）
-            var openaiClient = new OpenAIClient(
-                new ApiKeyCredential(config.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(ext.ApiBaseUrl!) });
-
-            IChatClient chatClient = openaiClient
-                .GetChatClient(effectiveModelName)
-                .AsIChatClient();
+            // 构建 OpenAI 兼容端点的聊天客户端
+            IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
 
             // 如果有当前词条编辑上下文，注入词条内容
             string? currentWikiPathName = null;
@@ -541,6 +535,15 @@ namespace FCloud3.Services.Ai
         {
             var wiki = wikiItemRepo.GetById(wikiItemId);
             return wiki?.UrlPathName;
+        }
+
+        /// <summary>创建 OpenAI 兼容端点的聊天客户端；提取为 virtual 以便测试替换</summary>
+        protected virtual IChatClient CreateChatClient(string apiKey, string apiBaseUrl, string modelName)
+        {
+            var openaiClient = new OpenAIClient(
+                new ApiKeyCredential(apiKey),
+                new OpenAIClientOptions { Endpoint = new Uri(apiBaseUrl) });
+            return openaiClient.GetChatClient(modelName).AsIChatClient();
         }
 
         /// <summary>
