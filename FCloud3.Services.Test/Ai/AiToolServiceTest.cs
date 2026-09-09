@@ -1,0 +1,195 @@
+using Aurouscia.TableEditor.Core;
+using FCloud3.DbContexts;
+using FCloud3.DbContexts.DbSpecific;
+using FCloud3.Entities.Files;
+using FCloud3.Entities.Table;
+using FCloud3.Entities.TextSection;
+using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Files;
+using FCloud3.Repos.Identities;
+using FCloud3.Repos.Table;
+using FCloud3.Repos.TextSec;
+using FCloud3.Repos.Wiki;
+using FCloud3.Services.Ai;
+using FCloud3.Services.Etc;
+using FCloud3.Services.Test.TestSupport;
+
+namespace FCloud3.Services.Test.Ai
+{
+    [TestClass]
+    public class AiToolServiceTest
+    {
+        private readonly FCloudContext _ctx;
+        private readonly StubUserIdProvider _userIdProvider;
+        private readonly AiToolService _svc;
+
+        private const int OwnerUserId = 1;
+        private const int OtherUserId = 2;
+
+        public AiToolServiceTest()
+        {
+            _ctx = FCloudMemoryContext.Create();
+            _userIdProvider = new StubUserIdProvider(OwnerUserId);
+
+            var wikiItemRepo = new WikiItemRepo(_ctx, _userIdProvider);
+            var wikiParaRepo = new WikiParaRepo(_ctx, _userIdProvider);
+            var freeTableRepo = new FreeTableRepo(_ctx, _userIdProvider);
+            var textSectionRepo = new TextSectionRepo(_ctx, _userIdProvider);
+            var fileItemRepo = new FileItemRepo(_ctx, _userIdProvider);
+            var quickSearchService = new QuickSearchService(
+                wikiItemRepo,
+                wikiParaRepo,
+                new UserRepo(_ctx, _userIdProvider),
+                new UserGroupRepo(_ctx, _userIdProvider),
+                fileItemRepo,
+                new MaterialRepo(_ctx, _userIdProvider),
+                new FileDirRepo(_ctx, _userIdProvider),
+                new WikiToDirRepo(_ctx, _userIdProvider),
+                freeTableRepo,
+                textSectionRepo,
+                _userIdProvider,
+                new FakeStorage());
+            _svc = new AiToolService(
+                wikiItemRepo,
+                wikiParaRepo,
+                freeTableRepo,
+                textSectionRepo,
+                fileItemRepo,
+                quickSearchService,
+                _userIdProvider,
+                new FakeLogger<AiToolService>());
+
+            Seed();
+        }
+
+        private void Seed()
+        {
+            _ctx.WikiItems.AddRange(new List<WikiItem>
+            {
+                new() { Id = 1, Title = "测试词条", UrlPathName = "test-wiki", OwnerUserId = OwnerUserId },
+                new() { Id = 2, Title = "封禁词条", UrlPathName = "sealed-wiki", OwnerUserId = OtherUserId, Sealed = true },
+                new() { Id = 3, Title = "空词条", UrlPathName = "empty-wiki", OwnerUserId = OwnerUserId },
+            });
+            _ctx.TextSections.AddRange(new List<TextSection>
+            {
+                new() { Id = 1, Title = "段落一", Content = "# 一级标题\n正文内容\n## 二级标题" },
+                new() { Id = 2, Title = "段落二", Content = "纯文本，没有标题" },
+            });
+            _ctx.FileItems.Add(new FileItem { Id = 1, DisplayName = "报告.pdf" });
+
+            AuTable auTable = new()
+            {
+                Name = "数据表",
+                Cells =
+                [
+                    new List<string?> { "姓名", "年龄" },
+                    new List<string?> { "张三", "18" },
+                ],
+                Merges = new()
+            };
+            FreeTable freeTable = new() { Id = 1, Name = "数据表" };
+            freeTable.SetData(auTable);
+            _ctx.FreeTables.Add(freeTable);
+
+            _ctx.WikiParas.AddRange(new List<WikiPara>
+            {
+                // 故意乱序添加，验证输出按 Order 排序
+                new() { Id = 2, WikiItemId = 1, ObjectId = 1, Type = WikiParaType.File, Order = 1 },
+                new() { Id = 1, WikiItemId = 1, ObjectId = 1, Type = WikiParaType.Text, Order = 0 },
+                new() { Id = 4, WikiItemId = 1, ObjectId = 2, Type = WikiParaType.Text, Order = 3, NameOverride = "自定义段落名" },
+                new() { Id = 3, WikiItemId = 1, ObjectId = 1, Type = WikiParaType.Table, Order = 2 },
+                // 指向不存在的表格，验证降级文案
+                new() { Id = 5, WikiItemId = 1, ObjectId = 999, Type = WikiParaType.Table, Order = 4 },
+                // 封禁词条的段落
+                new() { Id = 6, WikiItemId = 2, ObjectId = 1, Type = WikiParaType.Text, Order = 0 },
+            });
+            _ctx.SaveChanges();
+        }
+
+        [TestMethod]
+        public void GetWikiContent_WikiNotFound_ReturnsNotFound()
+        {
+            var result = _svc.GetWikiContent("not-exist");
+            Assert.AreEqual("（未找到指定词条）", result);
+        }
+
+        [TestMethod]
+        public void GetWikiContent_SealedAndNotOwner_ReturnsNotFound()
+        {
+            var result = _svc.GetWikiContent("sealed-wiki");
+            Assert.AreEqual("（未找到指定词条）", result);
+        }
+
+        [TestMethod]
+        public void GetWikiContent_SealedButOwner_ReturnsContent()
+        {
+            _userIdProvider.UserId = OtherUserId;
+            var result = _svc.GetWikiContent("sealed-wiki");
+            StringAssert.StartsWith(result, "# 封禁词条");
+            StringAssert.Contains(result, "## 段落一");
+        }
+
+        [TestMethod]
+        public void GetWikiContent_NoParas_ReturnsEmpty()
+        {
+            var result = _svc.GetWikiContent("empty-wiki");
+            Assert.AreEqual("（该词条暂无内容）", result);
+        }
+
+        [TestMethod]
+        public void GetWikiContent_FullContent_TitleHeadingsAndOrder()
+        {
+            var result = _svc.GetWikiContent("test-wiki");
+
+            // 整段文本以一级词条标题开头
+            StringAssert.StartsWith(result, "# 测试词条\n");
+
+            // 段落标题为二级，且按 Order 排序输出
+            var idxText = result.IndexOf("## 段落一", StringComparison.Ordinal);
+            var idxFile = result.IndexOf("## 报告.pdf", StringComparison.Ordinal);
+            var idxTable = result.IndexOf("## 数据表", StringComparison.Ordinal);
+            var idxOverride = result.IndexOf("## 自定义段落名", StringComparison.Ordinal);
+            Assert.IsTrue(idxText >= 0, "缺少文本段落标题");
+            Assert.IsTrue(idxFile > idxText, "文件段落顺序错误");
+            Assert.IsTrue(idxTable > idxFile, "表格段落顺序错误");
+            Assert.IsTrue(idxOverride > idxTable, "NameOverride 段落顺序错误");
+
+            // 段落内的标题补两个井号：# → ###，## → ####
+            StringAssert.Contains(result, "### 一级标题");
+            StringAssert.Contains(result, "#### 二级标题");
+            Assert.IsFalse(result.Contains("\n# 一级标题"), "段落内一级标题未被补井号");
+
+            // 表格段落输出 CSV 代码块
+            StringAssert.Contains(result, "```csv");
+            StringAssert.Contains(result, "姓名");
+
+            // 指向不存在表格的段落输出降级文案
+            StringAssert.Contains(result, "（表格数据缺失）");
+        }
+
+        [TestMethod]
+        public void GetWikiContent_TextParaWithNameOverride_OverridesSectionTitle()
+        {
+            var result = _svc.GetWikiContent("test-wiki");
+            // NameOverride 优先于 TextSection.Title
+            StringAssert.Contains(result, "## 自定义段落名");
+            Assert.IsFalse(result.Contains("段落二"), "NameOverride 不应显示 TextSection.Title");
+            StringAssert.Contains(result, "纯文本，没有标题");
+        }
+
+        [TestMethod]
+        public void SearchWiki_ByKeyword_ReturnsMatchingWiki()
+        {
+            var results = _svc.SearchWiki("测试");
+            Assert.AreEqual(1, results.Count);
+            Assert.AreEqual("测试词条", results[0].Title);
+        }
+
+        [TestMethod]
+        public void SearchWiki_KeywordNoMatch_ReturnsEmpty()
+        {
+            var results = _svc.SearchWiki("不存在的关键词");
+            Assert.AreEqual(0, results.Count);
+        }
+    }
+}
