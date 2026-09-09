@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import type { AiConversation } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
+import { useAiModelListCacheStore } from '@/utils/globalStores/aiModelListCache';
 
 const props = defineProps<{
     aiInstanceConfigId: number;
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 
 const api = injectApi();
 const pop = injectPop();
+const modelListCache = useAiModelListCacheStore();
 const conversations = ref<AiConversation[]>([]);
 const loading = ref(false);
 const showArchived = ref(false);
@@ -25,9 +27,8 @@ const showCreateDialog = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
 const instancesLoading = ref(false);
 const dialogInstanceId = ref<number>(0);
-const dialogModels = ref<string[]>([]);
 const dialogModel = ref<string>('');
-const dialogModelsLoading = ref(false);
+const modelsFetching = ref(false);
 const creating = ref(false);
 
 onMounted(() => {
@@ -57,15 +58,17 @@ function modelNameOf(c: AiConversation): string {
 async function openCreateDialog() {
     showCreateDialog.value = true;
     dialogModel.value = '';
-    dialogModels.value = [];
     if (instances.value.length === 0) {
         await loadInstances();
         // 确实无可用实例时弹窗只显示提示，不再尝试加载模型
         if (instances.value.length === 0) return;
     }
     dialogInstanceId.value = props.aiInstanceConfigId;
-    await loadDialogModels();
     dialogModel.value = dialogDefaultModel.value ?? '';
+    // 缓存更新时间超过1天时自动获取一次
+    if (modelListCache.isStale(dialogInstanceId.value)) {
+        await fetchDialogModels();
+    }
 }
 
 function closeCreateDialog() {
@@ -73,20 +76,25 @@ function closeCreateDialog() {
 }
 
 async function onDialogInstanceChange() {
-    dialogModel.value = '';
-    dialogModels.value = [];
-    await loadDialogModels();
     dialogModel.value = dialogDefaultModel.value ?? '';
+    if (modelListCache.isStale(dialogInstanceId.value)) {
+        await fetchDialogModels();
+    }
 }
 
-async function loadDialogModels() {
-    if (!dialogInstanceId.value) return;
-    dialogModelsLoading.value = true;
-    const res = await api.ai.instanceConfig.getAvailableModels('', '', dialogInstanceId.value);
+async function fetchDialogModels() {
+    const instanceId = dialogInstanceId.value;
+    if (!instanceId || modelsFetching.value) return;
+    modelsFetching.value = true;
+    const res = await api.ai.instanceConfig.getAvailableModels('', '', instanceId);
+    modelsFetching.value = false;
     if (res) {
-        dialogModels.value = res.Models;
+        modelListCache.set(instanceId, res.Models);
+        // 获取完成后，若当前选中值不在可选项中则清空
+        if (dialogModel.value && !dialogModelOptions.value.includes(dialogModel.value)) {
+            dialogModel.value = '';
+        }
     }
-    dialogModelsLoading.value = false;
 }
 
 async function loadConversations() {
@@ -98,7 +106,7 @@ async function loadConversations() {
 }
 
 async function createConversation() {
-    if (!dialogInstanceId.value || creating.value) return;
+    if (!dialogInstanceId.value || !dialogModel.value || creating.value) return;
     creating.value = true;
     const conv = await api.ai.chat.createConversation(
         dialogInstanceId.value,
@@ -177,10 +185,24 @@ const dialogDefaultModel = computed(() => {
     return inst?.DefaultModelName || null;
 });
 
+// 弹窗当前选中实例的模型列表缓存
+const dialogModelCache = computed(() => modelListCache.get(dialogInstanceId.value));
+
+const cachedDialogModels = computed(() => dialogModelCache.value?.models ?? []);
+
+// 缓存更新时间显示，如 09/09 22:38；无缓存时为空
+const dialogModelsUpdatedText = computed(() => {
+    const updatedAt = dialogModelCache.value?.updatedAt;
+    if (!updatedAt) return '';
+    const d = new Date(updatedAt);
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `更新于 ${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+});
+
 // 模型下拉选项：默认模型排在第一个
 const dialogModelOptions = computed(() => {
     const def = dialogDefaultModel.value;
-    const rest = dialogModels.value.filter(m => m !== def);
+    const rest = cachedDialogModels.value.filter(m => m !== def);
     return def ? [def, ...rest] : rest;
 });
 
@@ -268,13 +290,17 @@ defineExpose({ loadConversations });
                     </div>
                     <div class="createField">
                         <label class="formLabel">模型</label>
-                        <select v-model="dialogModel" :disabled="dialogModelsLoading">
-                            <option v-if="!dialogDefaultModel" value="">未设置模型</option>
+                        <select v-model="dialogModel">
+                            <option value="">请选择</option>
                             <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
                         </select>
-                        <div v-if="dialogModelsLoading" class="formHint">模型加载中...</div>
+                        <div class="modelsMeta">
+                            <span class="updatedAt">{{ dialogModelsUpdatedText }}</span>
+                            <span v-if="modelsFetching" class="fetchLink fetching">获取中...</span>
+                            <span v-else class="fetchLink" @click="fetchDialogModels">获取模型列表</span>
+                        </div>
                     </div>
-                    <button class="ok" :disabled="creating || !dialogInstanceId" @click="createConversation">
+                    <button class="ok" :class="{ off: !dialogModel }" :disabled="creating || !dialogInstanceId || !dialogModel" @click="createConversation">
                         {{ creating ? '创建中...' : '新建对话' }}
                     </button>
                 </template>
@@ -348,9 +374,33 @@ defineExpose({ loadConversations });
         font-size: 13px;
         color: #666;
     }
-    .formHint {
+    .modelsMeta {
+        width: 200px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
         font-size: 12px;
         color: #999;
+        .updatedAt:empty {
+            visibility: hidden;
+        }
+        .fetchLink {
+            color: #4a90d9;
+            cursor: pointer;
+            text-decoration: underline;
+            &.fetching {
+                color: #999;
+                cursor: default;
+                text-decoration: none;
+            }
+        }
+    }
+    button.off {
+        background-color: #999;
+        transition: 0.2s;
+        &:hover {
+            background-color: #666;
+        }
     }
 }
 .noInstanceHint {
