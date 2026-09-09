@@ -46,74 +46,120 @@ namespace FCloud3.Services.Ai
         /// <summary>获取指定词条的内容（文本段落为解析前原始源码，表格段落转换为 CSV，文件段落仅提供段落名）</summary>
         public string GetWikiContent(string pathName)
         {
-            logger.LogInformation("AI工具 get_wiki_content 被调用，pathName={PathName}", pathName);
+            const string toolName = "get_wiki_content";
+            logger.LogInformation("AI工具 {ToolName} 被调用，pathName={PathName}", toolName, pathName);
 
-            var wiki = FindAccessibleWiki(pathName, "get_wiki_content");
+            var wiki = FindAccessibleWiki(pathName, toolName);
             if (wiki is null)
                 return "（未找到指定词条）";
 
-            var paras = wikiParaRepo.GetParasByWikiId(wiki.Id)
-                .OrderBy(x => x.Order)
-                .ToList();
-
+            var paras = GetOrderedParas(wiki.Id);
             if (paras.Count == 0)
                 return "（该词条暂无内容）";
 
+            return RenderSelectedParas(pathName, wiki, paras, AllIndexes(paras.Count), toolName);
+        }
+
+        /// <summary>获取指定词条的指定段落集合（序号从 1 开始，与 get_wiki_para_list 一致），输出格式与 get_wiki_content 相同但仅包含指定段落（按词条内顺序输出）</summary>
+        public string GetWikiParas(string pathName, List<int> paraIndexes)
+        {
+            const string toolName = "get_wiki_paras";
+            logger.LogInformation("AI工具 {ToolName} 被调用，pathName={PathName}, paraIndexes={ParaIndexes}",
+                toolName, pathName, string.Join(",", paraIndexes));
+
+            var wiki = FindAccessibleWiki(pathName, toolName);
+            if (wiki is null)
+                return "（未找到指定词条）";
+
+            var paras = GetOrderedParas(wiki.Id);
+            var selected = paraIndexes
+                .Distinct()
+                .Where(i => i >= 1 && i <= paras.Count)
+                .Order()
+                .ToList();
+
+            if (selected.Count == 0)
+            {
+                logger.LogWarning(
+                    "AI工具 {ToolName} 未找到指定段落，pathName={PathName}, wikiId={WikiId}, paraIndexes={ParaIndexes}, paraCount={ParaCount}",
+                    toolName, pathName, wiki.Id, string.Join(",", paraIndexes), paras.Count);
+                return "（未找到指定段落）";
+            }
+
+            return RenderSelectedParas(pathName, wiki, paras, selected, toolName);
+        }
+
+        private List<WikiPara> GetOrderedParas(int wikiId)
+        {
+            return wikiParaRepo.GetParasByWikiId(wikiId)
+                .OrderBy(x => x.Order)
+                .ToList();
+        }
+
+        private static List<int> AllIndexes(int count) => Enumerable.Range(1, count).ToList();
+
+        /// <summary>渲染指定序号（1 开始）的段落集合：# 词条标题开头，段落间空行分隔</summary>
+        private string RenderSelectedParas(string pathName, WikiItem wiki, List<WikiPara> paras, List<int> selected, string toolName)
+        {
             StringBuilder sb = new();
             sb.Append("# ").Append(wiki.Title ?? pathName);
-
-            for (var index = 0; index < paras.Count; index++)
+            foreach (var i in selected)
             {
-                var p = paras[index];
                 sb.Append("\n\n");
-                try
-                {
-                    if (p.Type == WikiParaType.File)
-                    {
-                        var file = fileItemRepo.GetById(p.ObjectId);
-                        var title = p.NameOverride ?? file?.DisplayName ?? "（未命名文件段落）";
-                        sb.Append("## ").Append(title);
-                        continue;
-                    }
-
-                    if (p.Type == WikiParaType.Table)
-                    {
-                        var table = freeTableRepo.GetById(p.ObjectId);
-                        var title = p.NameOverride ?? table?.Name ?? "（未命名表格段落）";
-                        sb.Append("## ").Append(title);
-                        if (table is null)
-                        {
-                            logger.LogWarning(
-                                "AI工具 get_wiki_content 表格数据缺失，index={Index}, paraId={ParaId}, objectId={ObjectId}, title={Title}",
-                                index, p.Id, p.ObjectId, title);
-                            sb.Append("\n（表格数据缺失）");
-                            continue;
-                        }
-                        var csv = AuTableCsvConverter.ConvertToCsv(table.GetData());
-                        sb.Append("\n```csv\n").Append(csv).Append("\n```");
-                        continue;
-                    }
-
-                    // 文本段落
-                    var section = textSectionRepo.GetById(p.ObjectId);
-                    var textTitle = p.NameOverride ?? section?.Title ?? "（未命名文本段落）";
-                    var content = ShiftHeadingLines(section?.Content ?? "（文本内容缺失）");
-                    sb.Append("## ").Append(textTitle).Append('\n').Append(content);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex,
-                        "AI工具 get_wiki_content 处理段落时发生异常，index={Index}, paraId={ParaId}, objectId={ObjectId}, type={Type}",
-                        index, p.Id, p.ObjectId, p.Type);
-                    sb.Append("## （段落处理异常）\n").Append(ex.Message);
-                }
+                AppendPara(sb, paras[i - 1], i - 1, toolName);
             }
 
             var result = sb.ToString();
             logger.LogInformation(
-                "AI工具 get_wiki_content 调用完成，pathName={PathName}, wikiId={WikiId}, resultLength={ResultLength}",
-                pathName, wiki.Id, result.Length);
+                "AI工具 {ToolName} 调用完成，pathName={PathName}, wikiId={WikiId}, selectedCount={SelectedCount}, resultLength={ResultLength}",
+                toolName, pathName, wiki.Id, selected.Count, result.Length);
             return result;
+        }
+
+        /// <summary>向 sb 追加一个段落的渲染结果（## 段落名 + 内容），单段异常不影响其他段落</summary>
+        private void AppendPara(StringBuilder sb, WikiPara p, int index, string toolName)
+        {
+            try
+            {
+                if (p.Type == WikiParaType.File)
+                {
+                    var file = fileItemRepo.GetById(p.ObjectId);
+                    var title = p.NameOverride ?? file?.DisplayName ?? "（未命名文件段落）";
+                    sb.Append("## ").Append(title);
+                    return;
+                }
+
+                if (p.Type == WikiParaType.Table)
+                {
+                    var table = freeTableRepo.GetById(p.ObjectId);
+                    var title = p.NameOverride ?? table?.Name ?? "（未命名表格段落）";
+                    sb.Append("## ").Append(title);
+                    if (table is null)
+                    {
+                        logger.LogWarning(
+                            "AI工具 {ToolName} 表格数据缺失，index={Index}, paraId={ParaId}, objectId={ObjectId}, title={Title}",
+                            toolName, index, p.Id, p.ObjectId, title);
+                        sb.Append("\n（表格数据缺失）");
+                        return;
+                    }
+                    var csv = AuTableCsvConverter.ConvertToCsv(table.GetData());
+                    sb.Append("\n```csv\n").Append(csv).Append("\n```");
+                    return;
+                }
+
+                // 文本段落
+                var section = textSectionRepo.GetById(p.ObjectId);
+                var textTitle = p.NameOverride ?? section?.Title ?? "（未命名文本段落）";
+                var content = ShiftHeadingLines(section?.Content ?? "（文本内容缺失）");
+                sb.Append("## ").Append(textTitle).Append('\n').Append(content);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex,
+                    "AI工具 {ToolName} 处理段落时发生异常，index={Index}, paraId={ParaId}, objectId={ObjectId}, type={Type}",
+                    toolName, index, p.Id, p.ObjectId, p.Type);
+                sb.Append("## （段落处理异常）\n").Append(ex.Message);
+            }
         }
 
         /// <summary>获取指定词条的目录（段落列表）：按顺序返回每个段落的序号（1 开始）、名称、类型、文本长度；词条不存在或不可见时返回空列表</summary>

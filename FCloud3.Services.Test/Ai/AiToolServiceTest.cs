@@ -229,6 +229,56 @@ namespace FCloud3.Services.Test.Ai
         }
 
         [TestMethod]
+        public void GetWikiParas_WikiNotFound_ReturnsNotFound()
+        {
+            var result = _svc.GetWikiParas("not-exist", [1]);
+            Assert.AreEqual("（未找到指定词条）", result);
+        }
+
+        [TestMethod]
+        public void GetWikiParas_SealedAndNotOwner_ReturnsNotFound()
+        {
+            var result = _svc.GetWikiParas("sealed-wiki", [1]);
+            Assert.AreEqual("（未找到指定词条）", result);
+        }
+
+        [TestMethod]
+        public void GetWikiParas_NoValidIndex_ReturnsNotFoundPara()
+        {
+            var result = _svc.GetWikiParas("test-wiki", [0, 6, -1]);
+            Assert.AreEqual("（未找到指定段落）", result);
+        }
+
+        [TestMethod]
+        public void GetWikiParas_SelectedSubset_OnlyContainsSelected()
+        {
+            var result = _svc.GetWikiParas("test-wiki", [1, 3]);
+
+            StringAssert.StartsWith(result, "# 测试词条\n");
+            StringAssert.Contains(result, "## 段落一");
+            StringAssert.Contains(result, "### 一级标题");
+            StringAssert.Contains(result, "## 数据表");
+            StringAssert.Contains(result, "```csv");
+
+            Assert.IsFalse(result.Contains("报告.pdf"), "不应包含未指定的文件段落");
+            Assert.IsFalse(result.Contains("自定义段落名"), "不应包含未指定的文本段落");
+            Assert.IsFalse(result.Contains("（未命名表格段落）"), "不应包含未指定的缺失表格段落");
+        }
+
+        [TestMethod]
+        public void GetWikiParas_OutOfOrderAndMixedInvalid_KeepsWikiOrderAndSkipsInvalid()
+        {
+            // 乱序传入且夹杂无效序号：按词条内顺序输出，无效序号跳过
+            var result = _svc.GetWikiParas("test-wiki", [4, 99, 2]);
+
+            var idxFile = result.IndexOf("## 报告.pdf", StringComparison.Ordinal);
+            var idxOverride = result.IndexOf("## 自定义段落名", StringComparison.Ordinal);
+            Assert.IsTrue(idxFile >= 0, "缺少文件段落");
+            Assert.IsTrue(idxOverride > idxFile, "输出应按词条内顺序排列");
+            Assert.IsFalse(result.Contains("## 段落一"), "不应包含未指定的文本段落");
+        }
+
+        [TestMethod]
         public void SearchWiki_ByKeyword_ReturnsMatchingWiki()
         {
             var results = _svc.SearchWiki("测试");
