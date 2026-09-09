@@ -23,25 +23,34 @@ namespace FCloud3.Services.Ai
         IOperatingUserIdProvider userIdProvider,
         ILogger<AiToolService> logger)
     {
-        /// <summary>获取指定词条的内容（文本段落为解析前原始源码，表格段落转换为 CSV，文件段落仅提供段落名）</summary>
-        public string GetWikiContent(string pathName)
+        /// <summary>查找词条并校验可见性（不存在或封禁且当前用户非所有者时返回 null）</summary>
+        private WikiItem? FindAccessibleWiki(string pathName, string toolName)
         {
-            logger.LogInformation("AI工具 get_wiki_content 被调用，pathName={PathName}", pathName);
-
             var wiki = wikiItemRepo.GetByUrlPathName(pathName).FirstOrDefault();
             if (wiki is null)
             {
-                logger.LogWarning("AI工具 get_wiki_content 未找到词条，pathName={PathName}", pathName);
-                return "（未找到指定词条）";
+                logger.LogWarning("AI工具 {ToolName} 未找到词条，pathName={PathName}", toolName, pathName);
+                return null;
             }
 
             if (wiki.Sealed && wiki.OwnerUserId != userIdProvider.Get())
             {
                 logger.LogWarning(
-                    "AI工具 get_wiki_content 词条被封禁且当前用户非所有者，pathName={PathName}, wikiId={WikiId}, ownerUserId={OwnerUserId}, currentUserId={CurrentUserId}",
-                    pathName, wiki.Id, wiki.OwnerUserId, userIdProvider.Get());
-                return "（未找到指定词条）";
+                    "AI工具 {ToolName} 词条被封禁且当前用户非所有者，pathName={PathName}, wikiId={WikiId}, ownerUserId={OwnerUserId}, currentUserId={CurrentUserId}",
+                    toolName, pathName, wiki.Id, wiki.OwnerUserId, userIdProvider.Get());
+                return null;
             }
+            return wiki;
+        }
+
+        /// <summary>获取指定词条的内容（文本段落为解析前原始源码，表格段落转换为 CSV，文件段落仅提供段落名）</summary>
+        public string GetWikiContent(string pathName)
+        {
+            logger.LogInformation("AI工具 get_wiki_content 被调用，pathName={PathName}", pathName);
+
+            var wiki = FindAccessibleWiki(pathName, "get_wiki_content");
+            if (wiki is null)
+                return "（未找到指定词条）";
 
             var paras = wikiParaRepo.GetParasByWikiId(wiki.Id)
                 .OrderBy(x => x.Order)
@@ -107,6 +116,72 @@ namespace FCloud3.Services.Ai
             return result;
         }
 
+        /// <summary>获取指定词条的目录（段落列表）：按顺序返回每个段落的序号（1 开始）、名称、类型、文本长度；词条不存在或不可见时返回空列表</summary>
+        public List<WikiParaInfo> GetWikiParaList(string pathName)
+        {
+            logger.LogInformation("AI工具 get_wiki_para_list 被调用，pathName={PathName}", pathName);
+
+            var wiki = FindAccessibleWiki(pathName, "get_wiki_para_list");
+            if (wiki is null)
+                return [];
+
+            var paras = wikiParaRepo.GetParasByWikiId(wiki.Id)
+                .OrderBy(x => x.Order)
+                .ToList();
+
+            List<WikiParaInfo> result = [];
+            for (var index = 0; index < paras.Count; index++)
+            {
+                var p = paras[index];
+                try
+                {
+                    result.Add(CreateParaInfo(p, index));
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex,
+                        "AI工具 get_wiki_para_list 处理段落时发生异常，index={Index}, paraId={ParaId}, objectId={ObjectId}, type={Type}",
+                        index, p.Id, p.ObjectId, p.Type);
+                    result.Add(new WikiParaInfo(index + 1, "（段落处理异常）", WikiParaTypes.Readable(p.Type), null));
+                }
+            }
+
+            logger.LogInformation(
+                "AI工具 get_wiki_para_list 调用完成，pathName={PathName}, wikiId={WikiId}, paraCount={ParaCount}",
+                pathName, wiki.Id, result.Count);
+            return result;
+        }
+
+        private WikiParaInfo CreateParaInfo(WikiPara p, int index)
+        {
+            if (p.Type == WikiParaType.File)
+            {
+                var file = fileItemRepo.GetById(p.ObjectId);
+                var title = p.NameOverride ?? file?.DisplayName ?? "（未命名文件段落）";
+                return new WikiParaInfo(index + 1, title, WikiParaTypes.Readable(p.Type), null);
+            }
+
+            if (p.Type == WikiParaType.Table)
+            {
+                var table = freeTableRepo.GetById(p.ObjectId);
+                var title = p.NameOverride ?? table?.Name ?? "（未命名表格段落）";
+                if (table is null)
+                {
+                    logger.LogWarning(
+                        "AI工具 get_wiki_para_list 表格数据缺失，index={Index}, paraId={ParaId}, objectId={ObjectId}, title={Title}",
+                        index, p.Id, p.ObjectId, title);
+                    return new WikiParaInfo(index + 1, title, WikiParaTypes.Readable(p.Type), null);
+                }
+                var csv = AuTableCsvConverter.ConvertToCsv(table.GetData());
+                return new WikiParaInfo(index + 1, title, WikiParaTypes.Readable(p.Type), csv.Length);
+            }
+
+            // 文本段落
+            var section = textSectionRepo.GetById(p.ObjectId);
+            var textTitle = p.NameOverride ?? section?.Title ?? "（未命名文本段落）";
+            return new WikiParaInfo(index + 1, textTitle, WikiParaTypes.Readable(p.Type), section?.Content?.Length);
+        }
+
         /// <summary>为每个以井号开头的行补两个井号（# → ###，## → ####），使段落内标题正确嵌套于段落标题（##）之下</summary>
         private static string ShiftHeadingLines(string content)
         {
@@ -129,4 +204,7 @@ namespace FCloud3.Services.Ai
     }
 
     public record WikiSearchResult(string? Title, string? UrlPathName);
+
+    /// <summary>词条目录中的段落信息：序号（1 开始）、名称、类型、文本长度（文件段落无文本，为 null）</summary>
+    public record WikiParaInfo(int Index, string Name, string Type, int? TextLength);
 }

@@ -178,6 +178,57 @@ namespace FCloud3.Services.Test.Ai
         }
 
         [TestMethod]
+        public void GetWikiParaList_WikiNotFound_ReturnsEmpty()
+        {
+            var result = _svc.GetWikiParaList("not-exist");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void GetWikiParaList_SealedAndNotOwner_ReturnsEmpty()
+        {
+            var result = _svc.GetWikiParaList("sealed-wiki");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void GetWikiParaList_FullList_IndexNameTypeLength()
+        {
+            var result = _svc.GetWikiParaList("test-wiki");
+
+            // 按 Order 排序，序号从 1 开始
+            Assert.AreEqual(5, result.Count);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5 }, result.ConvertAll(x => x.Index));
+
+            Assert.AreEqual("段落一", result[0].Name);
+            Assert.AreEqual("文本", result[0].Type);
+            Assert.AreEqual("# 一级标题\n正文内容\n## 二级标题".Length, result[0].TextLength);
+
+            Assert.AreEqual("报告.pdf", result[1].Name);
+            Assert.AreEqual("文件", result[1].Type);
+            Assert.IsNull(result[1].TextLength);
+
+            Assert.AreEqual("数据表", result[2].Name);
+            Assert.AreEqual("表格", result[2].Type);
+            Assert.IsTrue(result[2].TextLength > 0, "表格段落应提供 CSV 文本长度");
+
+            // NameOverride 优先
+            Assert.AreEqual("自定义段落名", result[3].Name);
+            Assert.AreEqual("纯文本，没有标题".Length, result[3].TextLength);
+
+            // 指向不存在表格的段落：名称回退、长度为 null
+            Assert.AreEqual("（未命名表格段落）", result[4].Name);
+            Assert.IsNull(result[4].TextLength);
+        }
+
+        [TestMethod]
+        public void GetWikiParaList_NoParas_ReturnsEmpty()
+        {
+            var result = _svc.GetWikiParaList("empty-wiki");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
         public void SearchWiki_ByKeyword_ReturnsMatchingWiki()
         {
             var results = _svc.SearchWiki("测试");

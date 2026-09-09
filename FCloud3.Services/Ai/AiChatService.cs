@@ -170,6 +170,7 @@ namespace FCloud3.Services.Ai
                 Tools =
                 [
                     AIFunctionFactory.Create(toolService.GetWikiContent, name: "get_wiki_content"),
+                    AIFunctionFactory.Create(toolService.GetWikiParaList, name: "get_wiki_para_list"),
                     AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki")
                 ]
             };
