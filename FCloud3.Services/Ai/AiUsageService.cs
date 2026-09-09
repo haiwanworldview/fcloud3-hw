@@ -4,7 +4,10 @@ using FCloud3.Repos.Identities;
 
 namespace FCloud3.Services.Ai
 {
-    public class AiUsageService(AiUsageRecordRepo repo, AiInstanceConfigRepo configRepo)
+    public class AiUsageService(
+        AiUsageRecordRepo repo,
+        AiInstanceConfigRepo configRepo,
+        UserRepo userRepo)
     {
         /// <summary>查询某用户在某AI实例的累计用量</summary>
         public int GetUserConfigUsage(int userId, int aiInstanceConfigId, DateTime? since = null)
@@ -42,13 +45,13 @@ namespace FCloud3.Services.Ai
             var query = repo.Existing
                 .Where(x => x.AiInstanceConfigId == aiInstanceConfigId && x.Created >= since);
 
-            return query
+            return FillUserNames(query
                 .GroupBy(x => x.UserId)
                 .Select(g => new { g.Key, Total = g.Sum(x => x.TotalTokens), Count = g.Count() })
                 .ToList()
                 .Select(x => new ConfigUsageSummary(x.Key, x.Total, x.Count))
                 .OrderByDescending(x => x.TotalTokens)
-                .ToList();
+                .ToList());
         }
 
         /// <summary>查询某团体的用量排行（通过AI实例配置反查）</summary>
@@ -58,16 +61,69 @@ namespace FCloud3.Services.Ai
             var configIds = configRepo.GetByGroupIdAll(groupId).Select(x => x.Id).ToList();
             if (configIds.Count == 0) return [];
 
-            return repo.Existing
+            return FillUserNames(repo.Existing
                 .Where(x => configIds.Contains(x.AiInstanceConfigId) && x.Created >= since)
                 .GroupBy(x => x.UserId)
                 .Select(g => new { g.Key, Total = g.Sum(x => x.TotalTokens), Count = g.Count() })
                 .ToList()
                 .Select(x => new ConfigUsageSummary(x.Key, x.Total, x.Count))
                 .OrderByDescending(x => x.TotalTokens)
-                .ToList();
+                .ToList());
+        }
+
+        /// <summary>团体用量明细（分页，instanceId=0 表示全部实例）</summary>
+        public List<AiUsageRecordViewItem> GetGroupRecords(int groupId, int instanceId, int skip, int take = 20)
+        {
+            List<int> configIds;
+            if (instanceId > 0)
+                configIds = [instanceId];
+            else
+                configIds = configRepo.GetByGroupIdAll(groupId).Select(x => x.Id).ToList();
+            if (configIds.Count == 0) return [];
+
+            var configs = configRepo.GetByGroupIdAll(groupId).ToDictionary(x => x.Id, x => x.InstanceName);
+            var records = repo.TakeRange(skip, take, configIds).ToList();
+            if (records.Count == 0) return [];
+
+            var users = userRepo.CachedItemsByIds(records.Select(x => x.UserId).Distinct().ToList());
+            return records.Select(r => new AiUsageRecordViewItem
+            {
+                Id = r.Id,
+                UserId = r.UserId,
+                AiInstanceConfigId = r.AiInstanceConfigId,
+                InputTokens = r.InputTokens,
+                OutputTokens = r.OutputTokens,
+                TotalTokens = r.TotalTokens,
+                ModelName = r.ModelName,
+                Success = r.Success,
+                PromptSummary = r.PromptSummary,
+                RelatedWikiItemId = r.RelatedWikiItemId,
+                ConversationId = r.ConversationId,
+                DurationMs = r.DurationMs,
+                CachedInputTokens = r.CachedInputTokens,
+                Created = r.Created,
+                UserName = users.FirstOrDefault(u => u.Id == r.UserId)?.Name ?? "??",
+                InstanceName = configs.GetValueOrDefault(r.AiInstanceConfigId) ?? "??"
+            }).ToList();
+        }
+
+        private List<ConfigUsageSummary> FillUserNames(List<ConfigUsageSummary> ranking)
+        {
+            if (ranking.Count == 0) return ranking;
+            var users = userRepo.CachedItemsByIds(ranking.Select(x => x.UserId).Distinct().ToList());
+            ranking.ForEach(x => x.UserName = users.FirstOrDefault(u => u.Id == x.UserId)?.Name ?? "??");
+            return ranking;
         }
     }
 
-    public record ConfigUsageSummary(int UserId, int TotalTokens, int CallCount);
+    public record ConfigUsageSummary(int UserId, int TotalTokens, int CallCount)
+    {
+        public string? UserName { get; set; }
+    }
+
+    public class AiUsageRecordViewItem : AiUsageRecord
+    {
+        public string? UserName { get; set; }
+        public string? InstanceName { get; set; }
+    }
 }

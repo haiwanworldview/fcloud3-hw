@@ -16,6 +16,7 @@ namespace FCloud3.Services.Test.Ai
         private readonly AiUsageService _svc;
         private readonly AiUsageRecordRepo _repo;
         private readonly AiInstanceConfigRepo _configRepo;
+        private readonly UserRepo _userRepo;
         private readonly DateTime _baseTime = new(2024, 1, 15, 10, 0, 0);
 
         public AiUsageServiceTest()
@@ -23,7 +24,31 @@ namespace FCloud3.Services.Test.Ai
             _ctx = FCloudMemoryContext.Create();
             _repo = new AiUsageRecordRepo(_ctx, new StubUserIdProvider(1));
             _configRepo = new AiInstanceConfigRepo(_ctx, new StubUserIdProvider(1));
-            _svc = new AiUsageService(_repo, _configRepo);
+            _userRepo = new UserRepo(_ctx, new StubUserIdProvider(1));
+            _svc = new AiUsageService(_repo, _configRepo, _userRepo);
+
+            // 准备用户数据（用于用户名回填）
+            _ctx.Users.AddRange(new List<User>
+            {
+                new()
+                {
+                    Id = 1,
+                    Name = "用户甲",
+                    Type = UserType.Member,
+                    CreatorUserId = 1,
+                    Created = _baseTime,
+                    Updated = _baseTime
+                },
+                new()
+                {
+                    Id = 2,
+                    Name = "用户乙",
+                    Type = UserType.Member,
+                    CreatorUserId = 1,
+                    Created = _baseTime,
+                    Updated = _baseTime
+                }
+            });
 
             // 准备数据：2 个 AI 实例配置
             _ctx.AiInstanceConfigs.AddRange(new List<AiInstanceConfig>
@@ -265,6 +290,9 @@ namespace FCloud3.Services.Test.Ai
             Assert.AreEqual(2, ranking[1].UserId);
             Assert.AreEqual(100, ranking[1].TotalTokens);
             Assert.AreEqual(1, ranking[1].CallCount);
+            // 用户名回填
+            Assert.AreEqual("用户甲", ranking[0].UserName);
+            Assert.AreEqual("用户乙", ranking[1].UserName);
         }
 
         [TestMethod]
@@ -313,6 +341,52 @@ namespace FCloud3.Services.Test.Ai
             Assert.AreEqual(2, ranking[1].UserId);
             Assert.AreEqual(40, ranking[1].TotalTokens);
             Assert.AreEqual(1, ranking[1].CallCount);
+        }
+
+        [TestMethod]
+        public void GetGroupRecords_ReturnsPagedRecordsWithNames()
+        {
+            // Group 100 -> Config 1，共 4 条记录（含昨天的）
+            var records = _svc.GetGroupRecords(100, 0, 0);
+
+            Assert.AreEqual(4, records.Count);
+            // 按 Id 倒序，最新一条是用户 1 昨天的记录
+            Assert.IsTrue(records[0].Id > records[1].Id);
+            Assert.AreEqual("用户甲", records[0].UserName);
+            Assert.AreEqual("用户乙", records[1].UserName);
+            Assert.IsNotNull(records[0].InstanceName);
+        }
+
+        [TestMethod]
+        public void GetGroupRecords_Skip_TakesNextPage()
+        {
+            var page1 = _svc.GetGroupRecords(100, 0, 0, 2);
+            var page2 = _svc.GetGroupRecords(100, 0, 2, 2);
+            var page3 = _svc.GetGroupRecords(100, 0, 4, 2);
+
+            Assert.AreEqual(2, page1.Count);
+            Assert.AreEqual(2, page2.Count);
+            Assert.AreEqual(0, page3.Count);
+            // 两页无重叠
+            Assert.IsFalse(page1.Select(x => x.Id).Intersect(page2.Select(x => x.Id)).Any());
+        }
+
+        [TestMethod]
+        public void GetGroupRecords_FilterByInstanceId()
+        {
+            // Group 300 下只看 Config 4 的记录
+            var records = _svc.GetGroupRecords(300, 4, 0);
+
+            Assert.AreEqual(1, records.Count);
+            Assert.AreEqual(4, records[0].AiInstanceConfigId);
+            Assert.AreEqual(90, records[0].TotalTokens);
+        }
+
+        [TestMethod]
+        public void GetGroupRecords_NoConfig_ReturnsEmptyList()
+        {
+            var records = _svc.GetGroupRecords(999, 0, 0);
+            Assert.AreEqual(0, records.Count);
         }
 
         [TestMethod]

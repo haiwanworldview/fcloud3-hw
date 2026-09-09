@@ -36,7 +36,7 @@ import { WikiTopBriefOfDirRequest, WikiTopBriefOfDirResponse } from '@/models/et
 import { ImportPreview, FileStatusResult } from '@/models/etc/wikiImportExport';
 import { AiInstanceConfig, AiInstanceConfigEditModel, AiInstanceConfigSummary, AiAvailableModelsResult } from '@/models/ai/aiInstanceConfig';
 import { AiConversation, AiMessage } from '@/models/ai/aiConversation';
-import { ConfigUsageSummary } from '@/models/ai/aiUsage';
+import { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
 
 
 export class Api{
@@ -1567,14 +1567,25 @@ export class Api{
                     return resp.data as { TotalTokens: number }
                 }
             },
-            groupRanking: async(groupId:number)=>{
+            groupRanking: async(groupId:number, since?:Date)=>{
                 const resp = await this.httpClient.request(
                     "/api/AiUsage/GroupRanking",
                     "get",
-                    { groupId }
+                    { groupId, since }
                 )
                 if(resp.success){
                     return resp.data as ConfigUsageSummary[]
+                }
+                return []
+            },
+            groupRecords: async(groupId:number, instanceId:number, skip:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/GroupRecords",
+                    "get",
+                    { groupId, instanceId, skip }
+                )
+                if(resp.success){
+                    return resp.data as AiUsageRecordViewItem[]
                 }
                 return []
             }

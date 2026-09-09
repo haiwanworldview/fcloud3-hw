@@ -26,6 +26,12 @@ export function useAiRoutesJump() {
     const jumpToAiInstanceEdit = (instanceId: number) => {
         router.push(jumpToAiInstanceEditRoute(instanceId));
     };
+    const jumpToAiUsageRoute = (groupId: number) => {
+        return { name: "aiUsage", params: { groupId: groupId.toString() } };
+    };
+    const jumpToAiUsage = (groupId: number) => {
+        router.push(jumpToAiUsageRoute(groupId));
+    };
     return {
         jumpToAiChatRoute,
         jumpToAiChat,
@@ -34,6 +40,8 @@ export function useAiRoutesJump() {
         jumpToAiInstanceCreateRoute,
         jumpToAiInstanceCreate,
         jumpToAiInstanceEditRoute,
-        jumpToAiInstanceEdit
+        jumpToAiInstanceEdit,
+        jumpToAiUsageRoute,
+        jumpToAiUsage
     };
 }

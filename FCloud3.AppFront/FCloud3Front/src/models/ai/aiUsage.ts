@@ -19,4 +19,10 @@ export interface ConfigUsageSummary {
     UserId: number
     TotalTokens: number
     CallCount: number
+    UserName: string | null
+}
+
+export interface AiUsageRecordViewItem extends AiUsageRecord {
+    UserName: string | null
+    InstanceName: string | null
 }

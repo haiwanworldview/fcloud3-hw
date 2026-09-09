@@ -3,6 +3,7 @@ import { addToRouter } from "@/utils/routerAdd";
 import AiChatPage from "../AiChatPage.vue";
 import AiInstanceListPage from "../AiInstanceListPage.vue";
 import AiInstanceEditPage from "../AiInstanceEditPage.vue";
+import AiUsagePage from "../AiUsagePage.vue";
 
 export function addAi(r: Router) {
     addToRouter(r, routes);
@@ -32,5 +33,11 @@ const routes = [
         component: AiInstanceEditPage,
         props: true,
         name: "aiInstanceEdit"
+    },
+    {
+        path: "/AiUsage/:groupId(\\d+)",
+        component: AiUsagePage,
+        props: true,
+        name: "aiUsage"
     }
 ];
