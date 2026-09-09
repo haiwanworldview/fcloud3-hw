@@ -1451,6 +1451,17 @@ export class Api{
                 }
                 return []
             },
+            getArchivedConversations: async(aiInstanceConfigId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetArchivedConversations",
+                    "get",
+                    { aiInstanceConfigId }
+                )
+                if(resp.success){
+                    return resp.data as AiConversation[]
+                }
+                return []
+            },
             setConversationPinned: async(conversationId:number, isPinned:boolean)=>{
                 const resp = await this.httpClient.request(
                     "/api/AiChat/SetConversationPinned",

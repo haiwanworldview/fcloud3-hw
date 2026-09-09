@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { injectApi } from '@/provides';
 import { useAiSelectedInstanceStore } from '@/utils/globalStores/aiSelectedInstance';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
+import newChatIcon from '@/assets/newChat.svg';
 
 const props = defineProps<{
     fixed?: boolean;
@@ -11,6 +12,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     (e: 'selected', instanceId: number): void;
+    (e: 'create'): void;
 }>();
 
 const api = injectApi();
@@ -86,6 +88,9 @@ defineExpose({ openSelector, loadInstances });
                 <span class="groupName">{{ displayName }}</span>
                 <span class="modelName">{{ displayModel }}</span>
             </div>
+            <button class="newChatBtn" title="新建对话" @click.stop="emit('create')">
+                <img :src="newChatIcon" alt="新建对话" />
+            </button>
         </div>
         <div v-else class="noSelected">
             <p>{{ statusText }}</p>
@@ -146,6 +151,28 @@ defineExpose({ openSelector, loadInstances });
         .modelName {
             font-size: 12px;
             color: #666;
+        }
+    }
+    .newChatBtn {
+        background: none;
+        border: none;
+        padding: 4px;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+        img {
+            width: 28px;
+            height: 28px;
+            display: block;
+        }
+        &:hover, &:active {
+            background: #e0e0e0;
+            img {
+                filter: brightness(0.7);
+            }
         }
     }
 }

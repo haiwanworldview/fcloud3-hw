@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { injectApi, injectPop } from '@/provides';
+import { injectApi } from '@/provides';
 import type { AiConversation } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import { useAiModelListCacheStore } from '@/utils/globalStores/aiModelListCache';
+import AiChatConversationListItem from '@/components/Ai/AiChatConversationListItem.vue';
 
 const props = defineProps<{
     aiInstanceConfigId: number;
@@ -16,12 +17,20 @@ const emit = defineEmits<{
 }>();
 
 const api = injectApi();
-const pop = injectPop();
 const modelListCache = useAiModelListCacheStore();
+// 未归档对话（含置顶和普通），置顶与否由 computed 分组
 const conversations = ref<AiConversation[]>([]);
 const loading = ref(false);
-const showArchived = ref(false);
 const activeMenuId = ref<number | null>(null);
+
+// 分组折叠状态：置顶/对话默认展开，已归档默认收起
+const pinnedExpanded = ref(true);
+const normalExpanded = ref(true);
+const archivedExpanded = ref(false);
+// 已归档列表懒加载：首次展开时才请求
+const archivedConversations = ref<AiConversation[]>([]);
+const archivedLoaded = ref(false);
+const archivedLoading = ref(false);
 
 const showCreateDialog = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
@@ -74,7 +83,6 @@ async function openCreateDialog() {
 function closeCreateDialog() {
     showCreateDialog.value = false;
 }
-
 async function onDialogInstanceChange() {
     dialogModel.value = dialogDefaultModel.value ?? '';
     if (modelListCache.isStale(dialogInstanceId.value)) {
@@ -99,10 +107,25 @@ async function fetchDialogModels() {
 
 async function loadConversations() {
     loading.value = true;
-    // 传 0：加载当前用户在所有实例下的对话
-    const list = await api.ai.chat.getConversations(0, showArchived.value);
+    // 传 0：加载当前用户在所有实例下的对话；不取归档，归档部分懒加载
+    const list = await api.ai.chat.getConversations(0, false);
     conversations.value = list || [];
     loading.value = false;
+}
+
+async function loadArchivedConversations() {
+    archivedLoading.value = true;
+    const list = await api.ai.chat.getArchivedConversations(0);
+    archivedConversations.value = list || [];
+    archivedLoaded.value = true;
+    archivedLoading.value = false;
+}
+
+function toggleArchivedExpanded() {
+    archivedExpanded.value = !archivedExpanded.value;
+    if (archivedExpanded.value && !archivedLoaded.value && !archivedLoading.value) {
+        loadArchivedConversations();
+    }
 }
 
 async function createConversation() {
@@ -126,6 +149,7 @@ async function deleteConversation(id: number) {
     const ok = await api.ai.chat.deleteConversation(id);
     if (ok) {
         conversations.value = conversations.value.filter(c => c.Id !== id);
+        archivedConversations.value = archivedConversations.value.filter(c => c.Id !== id);
     }
     activeMenuId.value = null;
 }
@@ -134,7 +158,6 @@ async function togglePin(conv: AiConversation) {
     const ok = await api.ai.chat.setConversationPinned(conv.Id, !conv.IsPinned);
     if (ok) {
         conv.IsPinned = !conv.IsPinned;
-        sortConversations();
     }
     activeMenuId.value = null;
 }
@@ -142,23 +165,22 @@ async function togglePin(conv: AiConversation) {
 async function toggleArchive(conv: AiConversation) {
     const ok = await api.ai.chat.setConversationArchived(conv.Id, !conv.IsArchived);
     if (ok) {
-        pop.value.show(conv.IsArchived ? '已取消归档' : '已归档', 'success');
-        if (!showArchived.value && !conv.IsArchived) {
-            // 正在归档且未显示归档列表 → 从列表移除
+        if (!conv.IsArchived) {
+            // 正在归档 → 移出普通列表，若归档已加载则加入归档列表；归档自动取消置顶（与后端一致）
             conversations.value = conversations.value.filter(c => c.Id !== conv.Id);
+            conv.IsArchived = true;
+            conv.IsPinned = false;
+            if (archivedLoaded.value) {
+                archivedConversations.value.unshift(conv);
+            }
         } else {
-            conv.IsArchived = !conv.IsArchived;
-            sortConversations();
+            // 正在取消归档 → 移出归档列表，回到普通列表
+            archivedConversations.value = archivedConversations.value.filter(c => c.Id !== conv.Id);
+            conv.IsArchived = false;
+            conversations.value.unshift(conv);
         }
     }
     activeMenuId.value = null;
-}
-
-function sortConversations() {
-    conversations.value.sort((a, b) => {
-        if (a.IsPinned !== b.IsPinned) return a.IsPinned ? -1 : 1;
-        return new Date(b.Updated).getTime() - new Date(a.Updated).getTime();
-    });
 }
 
 function selectConversation(conv: AiConversation) {
@@ -174,10 +196,8 @@ function closeMenu() {
     activeMenuId.value = null;
 }
 
-const displayConversations = computed(() => {
-    if (showArchived.value) return conversations.value;
-    return conversations.value.filter(c => !c.IsArchived);
-});
+const pinnedConversations = computed(() => conversations.value.filter(c => c.IsPinned));
+const normalConversations = computed(() => conversations.value.filter(c => !c.IsPinned));
 
 // 弹窗当前选中实例的默认模型名
 const dialogDefaultModel = computed(() => {
@@ -224,54 +244,85 @@ const dialogInstanceOptions = computed(() => {
     return [fallback, ...instances.value];
 });
 
-defineExpose({ loadConversations });
+defineExpose({ loadConversations, openCreateDialog });
 </script>
 
 <template>
     <div class="aiChatConversationList" @click="closeMenu">
-        <div class="convHeader">
-            <button class="minor" @click="openCreateDialog">+ 新建对话</button>
-            <label class="showArchived">
-                <input type="checkbox" v-model="showArchived" @change="loadConversations" />
-                显示归档
-            </label>
-        </div>
         <div v-if="loading" class="loading">加载中...</div>
-        <div v-else class="convItems">
-            <div v-for="c in displayConversations" :key="c.Id"
-                 :class="['convItem', { active: c.Id === currentConversationId, pinned: c.IsPinned, archived: c.IsArchived }]"
-                 @click="selectConversation(c)">
-                <span class="pinIndicator" v-if="c.IsPinned">📌</span>
-                <div class="convText">
-                    <span class="convTitle">{{ c.Title || '未命名对话' }}</span>
-                    <span class="convMeta">{{ instanceName(c.AiInstanceConfigId) }} · {{ modelNameOf(c) }}</span>
+        <div v-else class="convGroups">
+            <section v-if="pinnedConversations.length > 0" class="convGroup">
+                <h4 class="groupTitle" @click="pinnedExpanded = !pinnedExpanded">
+                    <span class="arrow">{{ pinnedExpanded ? '▾' : '▸' }}</span>
+                    已置顶<span class="groupCount">{{ pinnedConversations.length }}</span>
+                </h4>
+                <div v-if="pinnedExpanded" class="groupItems">
+                    <AiChatConversationListItem
+                        v-for="c in pinnedConversations" :key="c.Id"
+                        :conversation="c"
+                        :active="c.Id === currentConversationId"
+                        :menuOpen="activeMenuId === c.Id"
+                        :instanceName="instanceName(c.AiInstanceConfigId)"
+                        :modelName="modelNameOf(c)"
+                        @select="selectConversation"
+                        @toggleMenu="toggleMenu"
+                        @togglePin="togglePin"
+                        @toggleArchive="toggleArchive"
+                        @delete="deleteConversation"
+                    />
                 </div>
-                <span class="convCount">({{ c.MessageCount }})</span>
-                <button class="menuBtn" @click.stop="toggleMenu(c.Id, $event)">
-                    ⋮
-                </button>
-                <div v-if="activeMenuId === c.Id" class="dropdownMenu" @click.stop>
-                    <button class="menuItem" @click="togglePin(c)">
-                        {{ c.IsPinned ? '↓ 取消顶置' : '↑ 顶置' }}
-                    </button>
-                    <button class="menuItem" @click="toggleArchive(c)">
-                        {{ c.IsArchived ? '▣ 取消归档' : '▢ 归档' }}
-                    </button>
-                    <button class="menuItem del" @click="deleteConversation(c.Id)">
-                        × 删除
-                    </button>
+            </section>
+            <section class="convGroup">
+                <h4 class="groupTitle" @click="normalExpanded = !normalExpanded">
+                    <span class="arrow">{{ normalExpanded ? '▾' : '▸' }}</span>
+                    对话<span class="groupCount">{{ normalConversations.length }}</span>
+                </h4>
+                <div v-if="normalExpanded" class="groupItems">
+                    <AiChatConversationListItem
+                        v-for="c in normalConversations" :key="c.Id"
+                        :conversation="c"
+                        :active="c.Id === currentConversationId"
+                        :menuOpen="activeMenuId === c.Id"
+                        :instanceName="instanceName(c.AiInstanceConfigId)"
+                        :modelName="modelNameOf(c)"
+                        @select="selectConversation"
+                        @toggleMenu="toggleMenu"
+                        @togglePin="togglePin"
+                        @toggleArchive="toggleArchive"
+                        @delete="deleteConversation"
+                    />
                 </div>
+            </section>
+            <section class="convGroup">
+                <h4 class="groupTitle" @click="toggleArchivedExpanded">
+                    <span class="arrow">{{ archivedExpanded ? '▾' : '▸' }}</span>
+                    已归档<span v-if="archivedLoaded" class="groupCount">{{ archivedConversations.length }}</span>
+                    <span v-if="archivedLoading" class="groupLoading">加载中...</span>
+                </h4>
+                <div v-if="archivedExpanded" class="groupItems">
+                    <AiChatConversationListItem
+                        v-for="c in archivedConversations" :key="c.Id"
+                        :conversation="c"
+                        :active="c.Id === currentConversationId"
+                        :menuOpen="activeMenuId === c.Id"
+                        :instanceName="instanceName(c.AiInstanceConfigId)"
+                        :modelName="modelNameOf(c)"
+                        @select="selectConversation"
+                        @toggleMenu="toggleMenu"
+                        @togglePin="togglePin"
+                        @toggleArchive="toggleArchive"
+                        @delete="deleteConversation"
+                    />
+                    <div v-if="archivedLoaded && archivedConversations.length === 0" class="empty">
+                        暂无归档对话
+                    </div>
+                </div>
+            </section>
+            <div v-if="conversations.length === 0 && !instancesLoading && instances.length === 0" class="empty">
+                你暂无可用的 AI 实例，无法创建对话，请联系管理员
             </div>
-            <div v-if="displayConversations.length === 0" class="empty">
-                <template v-if="!instancesLoading && instances.length === 0">
-                    你暂无可用的 AI 实例，无法创建对话，请联系管理员
-                </template>
-                <template v-else-if="showArchived">
-                    暂无对话，点击上方「+ 新建对话」开始
-                </template>
-                <template v-else>
-                    暂无未归档对话，点击上方「+ 新建对话」开始
-                </template>
+            <div v-else-if="conversations.length === 0" class="empty">
+                暂无对话，点击上方实例栏右侧的「新建对话」图标开始
             </div>
         </div>
         <div v-if="showCreateDialog" class="createModal" @click="closeCreateDialog">
@@ -315,27 +366,6 @@ defineExpose({ loadConversations });
     flex-direction: column;
     height: 100%;
     position: relative;
-}
-.convHeader {
-    padding: 8px;
-    border-bottom: 1px solid #eee;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    button {
-        width: 100%;
-    }
-    .showArchived {
-        font-size: 12px;
-        color: #666;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        cursor: pointer;
-        input {
-            margin: 0;
-        }
-    }
 }
 .createModal {
     position: fixed;
@@ -409,108 +439,45 @@ defineExpose({ loadConversations });
     color: #999;
     font-size: 14px;
 }
-.convItems {
+.convGroups {
     flex: 1;
     overflow-y: auto;
 }
-.convItem {
-    padding: 10px 12px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    position: relative;
-    min-height: 44px;
-    &:hover, &.active {
-        background: #f0f0f0;
-    }
-    &.pinned {
-        background: #fff8e1;
-        .convTitle {
-            font-weight: bold;
-        }
-    }
-    &.archived {
-        opacity: 0.6;
-    }
-    .pinIndicator {
+.convGroup {
+    .groupTitle {
+        margin: 0;
+        padding: 8px 12px;
         font-size: 12px;
-        flex-shrink: 0;
-    }
-    .convText {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-    }
-    .convTitle {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .convMeta {
-        color: #999;
-        font-size: 11px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .convCount {
-        color: #999;
-        font-size: 12px;
-        flex-shrink: 0;
-    }
-    .menuBtn {
-        background: none;
-        border: none;
-        color: #999;
+        font-weight: normal;
+        color: #666;
         cursor: pointer;
-        padding: 4px 8px;
-        font-size: 16px;
-        line-height: 1;
-        flex-shrink: 0;
-        min-width: 32px;
-        min-height: 32px;
+        user-select: none;
         display: flex;
         align-items: center;
-        justify-content: center;
-        border-radius: 4px;
-        &:hover, &:active {
-            background: #e0e0e0;
+        gap: 4px;
+        position: sticky;
+        top: 0;
+        background: #fff;
+        &:hover {
             color: #333;
         }
-    }
-    .dropdownMenu {
-        position: absolute;
-        right: 8px;
-        top: 36px;
-        background: white;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        z-index: 100;
-        min-width: 120px;
-        display: flex;
-        flex-direction: column;
-        padding: 4px 0;
-    }
-    .menuItem {
-        background: none;
-        border: none;
-        padding: 8px 12px;
-        text-align: left;
-        cursor: pointer;
-        font-size: 14px;
-        color: #333;
-        white-space: nowrap;
-        &:hover, &:active {
-            background: #f0f0f0;
+        .arrow {
+            font-size: 16px;
+            width: 16px;
         }
-        &.del {
-            color: #c00;
-            &:hover, &:active {
-                background: #ffebee;
+        .groupCount {
+            color: #999;
+            &::before {
+                content: '（';
             }
+            &::after {
+                content: '）';
+            }
+        }
+        .groupLoading {
+            color: #999;
+            margin-left: auto;
+            font-size: 11px;
         }
     }
 }
@@ -519,25 +486,5 @@ defineExpose({ loadConversations });
     text-align: center;
     color: #999;
     font-size: 14px;
-}
-
-/* 移动端优化 */
-@media (max-width: 768px) {
-    .convItem {
-        padding: 12px;
-        .menuBtn {
-            padding: 6px 10px;
-            font-size: 18px;
-        }
-        .dropdownMenu {
-            right: 4px;
-            top: 40px;
-            min-width: 140px;
-        }
-        .menuItem {
-            padding: 10px 14px;
-            font-size: 15px;
-        }
-    }
 }
 </style>

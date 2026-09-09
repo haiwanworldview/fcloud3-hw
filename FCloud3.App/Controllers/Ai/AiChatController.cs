@@ -47,6 +47,15 @@ namespace FCloud3.App.Controllers.Ai
             return this.ApiResp(list);
         }
 
+        /// <summary>获取用户的已归档对话列表</summary>
+        public IActionResult GetArchivedConversations(int aiInstanceConfigId)
+        {
+            var list = aiChatService.GetArchivedConversations(aiInstanceConfigId, out var errmsg);
+            if (list is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(list);
+        }
+
         /// <summary>设置对话顶置状态</summary>
         public IActionResult SetConversationPinned(int conversationId, bool isPinned)
         {

@@ -64,6 +64,10 @@ function onCreateConversation(conv: AiConversation) {
     activateConversation(conv);
 }
 
+function onCreateClick() {
+    convListRef.value?.openCreateDialog();
+}
+
 function refreshConversations() {
     convListRef.value?.loadConversations();
 }
@@ -73,7 +77,7 @@ function refreshConversations() {
     <div class="aiChatPage">
         <div v-if="wide" class="sideColumn">
             <div class="instanceBar">
-                <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" />
+                <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" @create="onCreateClick" />
             </div>
             <div class="convListWrap">
                 <AiChatConversationList
@@ -88,7 +92,7 @@ function refreshConversations() {
         <SideBar v-else ref="sidebarRef" shrinkWay="v-show">
             <div class="sidebarContent">
                 <div class="instanceBar">
-                    <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" />
+                    <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" @create="onCreateClick" />
                 </div>
                 <div class="convListWrap">
                     <AiChatConversationList

@@ -331,6 +331,21 @@ namespace FCloud3.Services.Ai
             return conversationRepo.GetByUserAndConfig(_userId, aiInstanceConfigId);
         }
 
+        /// <summary>获取用户已归档的对话列表。aiInstanceConfigId 小于等于 0 时不限实例</summary>
+        public List<AiConversation>? GetArchivedConversations(int aiInstanceConfigId, out string? errmsg)
+        {
+            if (aiInstanceConfigId <= 0)
+            {
+                errmsg = null;
+                return conversationRepo.GetArchivedByUser(_userId);
+            }
+            var config = configService.GetConfig(aiInstanceConfigId, out errmsg);
+            if (config is null)
+                return null;
+            errmsg = null;
+            return conversationRepo.GetArchivedByUserAndConfig(_userId, aiInstanceConfigId);
+        }
+
         /// <summary>获取对话的完整消息列表</summary>
         public List<AiMessage>? GetConversationMessages(int conversationId, out string? errmsg)
         {
@@ -403,6 +418,9 @@ namespace FCloud3.Services.Ai
                 return false;
             }
             conv.IsArchived = isArchived;
+            // 归档的对话自动取消置顶
+            if (isArchived)
+                conv.IsPinned = false;
             return conversationRepo.TryUpdateConversation(conv, out errmsg);
         }
 
