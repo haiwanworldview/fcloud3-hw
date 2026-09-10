@@ -26,9 +26,17 @@ namespace FCloud3.Services.Ai
     {
         private readonly int _userId = userIdProvider.Get();
 
-        private const string fixedInitPrompt = 
-            "你是一个wiki创作助手，可以帮助用户改进作品内容，提供创作建议" + 
-            "（不要混淆：上下文中的“wiki”，指的是用户在私有环境中创作的内容，而不是官方Wikipedia内容）。";
+        private const string fixedInitPrompt =
+            "你是一个wiki创作助手，可以帮助用户改进作品内容，提供创作建议" +
+            "（不要混淆：上下文中的“wiki”，指的是用户在私有环境中创作的内容，而不是官方Wikipedia内容）。" +
+            "可使用以下工具辅助创作：" +
+            "search_wiki 根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）；" +
+            "get_wiki_content 按路径名获取词条全文，适合较小的词条；" +
+            "get_wiki_para_list 查看词条的段落目录；" +
+            "get_wiki_paras 按目录获取词条的部分段落。" +
+            "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，" +
+            "再按需用 get_wiki_paras 获取部分段落；较小的词条直接用 get_wiki_content 获取全文。" +
+            "set_conversation_title 在用户的问题或指令有明确含义时设置尽量简短的对话主题，最多调用一次。";
 
         /// <summary>
         /// 获取 AI 建议。conversationId 为 null 时不保存历史（无状态模式）。
@@ -173,15 +181,11 @@ namespace FCloud3.Services.Ai
                     AIFunctionFactory.Create(toolService.GetWikiParaList, name: "get_wiki_para_list"),
                     AIFunctionFactory.Create(toolService.GetWikiParas, name: "get_wiki_paras"),
                     AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
-                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）。"
-                            + "关键词可以包含多个以空格分隔的搜索词；默认（vague=false）时每个搜索词都必须命中词条的标题或路径名，"
-                            + "若结果太少或不确定确切名称，可置 vague=true，此时任一搜索词命中即可，结果更宽泛。"
-                            + "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，再按需用 get_wiki_paras 获取部分段落；"
-                            + "较小的词条直接用 get_wiki_content 获取全文。"),
+                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
                     AIFunctionFactory.Create(
                         (string title) => toolService.SetConversationTitle(conversationId, title),
                         name: "set_conversation_title",
-                        description: "如果用户的问题或指令有明确含义，则使用本工具设置尽量简短的对话主题描述，最多调用一次")
+                        description: "如果用户的问题或指令有明确含义，则使用本工具设置尽量简短的对话主题描述")
                 ]
             };
 
