@@ -1,4 +1,4 @@
-﻿using FCloud3.Entities.Ai;
+using FCloud3.Entities.Ai;
 using FCloud3.Entities.Diff;
 using FCloud3.Entities.Files;
 using FCloud3.Entities.Identities;
