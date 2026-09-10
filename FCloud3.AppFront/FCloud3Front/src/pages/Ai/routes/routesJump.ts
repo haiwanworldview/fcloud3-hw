@@ -32,6 +32,12 @@ export function useAiRoutesJump() {
     const jumpToAiUsage = (groupId: number) => {
         router.push(jumpToAiUsageRoute(groupId));
     };
+    const jumpToAiGuideRoute = () => {
+        return { name: "aiGuide" };
+    };
+    const jumpToAiGuide = () => {
+        router.push(jumpToAiGuideRoute());
+    };
     return {
         jumpToAiChatRoute,
         jumpToAiChat,
@@ -42,6 +48,8 @@ export function useAiRoutesJump() {
         jumpToAiInstanceEditRoute,
         jumpToAiInstanceEdit,
         jumpToAiUsageRoute,
-        jumpToAiUsage
+        jumpToAiUsage,
+        jumpToAiGuideRoute,
+        jumpToAiGuide
     };
 }
