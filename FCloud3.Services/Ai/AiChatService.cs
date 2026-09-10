@@ -174,6 +174,8 @@ namespace FCloud3.Services.Ai
                     AIFunctionFactory.Create(toolService.GetWikiParas, name: "get_wiki_paras"),
                     AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
                         description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）。"
+                            + "关键词可以包含多个以空格分隔的搜索词；默认（vague=false）时每个搜索词都必须命中词条的标题或路径名，"
+                            + "若结果太少或不确定确切名称，可置 vague=true，此时任一搜索词命中即可，结果更宽泛。"
                             + "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，再按需用 get_wiki_paras 获取部分段落；"
                             + "较小的词条直接用 get_wiki_content 获取全文。"),
                     AIFunctionFactory.Create(

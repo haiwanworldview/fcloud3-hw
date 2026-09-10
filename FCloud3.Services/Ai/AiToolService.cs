@@ -10,6 +10,7 @@ using FCloud3.Repos.TextSec;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Etc;
 using Microsoft.Extensions.Logging;
+using System.ComponentModel;
 using System.Text;
 
 namespace FCloud3.Services.Ai
@@ -283,10 +284,12 @@ namespace FCloud3.Services.Ai
         }
 
         /// <summary>根据关键词搜索词条（经 QuickSearchService，排除封禁词条但包含当前用户自有的）。返回词条标题、路径名、总段落数量、总文本量（文本段落内容长度与表格段落数据字符串长度之和，为粗略估计值）</summary>
-        public List<WikiSearchResult> SearchWiki(string keyword)
+        public List<WikiSearchResult> SearchWiki(
+            string keyword,
+            [Description("搜索模式：false 时关键词按空格拆成的每个词都必须命中（标题或路径名），结果更精确；true 时各词任一个命中即可，结果更多更宽泛。关键词可包含多个以空格分隔的搜索词。")] bool vague = false)
         {
-            logger.LogInformation("AI工具 search_wiki 被调用，keyword={Keyword}", keyword);
-            var items = quickSearchService.SearchWikiItem(keyword, 0, false).Items.Take(5).ToList();
+            logger.LogInformation("AI工具 search_wiki 被调用，keyword={Keyword}, vague={Vague}", keyword, vague);
+            var items = quickSearchService.SearchWikiItem(keyword, 0, false, 20, vague).Items.Take(20).ToList();
             if (items.Count == 0)
                 return [];
 
