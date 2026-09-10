@@ -106,12 +106,13 @@ async function fetchDialogModels() {
     }
 }
 
-async function loadConversations() {
+async function loadConversations(): Promise<AiConversation[] | undefined> {
     loading.value = true;
     // 传 0：加载当前用户在所有实例下的对话；不取归档，归档部分懒加载
     const list = await api.ai.chat.getConversations(0, false);
     conversations.value = list || [];
     loading.value = false;
+    return list || undefined;
 }
 
 async function loadArchivedConversations() {

@@ -35,8 +35,7 @@ namespace FCloud3.Services.Ai
             "get_wiki_para_list 查看词条的段落目录；" +
             "get_wiki_paras 按目录获取词条的部分段落。" +
             "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，" +
-            "再按需用 get_wiki_paras 获取部分段落；较小的词条直接用 get_wiki_content 获取全文。" +
-            "set_conversation_title 在用户的问题或指令有明确含义时设置尽量简短的对话主题，最多调用一次。";
+            "再按需用 get_wiki_paras 获取部分段落；较小的词条直接用 get_wiki_content 获取全文。";
 
         /// <summary>
         /// 获取 AI 建议。conversationId 为 null 时不保存历史（无状态模式）。
@@ -181,11 +180,7 @@ namespace FCloud3.Services.Ai
                     AIFunctionFactory.Create(toolService.GetWikiParaList, name: "get_wiki_para_list"),
                     AIFunctionFactory.Create(toolService.GetWikiParas, name: "get_wiki_paras"),
                     AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
-                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
-                    AIFunctionFactory.Create(
-                        (string title) => toolService.SetConversationTitle(conversationId, title),
-                        name: "set_conversation_title",
-                        description: "如果用户的问题或指令有明确含义，则使用本工具设置尽量简短的对话主题描述")
+                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）")
                 ]
             };
 
@@ -553,9 +548,15 @@ namespace FCloud3.Services.Ai
                 return false;
             addedCount++;
 
-            // 更新对话消息数和更新时间
+            // 更新对话消息数和更新时间；标题为空时以首条用户消息生成标题：
+            // 29 字符及以下直接取用，30 字符及以上截取前 29 字符并补省略号（共 32 字符）
             var conv = conversationRepo.Existing.First(x => x.Id == conversationId);
             conv.MessageCount += addedCount;
+            if (string.IsNullOrWhiteSpace(conv.Title))
+            {
+                var trimmed = userPrompt.Trim();
+                conv.Title = trimmed.Length <= 29 ? trimmed : trimmed[..29] + "...";
+            }
             return conversationRepo.TryUpdateConversation(conv, out _);
         }
 

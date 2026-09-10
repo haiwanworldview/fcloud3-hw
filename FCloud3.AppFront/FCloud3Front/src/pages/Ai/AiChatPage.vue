@@ -72,6 +72,24 @@ function onCreateClick() {
 function refreshConversations() {
     convListRef.value?.loadConversations();
 }
+
+// 发送完成后：刷新列表并从结果中同步当前对话的标题（首次发送后后端自动生成标题）
+async function onSent() {
+    const list = await convListRef.value?.loadConversations();
+    const cur = currentConversation.value;
+    const updated = list?.find(c => c.Id === cur?.Id);
+    if (cur && updated) {
+        cur.Title = updated.Title;
+        cur.MessageCount = updated.MessageCount;
+    }
+}
+
+function onRenamed(title: string) {
+    if (currentConversation.value) {
+        currentConversation.value.Title = title;
+    }
+    refreshConversations();
+}
 </script>
 
 <template>
@@ -110,8 +128,9 @@ function refreshConversations() {
             <AiChatMessageArea
                 :aiInstanceConfigId="effectiveInstanceId"
                 :conversationId="currentConversation?.Id"
-                @sent="refreshConversations"
-                @renamed="refreshConversations"
+                :conversationTitle="currentConversation?.Title ?? undefined"
+                @sent="onSent"
+                @renamed="onRenamed"
             >
                 <template v-if="!wide" #header-left>
                     <div class="conversationEntry" @click="sidebarRef?.extend()">

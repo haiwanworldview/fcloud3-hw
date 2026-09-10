@@ -16,11 +16,12 @@ const props = defineProps<{
     aiInstanceConfigId: number;
     conversationId?: number;
     currentWikiItemId?: number;
+    conversationTitle?: string;
 }>();
 
 const emit = defineEmits<{
     (e: 'sent'): void;
-    (e: 'renamed'): void;
+    (e: 'renamed', title: string): void;
 }>();
 
 const api = injectApi();
@@ -37,9 +38,10 @@ const messages = ref<DisplayMessage[]>([]);
 const prompt = ref('');
 const loading = ref(false);
 const streaming = ref(false);
-const title = ref('');
 const messagesEndRef = ref<HTMLDivElement>();
 const messagesContainerRef = ref<HTMLDivElement>();
+
+const displayTitle = computed(() => props.conversationTitle || '新对话');
 
 const instances = ref<AiInstanceConfigSummary[]>([]);
 onMounted(async () => {
@@ -57,7 +59,6 @@ watch(() => props.conversationId, async (id, oldId) => {
         await loadMessages(id);
     } else {
         messages.value = [];
-        title.value = '';
     }
 }, { immediate: true });
 
@@ -250,12 +251,11 @@ const sendShortcutHint = computed(() => {
 
 async function rename() {
     if (!props.conversationId) return;
-    const newTitle = window.prompt('请输入新标题:', title.value);
-    if (newTitle && newTitle !== title.value) {
+    const newTitle = window.prompt('请输入新标题:', displayTitle.value);
+    if (newTitle && newTitle !== displayTitle.value) {
         const ok = await api.ai.chat.renameConversation(props.conversationId, newTitle);
         if (ok) {
-            title.value = newTitle;
-            emit('renamed');
+            emit('renamed', newTitle);
         }
     }
 }
@@ -401,7 +401,7 @@ function markAssistantFailed(errorMessage: string) {
 <template>
     <div class="aiChatMessageArea">
         <div class="chatHeader">
-            <span class="title" @click="rename">{{ conversationId ? (title || '新对话') : '' }}</span>
+            <span class="title" @click="rename">{{ conversationId ? displayTitle : '' }}</span>
             <slot name="header-left"></slot>
         </div>
         <template v-if="conversationId">
@@ -462,6 +462,10 @@ function markAssistantFailed(errorMessage: string) {
     .title {
         font-weight: bold;
         cursor: pointer;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         &:hover {
             text-decoration: underline;
         }
