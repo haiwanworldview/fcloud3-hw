@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, computed, onMounted } from 'vue';
+import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import { useAiChatDraftStore } from '@/utils/globalStores/aiChatDraft';
 import { marked } from 'marked';
@@ -44,15 +44,6 @@ const instances = ref<AiInstanceConfigSummary[]>([]);
 onMounted(async () => {
     const list = await api.ai.instanceConfig.getMyAvailableInstances();
     instances.value = list || [];
-});
-
-// 当前实例名称，作为 AI 消息的发送者显示
-const instanceName = computed(() => {
-    const inst = instances.value.find(x => x.Id === props.aiInstanceConfigId);
-    if (inst) {
-        return inst.InstanceName || inst.GroupName || '未命名实例';
-    }
-    return 'AI';
 });
 
 watch(() => props.conversationId, async (id, oldId) => {
@@ -269,24 +260,23 @@ function roleClass(role: AiMessageRole): string {
     }
 }
 
-function roleLabel(role: AiMessageRole): string {
-    switch (role) {
-        case AiMessageRole.User: return '我';
-        case AiMessageRole.Assistant: return instanceName.value;
-        case AiMessageRole.Tool: return '工具';
-        default: return '系统';
-    }
-}
-
 function renderMarkdown(content: string | null): string {
     if (!content) return '';
     const html = marked.parse(content) as string;
     return DOMPurify.sanitize(html);
 }
 
-function isFailed(m: AiMessage): boolean {
+const isFailed = (m: AiMessage): boolean => {
     return m.Status === AiMessageStatus.Failed;
 }
+
+// AI 尚未开始输出（或刚失败）时的等待期：最后一条不是未失败的 assistant 消息，
+// 此时在列表末尾单独显示打字点，覆盖“已发送但无任何气泡”的真空期
+const pendingDots = computed(() => {
+    if (!streaming.value || messages.value.length === 0) return false;
+    const last = messages.value[messages.value.length - 1];
+    return last.Role !== AiMessageRole.Assistant || isFailed(last);
+});
 
 function displayContent(m: AiMessage): string {
     const content = m.Content ?? '';
@@ -408,7 +398,7 @@ function markAssistantFailed(errorMessage: string) {
         <template v-if="conversationId">
             <div class="messages" ref="messagesContainerRef">
                 <div v-for="(m, idx) in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
-                    <div class="msgLabel">{{ roleLabel(m.Role) }}</div>
+                    <!-- <div class="msgLabel">{{ roleLabel(m.Role) }}</div> -->
                     <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md">
                         <template v-for="(seg, si) in contentSegments(m)" :key="si">
                             <div v-if="seg.tools.length" class="toolCalls">
@@ -421,6 +411,9 @@ function markAssistantFailed(errorMessage: string) {
                         <AiChatTypingDots v-if="streaming && idx === messages.length - 1" />
                     </div>
                     <div v-else class="msgContent">{{ m.Content }}</div>
+                </div>
+                <div v-if="pendingDots" class="msg assistant">
+                    <div class="msgContent md"><AiChatTypingDots /></div>
                 </div>
                 <div ref="messagesEndRef"></div>
             </div>
@@ -527,10 +520,15 @@ function markAssistantFailed(errorMessage: string) {
                 }
             }
             :deep(table) {
-                border-collapse: collapse;
+                border-collapse: separate;
                 th, td {
-                    border: 1px solid #ddd;
                     padding: 4px 8px;
+                    font-size: 15px;
+                }
+                th {
+                    background-color: #ccc;
+                    color: black;
+                    font-weight: bold;
                 }
             }
             :deep(blockquote) {
