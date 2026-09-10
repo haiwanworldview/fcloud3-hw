@@ -171,10 +171,7 @@ defineExpose({ openSelector, loadInstances });
             display: block;
         }
         &:hover, &:active {
-            background: #e0e0e0;
-            img {
-                filter: brightness(0.7);
-            }
+            filter: brightness(0.9);
         }
         div{
             font-size: 10px;

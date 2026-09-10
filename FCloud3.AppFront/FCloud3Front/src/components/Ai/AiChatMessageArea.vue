@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import { useAiChatDraftStore } from '@/utils/globalStores/aiChatDraft';
 import { marked } from 'marked';
@@ -9,6 +9,7 @@ import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import AiChatTypingDots from '@/components/Ai/AiChatTypingDots.vue';
 import { isWindows, isMacOS } from '@/utils/browserInfo';
+import newChatIcon from '@/assets/newChat.svg';
 
 marked.setOptions({ breaks: true });
 
@@ -22,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     (e: 'sent'): void;
     (e: 'renamed', title: string): void;
+    (e: 'create'): void;
 }>();
 
 const api = injectApi();
@@ -42,6 +44,19 @@ const messagesEndRef = ref<HTMLDivElement>();
 const messagesContainerRef = ref<HTMLDivElement>();
 
 const displayTitle = computed(() => props.conversationTitle || '新对话');
+
+// 窄屏（对话列表折叠进侧栏）时，在无对话提示下方显示“新对话”按钮
+const isNarrow = ref(false);
+function updateNarrow() {
+    isNarrow.value = window.innerWidth <= 800;
+}
+onMounted(() => {
+    updateNarrow();
+    window.addEventListener('resize', updateNarrow);
+});
+onUnmounted(() => {
+    window.removeEventListener('resize', updateNarrow);
+});
 
 const instances = ref<AiInstanceConfigSummary[]>([]);
 onMounted(async () => {
@@ -442,6 +457,10 @@ function markAssistantFailed(errorMessage: string) {
         </template>
         <div v-else class="noConversation">
             <p>请选择或新建一个对话开始聊天</p>
+            <button v-if="isNarrow" class="newChatBtn" @click="emit('create')">
+                <img :src="newChatIcon" alt="新建对话" />
+                <span>新对话</span>
+            </button>
         </div>
     </div>
 </template>
@@ -483,11 +502,38 @@ function markAssistantFailed(errorMessage: string) {
 .noConversation {
     flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 12px;
     color: #999;
     p {
         text-align: center;
+        margin: 0;
+    }
+    .newChatBtn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: none;
+        border: none;
+        padding: 8px 16px;
+        cursor: pointer;
+        border-radius: 6px;
+        background-color: #f0f0f0;
+        img {
+            width: 28px;
+            height: 28px;
+            display: block;
+        }
+        span {
+            font-size: 15px;
+            color: #333;
+            line-height: 1em;
+        }
+        &:hover, &:active {
+            filter: brightness(0.9);
+        }
     }
 }
 .msg {
@@ -571,7 +617,9 @@ function markAssistantFailed(errorMessage: string) {
 }
 .msg.user {
     background: #e3f2fd;
-    margin-left: 20%;
+    margin-left: auto;
+    width: fit-content;
+    max-width: 80%;
 }
 .msg.assistant {
     margin-right: 20%;
@@ -650,7 +698,7 @@ function markAssistantFailed(errorMessage: string) {
 }
 @media (max-width: 800px) {
     .msg.user {
-        margin-left: 8%;
+        max-width: 92%;
     }
     .msg.assistant, .msg.tool, .msg.system {
         margin-right: 8%;

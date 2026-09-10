@@ -327,38 +327,40 @@ defineExpose({ loadConversations, openCreateDialog });
                 暂无对话，点击上方实例栏右侧的「新建对话」图标开始
             </div>
         </div>
-        <div v-if="showCreateDialog" class="createModal" @click="closeCreateDialog">
-            <div class="createContent" @click.stop>
-                <p v-if="instancesLoading" class="noInstanceHint">加载中...</p>
-                <p v-else-if="instances.length === 0" class="noInstanceHint">无可用实例，请联系管理员</p>
-                <template v-else>
-                    <div class="createField">
-                        <label class="formLabel">AI 实例</label>
-                        <select v-model.number="dialogInstanceId"
-                                :disabled="instancesLoading" @change="onDialogInstanceChange">
-                            <option v-for="inst in dialogInstanceOptions" :key="inst.Id" :value="inst.Id">
-                                {{ inst.InstanceName || inst.GroupName || '未命名实例' }}
-                            </option>
-                        </select>
-                    </div>
-                    <div class="createField">
-                        <label class="formLabel">模型</label>
-                        <select v-model="dialogModel">
-                            <option value="">请选择</option>
-                            <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
-                        </select>
-                        <div class="modelsMeta">
-                            <span class="updatedAt">{{ dialogModelsUpdatedText }}</span>
-                            <span v-if="modelsFetching" class="fetchLink fetching">获取中...</span>
-                            <span v-else class="fetchLink" @click="fetchDialogModels">获取模型列表</span>
+        <Teleport to="body">
+            <div v-if="showCreateDialog" class="createModal" @click="closeCreateDialog">
+                <div class="createContent" @click.stop>
+                    <p v-if="instancesLoading" class="noInstanceHint">加载中...</p>
+                    <p v-else-if="instances.length === 0" class="noInstanceHint">无可用实例，请联系管理员</p>
+                    <template v-else>
+                        <div class="createField">
+                            <label class="formLabel">AI 实例</label>
+                            <select v-model.number="dialogInstanceId"
+                                    :disabled="instancesLoading" @change="onDialogInstanceChange">
+                                <option v-for="inst in dialogInstanceOptions" :key="inst.Id" :value="inst.Id">
+                                    {{ inst.InstanceName || inst.GroupName || '未命名实例' }}
+                                </option>
+                            </select>
                         </div>
-                    </div>
-                    <button class="ok" :class="{ off: !dialogModel }" :disabled="creating || !dialogInstanceId || !dialogModel" @click="createConversation">
-                        {{ creating ? '创建中...' : '新建对话' }}
-                    </button>
-                </template>
+                        <div class="createField">
+                            <label class="formLabel">模型</label>
+                            <select v-model="dialogModel">
+                                <option value="">请选择</option>
+                                <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
+                            </select>
+                            <div class="modelsMeta">
+                                <span class="updatedAt">{{ dialogModelsUpdatedText }}</span>
+                                <span v-if="modelsFetching" class="fetchLink fetching">获取中...</span>
+                                <span v-else class="fetchLink" @click="fetchDialogModels">获取模型列表</span>
+                            </div>
+                        </div>
+                        <button class="ok" :class="{ off: !dialogModel }" :disabled="creating || !dialogInstanceId || !dialogModel" @click="createConversation">
+                            {{ creating ? '创建中...' : '新建对话' }}
+                        </button>
+                    </template>
+                </div>
             </div>
-        </div>
+        </Teleport>
     </div>
 </template>
 

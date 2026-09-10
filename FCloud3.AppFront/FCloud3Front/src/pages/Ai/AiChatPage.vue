@@ -131,6 +131,7 @@ function onRenamed(title: string) {
                 :conversationTitle="currentConversation?.Title ?? undefined"
                 @sent="onSent"
                 @renamed="onRenamed"
+                @create="onCreateClick"
             >
                 <template v-if="!wide" #header-left>
                     <div class="conversationEntry" @click="sidebarRef?.extend()">
