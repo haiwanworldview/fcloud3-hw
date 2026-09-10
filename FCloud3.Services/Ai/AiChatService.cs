@@ -175,7 +175,11 @@ namespace FCloud3.Services.Ai
                     AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
                         description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）。"
                             + "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，再按需用 get_wiki_paras 获取部分段落；"
-                            + "较小的词条直接用 get_wiki_content 获取全文。")
+                            + "较小的词条直接用 get_wiki_content 获取全文。"),
+                    AIFunctionFactory.Create(
+                        (string title) => toolService.SetConversationTitle(conversationId, title),
+                        name: "set_conversation_title",
+                        description: "如果用户的问题或指令有明确含义，则使用本工具设置尽量简短的对话主题描述，最多调用一次")
                 ]
             };
 

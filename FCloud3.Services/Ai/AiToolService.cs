@@ -3,6 +3,7 @@ using FCloud3.Entities.Files;
 using FCloud3.Entities.Table;
 using FCloud3.Entities.TextSection;
 using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Ai;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Table;
 using FCloud3.Repos.TextSec;
@@ -20,6 +21,7 @@ namespace FCloud3.Services.Ai
         TextSectionRepo textSectionRepo,
         FileItemRepo fileItemRepo,
         QuickSearchService quickSearchService,
+        AiConversationRepo conversationRepo,
         IOperatingUserIdProvider userIdProvider,
         ILogger<AiToolService> logger)
     {
@@ -251,6 +253,33 @@ namespace FCloud3.Services.Ai
                     lines[i] = "##" + lines[i];
             }
             return string.Join('\n', lines);
+        }
+
+        /// <summary>设置当前对话的标题（conversationId 由调用方注入，不暴露给 AI 模型）</summary>
+        public string SetConversationTitle(int? conversationId, string title)
+        {
+            const string toolName = "set_conversation_title";
+            logger.LogInformation("AI工具 {ToolName} 被调用，conversationId={ConversationId}, title={Title}",
+                toolName, conversationId, title);
+
+            if (!conversationId.HasValue)
+                return "（当前为无状态对话，不支持设置标题）";
+
+            var conv = conversationRepo.GetById(conversationId.Value);
+            if (conv is null || conv.UserId != userIdProvider.Get())
+                return "（无权修改该对话）";
+
+            if (string.IsNullOrWhiteSpace(title))
+                return "（标题不能为空）";
+
+            conv.Title = title.Trim();
+            if (!conversationRepo.TryUpdateConversation(conv, out var errmsg))
+            {
+                logger.LogWarning("AI工具 {ToolName} 设置标题失败，conversationId={ConversationId}, errmsg={Errmsg}",
+                    toolName, conversationId, errmsg);
+                return $"（设置标题失败：{errmsg}）";
+            }
+            return "（对话标题已设置）";
         }
 
         /// <summary>根据关键词搜索词条（经 QuickSearchService，排除封禁词条但包含当前用户自有的）。返回词条标题、路径名、总段落数量、总文本量（文本段落内容长度与表格段落数据字符串长度之和，为粗略估计值）</summary>

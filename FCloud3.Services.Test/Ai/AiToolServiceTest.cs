@@ -5,6 +5,7 @@ using FCloud3.Entities.Files;
 using FCloud3.Entities.Table;
 using FCloud3.Entities.TextSection;
 using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Ai;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Table;
@@ -56,6 +57,7 @@ namespace FCloud3.Services.Test.Ai
                 textSectionRepo,
                 fileItemRepo,
                 quickSearchService,
+                new AiConversationRepo(_ctx, _userIdProvider),
                 _userIdProvider,
                 new FakeLogger<AiToolService>());
 
