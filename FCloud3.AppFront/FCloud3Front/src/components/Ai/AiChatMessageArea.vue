@@ -8,6 +8,7 @@ import type { AiMessage, AiChatChunk, AiToolCallInfo } from '@/models/ai/aiConve
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import AiChatTypingDots from '@/components/Ai/AiChatTypingDots.vue';
+import { isWindows, isMacOS } from '@/utils/browserInfo';
 
 marked.setOptions({ breaks: true });
 
@@ -233,11 +234,19 @@ function updateToolCalls(toolCalls: AiToolCallInfo[]) {
 }
 
 function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         send();
     }
+    // 仅 Enter 不拦截，正常换行
 }
+
+// 发送按钮下半边的快捷键提示：Windows 显示 Ctrl+Enter，macOS 显示 ⌘+Enter，其他系统不显示
+const sendShortcutHint = computed(() => {
+    if (isWindows) return 'Ctrl+Enter';
+    if (isMacOS) return '⌘+Enter';
+    return null;
+});
 
 async function rename() {
     if (!props.conversationId) return;
@@ -425,7 +434,10 @@ function markAssistantFailed(errorMessage: string) {
                     :disabled="loading"
                 />
                 <button :class="{ sendDisabled: loading || !prompt.trim() }"
-                        @click="send" :disabled="loading || !prompt.trim()">发送</button>
+                        @click="send" :disabled="loading || !prompt.trim()">
+                    <span>发送</span>
+                    <span v-if="sendShortcutHint" class="sendHint">{{ sendShortcutHint }}</span>
+                </button>
             </div>
         </template>
         <div v-else class="noConversation">
@@ -603,6 +615,16 @@ function markAssistantFailed(errorMessage: string) {
     }
     button {
         margin: 0px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        .sendHint {
+            font-size: 10px;
+            opacity: 0.75;
+            line-height: 1em;
+        }
         &.sendDisabled {
             background-color: #999;
             cursor: not-allowed;
