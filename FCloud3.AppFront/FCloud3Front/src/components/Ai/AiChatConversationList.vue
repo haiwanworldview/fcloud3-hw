@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { injectApi } from '@/provides';
 import type { AiConversation } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
@@ -10,6 +10,7 @@ import foldImg from '@/assets/fold.svg';
 const props = defineProps<{
     aiInstanceConfigId: number;
     currentConversationId?: number;
+    ready?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -46,7 +47,16 @@ onMounted(() => {
     loadInstances();
 });
 
+// 父组件确认已登录（ready 由 false 转 true）时补一次加载
+watch(() => props.ready, (r) => {
+    if (r) {
+        loadConversations();
+        loadInstances();
+    }
+});
+
 async function loadInstances() {
+    if (!props.ready) return;
     instancesLoading.value = true;
     const list = await api.ai.instanceConfig.getMyAvailableInstances();
     instances.value = list || [];
@@ -107,6 +117,7 @@ async function fetchDialogModels() {
 }
 
 async function loadConversations(): Promise<AiConversation[] | undefined> {
+    if (!props.ready) return undefined;
     loading.value = true;
     // 传 0：加载当前用户在所有实例下的对话；不取归档，归档部分懒加载
     const list = await api.ai.chat.getConversations(0, false);
@@ -116,6 +127,7 @@ async function loadConversations(): Promise<AiConversation[] | undefined> {
 }
 
 async function loadArchivedConversations() {
+    if (!props.ready) return;
     archivedLoading.value = true;
     const list = await api.ai.chat.getArchivedConversations(0);
     archivedConversations.value = list || [];

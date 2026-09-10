@@ -8,6 +8,7 @@ import type { AiMessage, AiChatChunk, AiToolCallInfo } from '@/models/ai/aiConve
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import AiChatTypingDots from '@/components/Ai/AiChatTypingDots.vue';
+import { useAiRoutesJump } from '@/pages/Ai/routes/routesJump';
 import { isWindows, isMacOS } from '@/utils/browserInfo';
 import newChatIcon from '@/assets/newChat.svg';
 
@@ -18,6 +19,7 @@ const props = defineProps<{
     conversationId?: number;
     currentWikiItemId?: number;
     conversationTitle?: string;
+    ready?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -29,6 +31,7 @@ const emit = defineEmits<{
 const api = injectApi();
 const pop = injectPop();
 const draftStore = useAiChatDraftStore();
+const { jumpToAiGuide } = useAiRoutesJump();
 
 // 本地展示用消息：附加解析后的工具调用列表与“正在使用”标记（仅流式期间为 true）
 interface DisplayMessage extends AiMessage {
@@ -59,9 +62,20 @@ onUnmounted(() => {
 });
 
 const instances = ref<AiInstanceConfigSummary[]>([]);
-onMounted(async () => {
+async function loadInstances() {
+    if (!props.ready) return;
     const list = await api.ai.instanceConfig.getMyAvailableInstances();
     instances.value = list || [];
+}
+onMounted(() => {
+    loadInstances();
+});
+
+// 父组件确认已登录（ready 由 false 转 true）时补一次加载
+watch(() => props.ready, (r) => {
+    if (r) {
+        loadInstances();
+    }
 });
 
 watch(() => props.conversationId, async (id, oldId) => {
@@ -71,6 +85,7 @@ watch(() => props.conversationId, async (id, oldId) => {
     }
     prompt.value = id ? draftStore.getDraft(id) : '';
     if (id) {
+        if (!props.ready) return;
         await loadMessages(id);
     } else {
         messages.value = [];
@@ -457,9 +472,12 @@ function markAssistantFailed(errorMessage: string) {
         </template>
         <div v-else class="noConversation">
             <p>请选择或新建一个对话开始聊天</p>
-            <button v-if="isNarrow" class="newChatBtn" @click="emit('create')">
+            <button v-if="isNarrow && instances.length > 0" class="newChatBtn" @click="emit('create')">
                 <img :src="newChatIcon" alt="新建对话" />
                 <span>新对话</span>
+            </button>
+            <button v-else-if="instances.length === 0" class="guideBtn" @click="jumpToAiGuide">
+                <span>查看指引</span>
             </button>
         </div>
     </div>
@@ -533,6 +551,21 @@ function markAssistantFailed(errorMessage: string) {
         }
         &:hover, &:active {
             filter: brightness(0.9);
+        }
+    }
+    .guideBtn {
+        padding: 8px 16px;
+        cursor: pointer;
+        border: none;
+        border-radius: 6px;
+        background-color: #e3f2fd;
+        span {
+            font-size: 15px;
+            color: #1976d2;
+            line-height: 1em;
+        }
+        &:hover, &:active {
+            filter: brightness(0.95);
         }
     }
 }

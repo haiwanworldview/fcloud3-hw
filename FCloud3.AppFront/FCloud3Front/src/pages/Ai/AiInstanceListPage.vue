@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const api = injectApi();
 const pop = injectPop();
-const { jumpToAiInstanceCreate, jumpToAiInstanceEdit, jumpToAiUsage } = useAiRoutesJump();
+const { jumpToAiInstanceCreate, jumpToAiInstanceEdit, jumpToAiUsage, jumpToAiGuide } = useAiRoutesJump();
 
 const loadComplete = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
@@ -47,6 +47,7 @@ onUnmounted(() => {
         <div class="toolbar">
             <button @click="jumpToAiInstanceCreate(parseInt(groupId))">+ 新增实例</button>
             <button @click="jumpToAiUsage(parseInt(groupId))">用量统计</button>
+            <button @click="jumpToAiGuide()">使用指引</button>
         </div>
         <table><tbody>
             <tr>

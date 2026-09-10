@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useAiSelectedInstanceStore } from '@/utils/globalStores/aiSelectedInstance';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import type { AiConversation } from '@/models/ai/aiConversation';
 import AiChatConversationList from '@/components/Ai/AiChatConversationList.vue';
 import AiChatMessageArea from '@/components/Ai/AiChatMessageArea.vue';
@@ -13,6 +14,10 @@ const props = defineProps<{
 }>();
 
 const store = useAiSelectedInstanceStore();
+const idenStore = useIdentityInfoStore();
+
+// 确认已登录（身份信息读缓存/接口）后子组件才开始发请求，避免未登录时一堆 401 弹「请登录」
+const ready = computed(() => idenStore.isLoginValid);
 
 const currentConversation = ref<AiConversation | undefined>();
 const convListRef = useTemplateRef('convListRef');
@@ -96,13 +101,14 @@ function onRenamed(title: string) {
     <div class="aiChatPage">
         <div v-if="wide" class="sideColumn">
             <div class="instanceBar">
-                <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" @create="onCreateClick" />
+                <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" :ready="ready" @create="onCreateClick" />
             </div>
             <div class="convListWrap">
                 <AiChatConversationList
                     ref="convListRef"
                     :aiInstanceConfigId="effectiveInstanceId"
                     :currentConversationId="currentConversation?.Id"
+                    :ready="ready"
                     @select="onSelectConversation"
                     @create="onCreateConversation"
                 />
@@ -111,13 +117,14 @@ function onRenamed(title: string) {
         <SideBar v-else ref="sidebarRef" shrinkWay="v-show">
             <div class="sidebarContent">
                 <div class="instanceBar">
-                    <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" @create="onCreateClick" />
+                    <AiInstanceSelector fixed :modelName="currentConversation?.ModelName" :ready="ready" @create="onCreateClick" />
                 </div>
                 <div class="convListWrap">
                     <AiChatConversationList
                         ref="convListRef"
                         :aiInstanceConfigId="effectiveInstanceId"
                         :currentConversationId="currentConversation?.Id"
+                        :ready="ready"
                         @select="onSelectConversation"
                         @create="onCreateConversation"
                     />
@@ -129,6 +136,7 @@ function onRenamed(title: string) {
                 :aiInstanceConfigId="effectiveInstanceId"
                 :conversationId="currentConversation?.Id"
                 :conversationTitle="currentConversation?.Title ?? undefined"
+                :ready="ready"
                 @sent="onSent"
                 @renamed="onRenamed"
                 @create="onCreateClick"

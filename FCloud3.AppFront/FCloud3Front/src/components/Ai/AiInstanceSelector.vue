@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { injectApi } from '@/provides';
 import { useAiSelectedInstanceStore } from '@/utils/globalStores/aiSelectedInstance';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
@@ -8,6 +8,7 @@ import newChatIcon from '@/assets/newChat.svg';
 const props = defineProps<{
     fixed?: boolean;
     modelName?: string | null;
+    ready?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -48,7 +49,19 @@ onMounted(() => {
     loadInstances();
 });
 
+// 父组件确认已登录（ready 由 false 转 true）时补一次加载
+watch(() => props.ready, (r) => {
+    if (r) {
+        loadInstances();
+    }
+});
+
 async function loadInstances() {
+    if (!props.ready) {
+        // 未确认登录时不发请求，同时把 loading 复位，让顶栏显示“无可用实例”而不是一直“加载中...”
+        loading.value = false;
+        return;
+    }
     loading.value = true;
     const list = await api.ai.instanceConfig.getMyAvailableInstances();
     instances.value = list || [];

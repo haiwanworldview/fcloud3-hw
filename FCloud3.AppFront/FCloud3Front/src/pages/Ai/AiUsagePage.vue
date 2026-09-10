@@ -142,6 +142,7 @@ onUnmounted(() => {
             </tr>
         </tbody></table>
         <h2>调用明细</h2>
+        <div class="recordNote">输入输出 Token 统计口径可能与提供商存在一定偏差，请以供应商处为准</div>
         <div class="recordsWrap" @scroll="onRecordsScroll">
             <table><tbody>
                 <tr>
@@ -180,6 +181,10 @@ onUnmounted(() => {
 </template>
 
 <style lang="scss" scoped>
+h2{
+    margin: 6px 0px;
+    font-size: 20px;
+}
 .aiUsagePage {
     max-width: 1100px;
     margin: auto;
@@ -204,9 +209,15 @@ table {
     text-align: center;
     color: #999;
 }
+.recordNote{
+    margin-bottom: 6px;
+    font-size: 14px;
+    color: #999;
+}
 .recordsWrap {
-    max-height: 480px;
-    overflow-y: auto;
+    margin-bottom: 50px;
+    //max-height: 480px;
+    //overflow-y: auto;
 }
 .loadingMore {
     text-align: center;
@@ -218,5 +229,10 @@ table {
 }
 .fail {
     color: #c33;
+}
+th{
+    white-space: nowrap;
+    padding-left: 16px;
+    padding-right: 16px;
 }
 </style>
