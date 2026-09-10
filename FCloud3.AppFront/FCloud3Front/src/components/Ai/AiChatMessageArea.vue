@@ -513,7 +513,17 @@ function markAssistantFailed(errorMessage: string) {
             }
             :deep(h1), :deep(h2), :deep(h3), :deep(h4) {
                 margin: 8px 0 4px 0;
-                font-size: 15px;
+                font-size: 16px;
+                font-weight: bold;
+                color: black
+            }
+            :deep(h1) {
+                font-size: 20px;
+                padding-bottom: 0px;
+                border-bottom: none;
+            }
+            :deep(h2) {
+                font-size: 18px;
             }
             :deep(code) {
                 background: rgba(0, 0, 0, 0.06);
