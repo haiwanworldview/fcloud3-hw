@@ -5,6 +5,7 @@ import type { AiConversation } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import { useAiModelListCacheStore } from '@/utils/globalStores/aiModelListCache';
 import AiChatConversationListItem from '@/components/Ai/AiChatConversationListItem.vue';
+import foldImg from '@/assets/fold.svg';
 
 const props = defineProps<{
     aiInstanceConfigId: number;
@@ -253,7 +254,7 @@ defineExpose({ loadConversations, openCreateDialog });
         <div v-else class="convGroups">
             <section v-if="pinnedConversations.length > 0" class="convGroup">
                 <h4 class="groupTitle" @click="pinnedExpanded = !pinnedExpanded">
-                    <span class="arrow">{{ pinnedExpanded ? '▾' : '▸' }}</span>
+                    <img class="arrow" :class="{ expanded: pinnedExpanded }" :src="foldImg" />
                     已置顶<span class="groupCount">{{ pinnedConversations.length }}</span>
                 </h4>
                 <div v-if="pinnedExpanded" class="groupItems">
@@ -274,7 +275,7 @@ defineExpose({ loadConversations, openCreateDialog });
             </section>
             <section class="convGroup">
                 <h4 class="groupTitle" @click="normalExpanded = !normalExpanded">
-                    <span class="arrow">{{ normalExpanded ? '▾' : '▸' }}</span>
+                    <img class="arrow" :class="{ expanded: normalExpanded }" :src="foldImg" />
                     对话<span class="groupCount">{{ normalConversations.length }}</span>
                 </h4>
                 <div v-if="normalExpanded" class="groupItems">
@@ -295,7 +296,7 @@ defineExpose({ loadConversations, openCreateDialog });
             </section>
             <section class="convGroup">
                 <h4 class="groupTitle" @click="toggleArchivedExpanded">
-                    <span class="arrow">{{ archivedExpanded ? '▾' : '▸' }}</span>
+                    <img class="arrow" :class="{ expanded: archivedExpanded }" :src="foldImg" />
                     已归档<span v-if="archivedLoaded" class="groupCount">{{ archivedConversations.length }}</span>
                     <span v-if="archivedLoading" class="groupLoading">加载中...</span>
                 </h4>
@@ -444,12 +445,13 @@ defineExpose({ loadConversations, openCreateDialog });
     overflow-y: auto;
 }
 .convGroup {
+    border-top: 1px solid #eee;
     .groupTitle {
         margin: 0;
         padding: 8px 12px;
-        font-size: 12px;
+        font-size: 14px;
         font-weight: normal;
-        color: #666;
+        color: #999;
         cursor: pointer;
         user-select: none;
         display: flex;
@@ -462,8 +464,12 @@ defineExpose({ loadConversations, openCreateDialog });
             color: #333;
         }
         .arrow {
-            font-size: 16px;
-            width: 16px;
+            height: 12px;
+            transform: rotate(-90deg);
+            transition: 0.3s;
+            &.expanded {
+                transform: rotate(0deg);
+            }
         }
         .groupCount {
             color: #999;

@@ -90,6 +90,7 @@ defineExpose({ openSelector, loadInstances });
             </div>
             <button class="newChatBtn" title="新建对话" @click.stop="emit('create')">
                 <img :src="newChatIcon" alt="新建对话" />
+                <div>新对话</div>
             </button>
         </div>
         <div v-else class="noSelected">
@@ -160,6 +161,7 @@ defineExpose({ openSelector, loadInstances });
         cursor: pointer;
         flex-shrink: 0;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
         border-radius: 4px;
@@ -173,6 +175,11 @@ defineExpose({ openSelector, loadInstances });
             img {
                 filter: brightness(0.7);
             }
+        }
+        div{
+            font-size: 10px;
+            color: #999;
+            line-height: 1em;
         }
     }
 }
@@ -245,6 +252,7 @@ defineExpose({ openSelector, loadInstances });
         text-overflow: ellipsis;
         display: -webkit-box;
         -webkit-line-clamp: 2;
+        line-clamp: 2;
         -webkit-box-orient: vertical;
     }
 }

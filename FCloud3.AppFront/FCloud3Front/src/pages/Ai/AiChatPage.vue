@@ -6,6 +6,7 @@ import AiChatConversationList from '@/components/Ai/AiChatConversationList.vue';
 import AiChatMessageArea from '@/components/Ai/AiChatMessageArea.vue';
 import AiInstanceSelector from '@/components/Ai/AiInstanceSelector.vue';
 import SideBar from '@/components/SideBar.vue';
+import menuIcon from '@/assets/menu.svg';
 
 const props = defineProps<{
     aiInstanceConfigId?: string;
@@ -113,7 +114,9 @@ function refreshConversations() {
                 @renamed="refreshConversations"
             >
                 <template v-if="!wide" #header-left>
-                    <button class="minor" @click="sidebarRef?.extend()">☰ 对话</button>
+                    <div class="conversationEntry" @click="sidebarRef?.extend()">
+                        <img :src="menuIcon"/>
+                    </div>
                 </template>
             </AiChatMessageArea>
         </div>
@@ -145,7 +148,6 @@ function refreshConversations() {
     min-height: 0;
 }
 .instanceBar {
-    border-bottom: 1px solid #eee;
     flex-shrink: 0;
 }
 .chatMain {
@@ -153,5 +155,21 @@ function refreshConversations() {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    .conversationEntry{
+        width: 30px;
+        height: 30px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        &:hover{
+            background-color: #eee;
+            border-radius: 6px;
+        }
+        img{
+            width: 100%;
+            height: 100%;
+        }
+    }
 }
 </style>

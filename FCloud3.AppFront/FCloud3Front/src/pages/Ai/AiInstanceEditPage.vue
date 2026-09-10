@@ -31,9 +31,9 @@ const config = ref<AiInstanceConfigEditModel>({
     ApiKey: '',
     DefaultModelName: '',
     SystemPrompt: '',
-    Enabled: false,
+    Enabled: true,
     DefaultDirId: 0,
-    MaxContextMessages: 10,
+    MaxContextMessages: 50,
     DailyTokenLimit: 0,
     MonthlyTokenLimit: 0
 });
@@ -152,14 +152,17 @@ onUnmounted(() => {
                 <td><input v-model="config.ApiKey" :placeholder="apiKeyPlaceholder"/></td>
             </tr>
             <tr>
-                <td>默认模型名</td>
+                <td>
+                    默认模型名
+                    <div class="small-desc">其下所有模型均可使用<br/>此处是下拉框默认值</div>
+                </td>
                 <td>
                     <div class="modelSelectRow">
                         <select v-model="config.DefaultModelName">
                             <option value="" disabled>请选择模型</option>
                             <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
                         </select>
-                        <button class="minor" :disabled="loadingModels" @click="loadModels">
+                        <button class="lite" :disabled="loadingModels" @click="loadModels">
                             {{ loadingModels ? '获取中...' : '获取模型列表' }}
                         </button>
                     </div>
@@ -169,25 +172,34 @@ onUnmounted(() => {
                 <td>系统提示词</td>
                 <td><textarea v-model="config.SystemPrompt" rows="6" placeholder="向 AI 描述它的角色与回答要求..."></textarea></td>
             </tr>
-            <tr>
+            <!--<tr>
                 <td>默认目录 ID</td>
                 <td><input v-model.number="config.DefaultDirId" type="number"/></td>
+            </tr>-->
+            <tr>
+                <td>
+                    最大上下文消息数
+                    <div class="small-desc">设 0 表示不限</div>
+                </td>
+                <td><input v-model.number="config.MaxContextMessages" type="number"/></td>
             </tr>
             <tr>
-                <td>最大上下文消息数</td>
-                <td><input v-model.number="config.MaxContextMessages" type="number" placeholder="0表示不限，达到上限后该对话禁止继续发送"/></td>
-            </tr>
-            <tr>
-                <td>每日 Token 限额</td>
+                <td>
+                    每日 Token 限额
+                    <div class="small-desc">设 0 表示不限</div>
+                </td>
                 <td><input v-model.number="config.DailyTokenLimit" type="number"/></td>
             </tr>
             <tr>
-                <td>每月 Token 限额</td>
+                <td>
+                    每月 Token 限额
+                    <div class="small-desc">设 0 表示不限</div>
+                </td>
                 <td><input v-model.number="config.MonthlyTokenLimit" type="number"/></td>
             </tr>
             <tr>
-                <td>启用</td>
-                <td><input type="checkbox" v-model="config.Enabled"/> 启用后组员可在 AI 助手中使用该实例</td>
+                <td>是否启用</td>
+                <td><input type="checkbox" v-model="config.Enabled"/></td>
             </tr>
             <tr>
                 <td colspan="2">
@@ -203,6 +215,7 @@ onUnmounted(() => {
 .aiInstanceEditPage {
     padding: 12px;
     max-width: 700px;
+    margin: auto;
 }
 h1 {
     font-size: 20px;
@@ -210,24 +223,14 @@ h1 {
 }
 table {
     width: 100%;
-    border-collapse: collapse;
-}
-td {
-    padding: 8px;
-    border: 1px solid #ddd;
-    vertical-align: top;
-}
-td:first-child {
-    width: 140px;
-    white-space: nowrap;
 }
 input, textarea, select {
+    margin-left: 0px;
+    margin-right: 0px;
     width: 100%;
     box-sizing: border-box;
-}
-input[type="checkbox"] {
-    width: auto;
-    margin-right: 6px;
+    resize: none;
+    padding: 3px;
 }
 .modelSelectRow {
     display: flex;
@@ -238,9 +241,15 @@ input[type="checkbox"] {
     button {
         width: auto;
         white-space: nowrap;
+        text-decoration: underline;
     }
 }
 button {
     width: 100%;
+}
+.small-desc{
+    margin-top: 3px;
+    font-size: 12px;
+    color: #999
 }
 </style>

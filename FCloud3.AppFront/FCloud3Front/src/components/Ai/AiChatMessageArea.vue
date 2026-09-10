@@ -36,7 +36,7 @@ const messages = ref<DisplayMessage[]>([]);
 const prompt = ref('');
 const loading = ref(false);
 const streaming = ref(false);
-const title = ref('对话');
+const title = ref('');
 const messagesEndRef = ref<HTMLDivElement>();
 const messagesContainerRef = ref<HTMLDivElement>();
 
@@ -65,7 +65,7 @@ watch(() => props.conversationId, async (id, oldId) => {
         await loadMessages(id);
     } else {
         messages.value = [];
-        title.value = '新对话';
+        title.value = '';
     }
 }, { immediate: true });
 
@@ -402,9 +402,8 @@ function markAssistantFailed(errorMessage: string) {
 <template>
     <div class="aiChatMessageArea">
         <div class="chatHeader">
+            <span class="title" @click="rename">{{ conversationId ? (title || '新对话') : '' }}</span>
             <slot name="header-left"></slot>
-            <span class="title" @click="rename">{{ title }}</span>
-            <span v-if="loading" class="loadingIndicator">正在输出...</span>
         </div>
         <template v-if="conversationId">
             <div class="messages" ref="messagesContainerRef">
@@ -449,10 +448,11 @@ function markAssistantFailed(errorMessage: string) {
     height: 100%;
 }
 .chatHeader {
-    padding: 8px 12px;
+    padding: 8px 0px 8px 12px;
     border-bottom: 1px solid #eee;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
     .title {
         font-weight: bold;
