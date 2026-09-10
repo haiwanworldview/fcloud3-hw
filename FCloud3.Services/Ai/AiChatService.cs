@@ -353,7 +353,7 @@ namespace FCloud3.Services.Ai
         }
 
         /// <summary>获取对话的完整消息列表</summary>
-        public List<AiMessage>? GetConversationMessages(int conversationId, out string? errmsg)
+        public List<AiChatMessageViewModel>? GetConversationMessages(int conversationId, out string? errmsg)
         {
             errmsg = null;
             var conv = conversationRepo.GetById(conversationId);
@@ -367,7 +367,9 @@ namespace FCloud3.Services.Ai
                 errmsg = "无权查看该对话";
                 return null;
             }
-            return messageRepo.GetByConversationId(conversationId);
+            return messageRepo.GetByConversationId(conversationId)
+                .Select(AiChatMessageViewModel.FromEntity)
+                .ToList();
         }
 
         /// <summary>重命名对话</summary>
@@ -701,4 +703,42 @@ namespace FCloud3.Services.Ai
     /// 旧数据无此字段，反序列化为 null，前端回退为顶部平铺显示
     /// </summary>
     public record AiToolCallInfo(string Name, string Arguments, int? TextOffset = null);
+
+    /// <summary>
+    /// 历史消息查询返回给前端的视图模型，
+    /// 将实体中的 GenerationMeta JSON 展开为扁平字段（与前端 AiMessage 模型对齐）
+    /// </summary>
+    public class AiChatMessageViewModel
+    {
+        public int Id { get; set; }
+        public int ConversationId { get; set; }
+        public AiMessageRole Role { get; set; }
+        public string? Content { get; set; }
+        public string? ToolCalls { get; set; }
+        public int Order { get; set; }
+        public AiMessageStatus Status { get; set; }
+        public int InputTokenCount { get; set; }
+        public int OutputTokenCount { get; set; }
+        public string? ModelName { get; set; }
+        public string? ErrorMessage { get; set; }
+
+        public static AiChatMessageViewModel FromEntity(AiMessage m)
+        {
+            var meta = AiMessageGenerationMeta.FromJson(m.GenerationMeta);
+            return new AiChatMessageViewModel
+            {
+                Id = m.Id,
+                ConversationId = m.ConversationId,
+                Role = m.Role,
+                Content = m.Content,
+                ToolCalls = m.ToolCalls,
+                Order = m.Order,
+                Status = m.Status,
+                InputTokenCount = meta?.InputTokenCount ?? 0,
+                OutputTokenCount = meta?.OutputTokenCount ?? 0,
+                ModelName = meta?.ModelName,
+                ErrorMessage = meta?.ErrorMessage
+            };
+        }
+    }
 }
