@@ -471,13 +471,15 @@ function markAssistantFailed(errorMessage: string) {
             </div>
         </template>
         <div v-else class="noConversation">
-            <p>请选择或新建一个对话开始聊天</p>
+            <p v-if="!ready">请登录以使用本功能</p>
+            <p v-else-if="instances.length === 0">当前无可用 AI 实例</p>
+            <p v-else>请选择或新建一个对话开始聊天</p>
             <button v-if="isNarrow && instances.length > 0" class="newChatBtn" @click="emit('create')">
                 <img :src="newChatIcon" alt="新建对话" />
                 <span>新对话</span>
             </button>
             <button v-else-if="instances.length === 0" class="guideBtn" @click="jumpToAiGuide">
-                <span>查看指引</span>
+                <span>查看 AI 功能指引</span>
             </button>
         </div>
     </div>
