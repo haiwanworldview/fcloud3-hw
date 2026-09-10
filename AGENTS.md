@@ -28,12 +28,15 @@
 
 - FCloud3.DbContexts 中的 `FCloudSqliteContextFactory` / `FCloudSqlServerContextFactory` 是 `IDesignTimeDbContextFactory` 设计时工厂，里面的连接字符串是写死的占位值
     - **关键**：自 EF Core 9 起，只要项目中存在 `IDesignTimeDbContextFactory` 实现，`dotnet ef` 就直接使用工厂，不会构建应用宿主（即使指定 `--startup-project FCloud3.App` 也一样），因此**永远不会读取 appsettings 中的 `Db` 节配置**
-    - 工厂占位连接串的危害：SqlServer 工厂会连本机假实例导致异常；Sqlite 工厂的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
-    - `migrations add` 不需要连数据库，用工厂生成迁移没问题，无需 `--connection`
+    - 工厂占位连接串的危害：SqlServer 工厂会连本机假实例导致异常；Sqlite 工厂的相对路径基于**启动项目目录**（`dotnet ef` 以 `--startup-project` 指定的项目目录为工作目录，而非命令运行目录），可能把迁移打到错误位置的库文件
+- `dotnet ef` 命令必须带 `--startup-project FCloud3.App`：`Microsoft.EntityFrameworkCore.Design` 包只被 FCloud3.App 引用，缺省会报错（即使如此，上下文仍由设计时工厂创建，不读 appsettings）
+- `migrations add` 不需要连数据库，用工厂生成迁移没问题，无需 `--connection`：
+    - `dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext`
+    - `dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqlServerContext`
 - 因此开发时执行 `database update` 必须通过 `--connection` 显式传入目标数据库的连接字符串（从 appsettings 的 `Db:ConnStr` 复制）：
-    - `dotnet ef database update --project FCloud3.DbContexts --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"`
-    - `dotnet ef database update --project FCloud3.DbContexts --context FCloudSqlServerContext --connection "<sqlserver连接串>"`
-    - 注意 Sqlite 连接串中的相对路径基于命令运行目录
+    - `dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"`
+    - `dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqlServerContext --connection "<sqlserver连接串>"`
+    - 注意 Sqlite 连接串中的相对路径基于 `--startup-project` 目录（即 FCloud3.App），而非命令运行目录，因此换目录执行不会打错库（`--project` 等路径参数仍相对命令运行目录）
 
 ## 前端
 

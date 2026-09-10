@@ -1,0 +1,18 @@
+{
+    "name": "fcloud3",
+    "private": true,
+    "description": "根目录命令透传：统一在仓库根目录执行前端常用命令（无依赖，请勿在此安装依赖）",
+    "scripts": {
+        "dev": "pnpm -C FCloud3.AppFront/FCloud3Front dev",
+        "build": "pnpm -C FCloud3.AppFront/FCloud3Front build",
+        "build:plugins": "cd FCloud3.AppFront/FCloud3Plugins && node buildPlugins.mjs",
+        "build:full": "node FCloud3.AppFront/buildFront.mjs",
+        "type-check": "pnpm -C FCloud3.AppFront/FCloud3Front type-check",
+        "copy:transportpaint": "pnpm -C FCloud3.AppFront/FCloud3Front copy:transportpaint",
+        "sync:tp": "pnpm -C FCloud3.AppFront/tp-assets sync:tp"
+    },
+    "engines": {
+        "node": ">=24",
+        "pnpm": ">=11"
+    }
+}

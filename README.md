@@ -93,19 +93,20 @@ http://wiki.jowei19.com
 1. 确保`dotnet-ef`工具可用：在项目根目录运行`dotnet tool restore`（工具版本见`dotnet-tools.json`）
 2. 生成迁移（无需连接真实数据库）：
     ```
-    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --context FCloudSqliteContext
-    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --context FCloudSqlServerContext
+    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext
+    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqlServerContext
     ```
+    - 必须指定`--startup-project FCloud3.App`：`Microsoft.EntityFrameworkCore.Design`包只被`FCloud3.App`引用，缺省会把`FCloud3.DbContexts`当作启动项目而报错
 3. 把迁移应用到数据库（必须显式传入连接字符串）：
     ```
-    dotnet ef database update --project FCloud3.DbContexts --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"
-    dotnet ef database update --project FCloud3.DbContexts --context FCloudSqlServerContext --connection "<sqlserver连接串>"
+    dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"
+    dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqlServerContext --connection "<sqlserver连接串>"
     ```
 
 注意：
 - `database update`不会读取`appsettings.json`/`appsettings.Development.json`中的`Db`节配置：自 EF Core 9 起，只要项目中存在`IDesignTimeDbContextFactory`实现（本项目为`FCloud3.DbContexts`中的`FCloudSqliteContextFactory`/`FCloudSqlServerContextFactory`），EF 工具就直接使用工厂，不会构建应用宿主（即使指定`--startup-project`也一样）
-- 这两个工厂中的连接字符串是写死的占位值：SqlServer 会连接本机假实例导致异常，Sqlite 的相对路径基于命令运行目录，可能把迁移打到错误位置的库文件
-- 因此开发时应用迁移必须通过`--connection`显式传入目标数据库的连接字符串（可从`appsettings.Development.json`的`Db:ConnStr`复制）；注意 Sqlite 的相对路径同样基于命令运行目录
+- 这两个工厂中的连接字符串是写死的占位值：SqlServer 会连接本机假实例导致异常，Sqlite 的相对路径基于**启动项目目录**（`dotnet ef`以`--startup-project`指定的项目目录为工作目录，而非命令运行目录），可能把迁移打到错误位置的库文件
+- 因此开发时应用迁移必须通过`--connection`显式传入目标数据库的连接字符串（可从`appsettings.Development.json`的`Db:ConnStr`复制）；Sqlite 连接串中的相对路径基于`--startup-project`目录（即`FCloud3.App`），所以上面示例中的`Data/SqliteFiles/fcloud3.db`在仓库任何目录下执行都会打到同一个库文件
 - `migrations add`不需要连数据库，使用工厂没有问题，无需`--connection`
 - 正常运行/部署时不需手动执行上述命令，访问`init/.../initDb`接口即会自动应用迁移
 
