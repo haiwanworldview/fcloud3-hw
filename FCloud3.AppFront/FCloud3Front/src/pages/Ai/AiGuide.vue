@@ -5,15 +5,23 @@
             <h3>如何开始使用</h3>
             <p>
                 AI 依托用户组管理，每个用户组的组长可以在用户组设置下方找到「AI实例设置」。
+            </p>
+            <p>
                 只有组内的成员有权使用本组的 AI 实例，如果需要使用 AI 功能，
                 请联系组长配置 AI 实例，或自己新建用户组，邀请允许使用的成员加入。
             </p>
             <p>
-                可以在提供商处获知 API 地址和 API key，每个 API key 可在本网站创建一个实例。
+                可以在提供商处获知 API 地址和 API key，用于在本网站创建实例。
             </p>
         </div>
         <div class="section">
-            <h3>支持的模型</h3>
+            <h3>联网搜索</h3>
+            <p>
+                本系统不提供模型联网搜索工具。如果你的模型供应商有内置工具可调用，或者想接入第三方搜索工具，请联系管理员。
+            </p>
+        </div>
+        <div class="section">
+            <h3>支持的模型 (OpenAI-compatible)</h3>
             <div class="modelGroup">
                 <h4>✅ 完全支持（推荐）</h4>
                 <ul>
@@ -38,10 +46,10 @@
 
 <script setup lang="ts">
 const fullySupported = [
-    'OpenAI 全系列（GPT-4o、GPT-4.1、o1/o3、GPT-4o-mini）',
+    'OpenAI 全系列',
     'Anthropic Claude 系列（需启用 OpenAI 兼容模式）',
     'Google Gemini 系列（OpenAI 兼容端点）',
-    'DeepSeek 全系列（V3、R1）',
+    'DeepSeek 全系列',
     '阿里通义千问 Qwen 系列（DashScope 兼容模式）',
     '智谱 GLM 系列',
     'Moonshot Kimi 系列',
