@@ -2,11 +2,17 @@ import { useRouter } from "vue-router"
 
 export function useAiRoutesJump() {
     const router = useRouter();
-    const jumpToAiChatRoute = (aiInstanceConfigId?: number) => {
-        return { name: "aiChat", params: { aiInstanceConfigId: aiInstanceConfigId?.toString() } };
+    const jumpToAiChatRoute = (aiInstanceConfigId?: number, conversationId?: number) => {
+        return {
+            name: "aiChat",
+            params: {
+                aiInstanceConfigId: aiInstanceConfigId?.toString(),
+                conversationId: conversationId?.toString()
+            }
+        };
     };
-    const jumpToAiChat = (aiInstanceConfigId?: number) => {
-        router.push(jumpToAiChatRoute(aiInstanceConfigId));
+    const jumpToAiChat = (aiInstanceConfigId?: number, conversationId?: number) => {
+        router.push(jumpToAiChatRoute(aiInstanceConfigId, conversationId));
     };
     const jumpToAiInstanceListRoute = (groupId: number) => {
         return { name: "aiInstanceList", params: { groupId: groupId.toString() } };

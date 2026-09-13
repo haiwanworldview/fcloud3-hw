@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { useRouter } from 'vue-router';
+import { injectApi } from '@/provides';
 import { useAiSelectedInstanceStore } from '@/utils/globalStores/aiSelectedInstance';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import type { AiConversation } from '@/models/ai/aiConversation';
@@ -11,8 +13,11 @@ import menuIcon from '@/assets/menu.svg';
 
 const props = defineProps<{
     aiInstanceConfigId?: string;
+    conversationId?: string;
 }>();
 
+const router = useRouter();
+const api = injectApi();
 const store = useAiSelectedInstanceStore();
 const idenStore = useIdentityInfoStore();
 
@@ -26,19 +31,54 @@ const sidebarRef = useTemplateRef('sidebarRef');
 const fromProp = computed(() => {
     return props.aiInstanceConfigId ? parseInt(props.aiInstanceConfigId, 10) : undefined;
 });
+const convIdFromProp = computed(() => {
+    return props.conversationId ? parseInt(props.conversationId, 10) : undefined;
+});
 
 // 当前生效实例：优先取当前选中对话所属实例，其次是路由参数，最后是全局选择
 const effectiveInstanceId = computed(() => {
     return currentConversation.value?.AiInstanceConfigId ?? fromProp.value ?? store.selectedInstanceId ?? 0;
 });
 
-// 路由参数变化（从别处跳入指定实例的聊天页）时清空当前对话，并同步全局选中实例使顶栏跟随
-watch(fromProp, (id) => {
+// 路由参数变化时同步页面状态：
+// - 带 conversationId：恢复该对话（刷新/直接打开链接/前进后退）
+// - 不带：视为从别处跳入指定实例的聊天页，清空当前对话，并同步全局选中实例使顶栏跟随
+watch([fromProp, convIdFromProp], ([instId, convId]) => {
+    if (convId) {
+        if (currentConversation.value?.Id !== convId) {
+            restoreConversation(convId);
+        }
+        return;
+    }
     currentConversation.value = undefined;
-    if (id && store.selectedInstanceId !== id) {
-        store.setSelectedInstanceId(id);
+    if (instId && store.selectedInstanceId !== instId) {
+        store.setSelectedInstanceId(instId);
     }
 }, { immediate: true });
+
+// 按路由中的 conversationId 从接口找回对话（含已归档），找不到则去掉路由中的对话 id
+async function restoreConversation(id: number) {
+    if (!ready.value) {
+        await new Promise<void>(resolve => {
+            const stop = watch(ready, (r) => {
+                if (r) {
+                    stop();
+                    resolve();
+                }
+            });
+        });
+    }
+    const list = await api.ai.chat.getConversations(0, true);
+    const conv = list?.find(c => c.Id === id);
+    if (conv) {
+        currentConversation.value = conv;
+        if (store.selectedInstanceId !== conv.AiInstanceConfigId) {
+            store.setSelectedInstanceId(conv.AiInstanceConfigId);
+        }
+    } else {
+        router.replace({ name: 'aiChat', params: { aiInstanceConfigId: props.aiInstanceConfigId } });
+    }
+}
 
 const windowWidth = ref<number>(600);
 function getWidth() {
@@ -60,6 +100,14 @@ function activateConversation(conv: AiConversation) {
         store.setSelectedInstanceId(conv.AiInstanceConfigId);
     }
     sidebarRef.value?.fold();
+    // 对话 id 写入路由，刷新后仍能回到同一对话
+    router.push({
+        name: 'aiChat',
+        params: {
+            aiInstanceConfigId: conv.AiInstanceConfigId.toString(),
+            conversationId: conv.Id.toString()
+        }
+    });
 }
 
 function onSelectConversation(conv: AiConversation) {

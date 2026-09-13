@@ -12,7 +12,7 @@ export function addAi(r: Router) {
 
 const routes = [
     {
-        path: "/AiChat/:aiInstanceConfigId(\\d+)?",
+        path: "/AiChat/:aiInstanceConfigId(\\d+)?/:conversationId(\\d+)?",
         component: AiChatPage,
         props: true,
         name: "aiChat"

@@ -46,9 +46,20 @@ const streaming = ref(false);
 const messagesEndRef = ref<HTMLDivElement>();
 const messagesContainerRef = ref<HTMLDivElement>();
 
-// 断线重连：记录当前生成流已接收的 chunk 序号（与服务端会话缓冲区的序号一致），
-// 网络中断后按该序号续传；0 表示没有进行中的流
-let currentSeq = 0;
+// 当前接收循环所属的对话及其中止控制器：切换对话/组件卸载时中止旧循环，
+// 旧循环后续的写入一律丢弃（fire-and-forget 下服务端生成继续，仅停止本组件的订阅），避免串台
+let activeStream: { conversationId: number; abort: AbortController } | undefined;
+
+function isStreamActive(conversationId: number, abort: AbortController): boolean {
+    return activeStream?.abort === abort
+        && activeStream.conversationId === conversationId
+        && !abort.signal.aborted;
+}
+
+function abortActiveStream() {
+    activeStream?.abort.abort();
+    activeStream = undefined;
+}
 
 const displayTitle = computed(() => props.conversationTitle || '新对话');
 
@@ -63,6 +74,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
     window.removeEventListener('resize', updateNarrow);
+    abortActiveStream();
 });
 
 const instances = ref<AiInstanceConfigSummary[]>([]);
@@ -83,12 +95,15 @@ watch(() => props.ready, (r) => {
 });
 
 watch(() => props.conversationId, async (id, oldId) => {
+    // 切换对话：中止旧对话的接收循环（服务端生成不受影响），并复位加载/流式状态
+    abortActiveStream();
+    loading.value = false;
+    streaming.value = false;
     // 切换前先保存旧对话的草稿，再填入新对话已保存的草稿（没有则置空）
     if (oldId) {
         draftStore.setDraft(oldId, prompt.value);
     }
     prompt.value = id ? draftStore.getDraft(id) : '';
-    currentSeq = 0;
     if (id) {
         if (!props.ready) return;
         await loadMessages(id);
@@ -127,6 +142,8 @@ function scrollToBottom() {
 async function loadMessages(conversationId: number) {
     loading.value = true;
     const list = await api.ai.chat.getMessages(conversationId);
+    // 等待接口期间可能已切换到别的对话（连续切换时 watcher 会重叠执行），过期结果直接丢弃
+    if (conversationId !== props.conversationId) return;
     messages.value = (list || []).map(m => ({
         ...m,
         toolCallList: parseToolCalls(m.ToolCalls),
@@ -162,50 +179,66 @@ function parseToolCalls(toolCallsJson: string | null): AiToolCallInfo[] {
 
 async function send() {
     if (!prompt.value.trim()) return;
-    if (!props.conversationId) {
+    const conversationId = props.conversationId;
+    if (!conversationId) {
         pop.value.show('请先创建或选择一个对话', 'warning');
         return;
     }
     const userPrompt = prompt.value;
     prompt.value = '';
     appendUserMessage(userPrompt);
+    // 本接收循环绑定当前对话：之后的 chunk 消费与状态收尾都要求循环仍属于该对话
+    const abort = new AbortController();
+    activeStream = { conversationId, abort };
     loading.value = true;
     streaming.value = true;
-    currentSeq = 0;
     try {
-        await streamWithReconnect(userPrompt);
+        await streamWithReconnect(userPrompt, conversationId, abort);
     } catch (e) {
+        if (abort.signal.aborted) return; // 已切换对话：静默丢弃，不污染新对话
         pop.value.show('AI 请求失败', 'failed');
         if (e instanceof Error) {
             markAssistantFailed(e.message);
         }
         console.error(e);
     } finally {
-        loading.value = false;
-        streaming.value = false;
-        currentSeq = 0;
-        // 流结束，所有工具调用视为已完成
-        for (const m of messages.value) {
-            m.toolInUse = false;
+        // 只有本循环仍是当前接收流（未被切换对话中止）时才复位状态并通知父组件，
+        // 避免旧流的收尾污染新对话的 loading/streaming 状态
+        if (activeStream?.abort === abort) {
+            activeStream = undefined;
+            loading.value = false;
+            streaming.value = false;
+            // 流结束，所有工具调用视为已完成
+            for (const m of messages.value) {
+                m.toolInUse = false;
+            }
+            emit('sent');
         }
-        emit('sent');
     }
 }
 
-// 发送并带断线自动重连：首次 currentSeq=0 表示启动新生成；
+// 发送并带断线自动重连：首次 seq=0 表示启动新生成；
 // 重连时按已接收序号续传，若一个 chunk 都没收到过则用探测模式（resumeFromSeq=-1）
-// 订阅已有会话，避免重复启动生成
-async function streamWithReconnect(userPrompt: string) {
+// 订阅已有会话，避免重复启动生成。seq 是本生成流的局部状态，不与其他对话共享
+async function streamWithReconnect(userPrompt: string, conversationId: number, abort: AbortController) {
     const maxAttempts = 4; // 首次 + 3 次重连
+    let seq = 0; // 本生成流已接收的 chunk 序号（与服务端会话缓冲区的序号一致）
     for (let attempt = 1; ; attempt++) {
-        const resumeFromSeq = attempt === 1 ? 0 : (currentSeq > 0 ? currentSeq : -1);
+        const resumeFromSeq = attempt === 1 ? 0 : (seq > 0 ? seq : -1);
+        seq = Math.max(resumeFromSeq, 0);
         try {
-            const received = await fetchStreamSuggestions(userPrompt, resumeFromSeq);
+            const received = await fetchStreamSuggestions(userPrompt, resumeFromSeq,
+                conversationId, abort.signal, (chunk) => {
+                    if (!isStreamActive(conversationId, abort)) return;
+                    seq++;
+                    consumeChunk(chunk);
+                });
             if (attempt > 1 && received === 0) {
                 throw new Error('连接中断且无法恢复，请稍后重新发送');
             }
             return;
         } catch (e) {
+            if (abort.signal.aborted) return; // 已切换对话：静默退出
             if (attempt >= maxAttempts) throw e;
             pop.value.show('连接中断，正在尝试恢复…', 'warning');
             await new Promise(r => setTimeout(r, 3000));
@@ -217,31 +250,45 @@ async function streamWithReconnect(userPrompt: string) {
 async function resumeIfGenerating(conversationId: number) {
     const generating = await api.ai.chat.getGenerationStatus(conversationId);
     if (!generating) return;
+    if (conversationId !== props.conversationId) return; // 等待状态查询期间已切换对话
+    const abort = new AbortController();
+    activeStream = { conversationId, abort };
     loading.value = true;
     streaming.value = true;
     try {
-        await fetchStreamSuggestions('', -1);
+        await fetchStreamSuggestions('', -1, conversationId, abort.signal, (chunk) => {
+            if (!isStreamActive(conversationId, abort)) return;
+            consumeChunk(chunk);
+        });
     } catch (e) {
-        console.error(e);
-    } finally {
-        loading.value = false;
-        streaming.value = false;
-        for (const m of messages.value) {
-            m.toolInUse = false;
+        if (!abort.signal.aborted) {
+            console.error(e);
         }
-        // 以数据库中的持久化结果为准，替换恢复期间临时渲染的气泡
-        await loadMessages(conversationId);
+    } finally {
+        // 只有本循环仍是当前接收流时才复位状态并回写持久化消息，
+        // 避免切换对话后把新对话的消息列表替换成旧对话的
+        if (activeStream?.abort === abort) {
+            activeStream = undefined;
+            loading.value = false;
+            streaming.value = false;
+            for (const m of messages.value) {
+                m.toolInUse = false;
+            }
+            // 以数据库中的持久化结果为准，替换恢复期间临时渲染的气泡
+            await loadMessages(conversationId);
+        }
     }
 }
 
-// 返回本次连接收到的 chunk 数量（0 可用于识别"会话不存在"的探测结果）
-async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number): Promise<number> {
+// 返回本次连接收到的 chunk 数量（0 可用于识别"会话不存在"的探测结果）。
+// 每个 chunk 经 onChunk 回调交给调用方，由调用方判断是否仍属于当前对话
+async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number,
+    conversationId: number, signal: AbortSignal,
+    onChunk: (chunk: AiChatChunk) => void): Promise<number> {
     const url = new URL(`${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`, window.location.origin);
     url.searchParams.set('aiInstanceConfigId', props.aiInstanceConfigId.toString());
     url.searchParams.set('prompt', userPrompt);
-    if (props.conversationId) {
-        url.searchParams.set('conversationId', props.conversationId.toString());
-    }
+    url.searchParams.set('conversationId', conversationId.toString());
     if (props.currentWikiItemId) {
         url.searchParams.set('currentWikiItemId', props.currentWikiItemId.toString());
     }
@@ -253,7 +300,8 @@ async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number)
     const response = await fetch(url.toString(), {
         headers: {
             'Authorization': `Bearer ${token ?? ''}`
-        }
+        },
+        signal
     });
 
     if (!response.ok) {
@@ -271,8 +319,6 @@ async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number)
         throw new Error('无法读取响应流');
     }
 
-    // 续传/探测时与本流的起始序号对齐，之后每收到一个 chunk 递增
-    currentSeq = Math.max(resumeFromSeq, 0);
     let received = 0;
     const decoder = new TextDecoder();
     let buffer = '';
@@ -285,16 +331,14 @@ async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number)
         buffer = lines.pop() ?? '';
         for (const line of lines) {
             if (!line.trim()) continue;
-            consumeChunk(JSON.parse(line) as AiChatChunk);
+            onChunk(JSON.parse(line) as AiChatChunk);
             received++;
-            currentSeq++;
         }
     }
 
     if (buffer.trim()) {
-        consumeChunk(JSON.parse(buffer) as AiChatChunk);
+        onChunk(JSON.parse(buffer) as AiChatChunk);
         received++;
-        currentSeq++;
     }
     return received;
 }
