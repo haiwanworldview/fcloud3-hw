@@ -3,9 +3,11 @@ using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using FCloud3.Entities.Ai;
 using FCloud3.Repos.Ai;
+using FCloud3.Repos.Etc;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Identities;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenAI;
 using System.ClientModel;
@@ -21,8 +23,10 @@ namespace FCloud3.Services.Ai
         AiUsageService usageService,
         WikiItemRepo wikiItemRepo,
         AiConversationContextCache contextCache,
+        AiGenerationSessionManager sessionManager,
         IOperatingUserIdProvider userIdProvider,
-        ILogger<AiChatService> logger)
+        ILogger<AiChatService> logger,
+        IServiceScopeFactory? scopeFactory = null)
     {
         private readonly int _userId = userIdProvider.Get();
 
@@ -38,11 +42,320 @@ namespace FCloud3.Services.Ai
             "再按需用 get_wiki_paras 获取部分段落；较小的词条直接用 get_wiki_content 获取全文。";
 
         /// <summary>
-        /// 获取 AI 建议。conversationId 为 null 时不保存历史（无状态模式）。
+        /// 启动 AI 生成任务（fire-and-forget）：生成在后台运行，不随客户端断线而取消，
+        /// 结束后立即持久化消息并记录用量。调用方随后通过 <see cref="Subscribe"/> 订阅输出。
+        /// 仅支持有对话的持久化模式；同一对话已有生成进行中时返回 false。
+        /// </summary>
+        public bool StartGeneration(int aiInstanceConfigId, string userPrompt, int conversationId,
+            int currentWikiItemId, out string? errorMessage)
+        {
+            var config = configService.GetConfig(aiInstanceConfigId, out var configErr);
+            if (config is null)
+            {
+                errorMessage = configErr ?? "无法获取 AI 配置";
+                return false;
+            }
+            if (!config.Enabled || string.IsNullOrEmpty(config.ApiKey))
+            {
+                errorMessage = "AI 功能未启用或配置不完整";
+                return false;
+            }
+            var ext = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig);
+
+            // 检查AI实例日限额
+            if (ext.DailyTokenLimit > 0)
+            {
+                var todayUsage = usageService.GetConfigUsage(config.Id, DateTime.Now.Date);
+                if (todayUsage >= ext.DailyTokenLimit)
+                {
+                    errorMessage = "本AI实例今日用量已达上限，请联系管理员";
+                    return false;
+                }
+            }
+
+            // 检查AI实例月限额
+            if (ext.MonthlyTokenLimit > 0)
+            {
+                var monthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+                var monthUsage = usageService.GetConfigUsage(config.Id, monthStart);
+                if (monthUsage >= ext.MonthlyTokenLimit)
+                {
+                    errorMessage = "本AI实例本月用量已达上限，请联系管理员";
+                    return false;
+                }
+            }
+
+            var systemPrompt = fixedInitPrompt;
+            if (!string.IsNullOrWhiteSpace(ext.SystemPrompt))
+                systemPrompt += "以下为用户提供的初始化prompt：" + ext.SystemPrompt;
+
+            var conv = conversationRepo.GetById(conversationId);
+            if (conv is null || conv.UserId != _userId || conv.AiInstanceConfigId != aiInstanceConfigId)
+            {
+                errorMessage = "对话不存在或无权限访问";
+                return false;
+            }
+            var effectiveModelName = conv.ModelName ?? ext.DefaultModelName;
+            var history = messageRepo.GetByConversationId(conversationId);
+            if (ext.MaxContextMessages > 0 && history.Count >= ext.MaxContextMessages)
+            {
+                errorMessage = $"本对话已达到消息数上限（{ext.MaxContextMessages}条），请新建对话继续";
+                return false;
+            }
+
+            // 优先复用上一轮实际发送给供应商的完整上下文（问题清单 15），
+            // 未命中或已失效（漂移）时回退为 DB 纯文本回放
+            var messages = new List<ChatMessage>();
+            if (effectiveModelName is not null &&
+                contextCache.TryGet(conversationId, effectiveModelName, systemPrompt,
+                    ext.ApiBaseUrl ?? "", history.Count, out var cached) && cached is not null)
+            {
+                messages.AddRange(cached);
+                logger.LogDebug("对话 {ConversationId} 命中上下文缓存，复用 {Count} 条消息",
+                    conversationId, cached.Count);
+            }
+            else
+            {
+                messages.Add(new ChatMessage(ChatRole.System, systemPrompt));
+                foreach (var h in history)
+                {
+                    // 空消息（如未产生任何文本的失败回复）在上下文中是非法的，跳过
+                    if (string.IsNullOrWhiteSpace(h.Content))
+                        continue;
+                    messages.Add(ConvertToChatMessage(h));
+                }
+            }
+
+            if (string.IsNullOrEmpty(effectiveModelName))
+            {
+                errorMessage = "模型名称未设置";
+                return false;
+            }
+
+            // 本轮流式正常结束后，捕获器会把完整上下文写回缓存；
+            // +2 为本轮将保存的用户消息与 AI 回复，供下一轮做漂移校验
+            var contextCapture = new ConversationContextCapture(contextCache, conversationId,
+                effectiveModelName, systemPrompt, ext.ApiBaseUrl ?? "", history.Count + 2, logger);
+
+            // 构建 OpenAI 兼容端点的聊天客户端
+            IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
+
+            // 如果有当前词条编辑上下文，注入词条内容
+            if (currentWikiItemId > 0)
+            {
+                var currentWikiPathName = GetWikiPathNameById(currentWikiItemId);
+                if (currentWikiPathName is not null)
+                {
+                    var content = toolService.GetWikiContent(currentWikiPathName);
+                    if (content is not null)
+                    {
+                        messages.Add(new ChatMessage(ChatRole.User,
+                            $"当前正在编辑的词条内容：\n```\n{content}\n```"));
+                    }
+                }
+            }
+
+            messages.Add(new ChatMessage(ChatRole.User, userPrompt));
+
+            var session = sessionManager.TryStart(conversationId, _userId);
+            if (session is null)
+            {
+                errorMessage = "该对话已有生成任务进行中，请等待完成";
+                return false;
+            }
+
+            var configId = config.Id;
+            var userId = _userId;
+            var modelName = effectiveModelName;
+            _ = Task.Run(async () =>
+            {
+                var stopwatch = Stopwatch.StartNew();
+                IServiceScope? bgScope = null;
+                // 后台任务没有 HttpContext：推送环境用户 Id，使后台作用域解析出的服务拿到正确身份
+                using var ambient = AmbientUserIdContext.Push(userId);
+                try
+                {
+                    // 后台任务生命周期独立于 HTTP 请求：工具调用与持久化需要请求结束后仍可用的服务，
+                    // 故从独立作用域解析（scopeFactory 为 null 的测试场景直接复用当前实例）
+                    bgScope = scopeFactory?.CreateScope();
+                    var bgToolService = bgScope?.ServiceProvider.GetService<AiToolService>() ?? toolService;
+
+                    var options = new ChatOptions
+                    {
+                        ModelId = modelName,
+                        Tools =
+                        [
+                            AIFunctionFactory.Create(bgToolService.GetWikiContent, name: "get_wiki_content"),
+                            AIFunctionFactory.Create(bgToolService.GetWikiParaList, name: "get_wiki_para_list"),
+                            AIFunctionFactory.Create(bgToolService.GetWikiParas, name: "get_wiki_paras"),
+                            AIFunctionFactory.Create(bgToolService.SearchWiki, name: "search_wiki",
+                                description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）")
+                        ]
+                    };
+
+                    // 启用工具调用中间件；内侧再包一层供应商兼容性修正 + 上下文捕获中间件
+                    // （修正见 PrepareMessagesForProvider / 问题清单 14，捕获见 ConversationContextCapture / 问题清单 15）
+                    var client = chatClient.AsBuilder()
+                        .UseFunctionInvocation()
+                        .Use(
+                            (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
+                                next.GetResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct),
+                            (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
+                                contextCapture.ProcessStreaming(msgs, opts, next, ct))
+                        .Build();
+
+                    // 关键：不使用请求的 CancellationToken，客户端断线不影响生成
+                    await foreach (var update in client.GetStreamingResponseAsync(
+                        messages, options, CancellationToken.None))
+                    {
+                        session.AppendText(update.Text ?? "");
+                        if (update.FinishReason is not null)
+                            session.SetFinishReason(update.FinishReason.ToString());
+                        if (update.Contents is not null)
+                        {
+                            foreach (var content in update.Contents)
+                            {
+                                if (content is FunctionCallContent fc && !string.IsNullOrEmpty(fc.Name))
+                                {
+                                    var args = fc.Arguments is not null
+                                        ? System.Text.Json.JsonSerializer.Serialize(fc.Arguments)
+                                        : "";
+                                    session.AddToolCall(fc.Name, args);
+                                }
+                            }
+                        }
+                        var toolCalls = session.ToolCallsSnapshot();
+                        session.AppendChunk(new AiChatChunk(update.Text ?? "",
+                            toolCalls.Count > 0 ? toolCalls : null));
+                    }
+                    session.MarkSucceeded();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "对话 {ConversationId} 的 AI 生成后台任务失败", conversationId);
+                    session.AppendChunk(new AiChatChunk("", null, ex.Message));
+                    session.MarkFailed(ex.Message);
+                }
+                finally
+                {
+                    stopwatch.Stop();
+                    var durationMs = (int)stopwatch.ElapsedMilliseconds;
+                    // 持久化与用量记录：客户端是否看完不影响执行
+                    var sp = bgScope?.ServiceProvider;
+                    var msgRepo = sp?.GetService<AiMessageRepo>() ?? messageRepo;
+                    var convRepo = sp?.GetService<AiConversationRepo>() ?? conversationRepo;
+                    var usageRec = sp?.GetService<AiUsageRecorder>() ?? usageRecorder;
+                    var fullResponse = session.FullResponse;
+                    var toolCalls = session.ToolCallsSnapshot();
+                    var toolCallsJson = toolCalls.Count > 0
+                        ? System.Text.Json.JsonSerializer.Serialize(toolCalls)
+                        : null;
+                    var inputTokenCount = AiUsageRecorder.EstimateTokens(messages);
+                    var outputTokenCount = EstimateOutputTokens(fullResponse);
+                    var promptSummary = userPrompt[..Math.Min(100, userPrompt.Length)];
+                    if (session.Success)
+                    {
+                        if (!SaveMessages(msgRepo, convRepo, conversationId, userPrompt, fullResponse,
+                            modelName, AiMessageStatus.Received, null, durationMs,
+                            session.FinishReason, inputTokenCount, outputTokenCount, toolCallsJson))
+                        {
+                            session.AppendChunk(new AiChatChunk("保存消息失败，可能是内容过长"));
+                        }
+                        else
+                        {
+                            // 记录用量（流式无 Usage，使用本地估算）
+                            usageRec.RecordWithFallback(userId, configId, modelName, messages,
+                                fullResponse, true, promptSummary, currentWikiItemId, conversationId,
+                                null, durationMs);
+                        }
+                    }
+                    else
+                    {
+                        SaveMessages(msgRepo, convRepo, conversationId, userPrompt, fullResponse,
+                            modelName, AiMessageStatus.Failed, session.ErrorMessage, durationMs,
+                            session.FinishReason, inputTokenCount, outputTokenCount, toolCallsJson);
+                        usageRec.RecordWithFallback(userId, configId, modelName, messages,
+                            fullResponse, false, promptSummary, currentWikiItemId, conversationId,
+                            null, durationMs);
+                    }
+                    session.Complete();
+                    bgScope?.Dispose();
+                }
+            });
+
+            errorMessage = null;
+            return true;
+        }
+
+        /// <summary>
+        /// 订阅指定对话的生成流，支持断线重连：先补发 fromSeq 之后已生成的 chunk，再持续接收新 chunk。
+        /// 客户端断线（ct 取消）只结束订阅，不影响后台生成。
+        /// probe 为 true 时（页面加载后静默恢复），会话不存在或已完成时不产生任何输出。
+        /// </summary>
+        public async IAsyncEnumerable<AiChatChunk> Subscribe(int conversationId, int fromSeq,
+            bool probe, [EnumeratorCancellation] CancellationToken ct)
+        {
+            var session = sessionManager.Get(conversationId);
+            if (session is null || session.OwnerUserId != _userId)
+            {
+                if (!probe)
+                    yield return new AiChatChunk("生成会话不存在或已过期");
+                yield break;
+            }
+            // 已完成的会话结果已持久化，静默恢复时直接结束，由前端改为加载持久化消息
+            if (probe && session.IsCompleted)
+                yield break;
+            while (true)
+            {
+                var pending = session.ReadAfter(fromSeq, out var waitForNew);
+                foreach (var (seq, chunk) in pending)
+                {
+                    fromSeq = seq;
+                    yield return chunk;
+                }
+                if (waitForNew is null)
+                {
+                    if (pending.Count == 0)
+                        yield break;
+                    continue;
+                }
+                try
+                {
+                    await waitForNew.WaitAsync(ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    // 客户端断线：仅结束本次订阅，后台生成继续
+                    yield break;
+                }
+            }
+        }
+
+        /// <summary>对话是否有正在进行中的生成任务（含权限校验），用于页面加载后决定是否恢复流式接收</summary>
+        public bool IsGenerating(int conversationId, out string? errmsg)
+        {
+            var conv = conversationRepo.GetById(conversationId);
+            if (conv is null)
+            {
+                errmsg = "对话不存在";
+                return false;
+            }
+            if (conv.UserId != _userId)
+            {
+                errmsg = "无权查看该对话";
+                return false;
+            }
+            errmsg = null;
+            return sessionManager.Get(conversationId) is { IsCompleted: false };
+        }
+
+        /// <summary>
+        /// 获取 AI 建议（无状态模式）：不保存历史、不支持断线重连，生成随请求取消而中止。
+        /// 有对话的持久化模式请使用 <see cref="StartGeneration"/> + <see cref="Subscribe"/>。
         /// </summary>
         public async IAsyncEnumerable<AiChatChunk> GetSuggestions(
-            int aiInstanceConfigId, string userPrompt, int? conversationId,
-            int currentWikiItemId, [EnumeratorCancellation] CancellationToken ct)
+            int aiInstanceConfigId, string userPrompt, int currentWikiItemId,
+            [EnumeratorCancellation] CancellationToken ct)
         {
             var config = configService.GetConfig(aiInstanceConfigId, out var errmsg);
             if (config is null)
@@ -50,7 +363,7 @@ namespace FCloud3.Services.Ai
                 yield return new AiChatChunk(errmsg ?? "无法获取 AI 配置");
                 yield break;
             }
-            if (config is null || !config.Enabled || string.IsNullOrEmpty(config.ApiKey))
+            if (!config.Enabled || string.IsNullOrEmpty(config.ApiKey))
             {
                 yield return new AiChatChunk("AI 功能未启用或配置不完整");
                 yield break;
@@ -81,66 +394,10 @@ namespace FCloud3.Services.Ai
             }
 
             var systemPrompt = fixedInitPrompt;
-            // 构建消息列表
             if (!string.IsNullOrWhiteSpace(ext.SystemPrompt))
-            {
                 systemPrompt += "以下为用户提供的初始化prompt：" + ext.SystemPrompt;
-            }
-            var messages = new List<ChatMessage>();
 
-            string? effectiveModelName = ext.DefaultModelName;
-
-            // 加载对话历史（如果有）
-            List<AiMessage> history = [];
-            ConversationContextCapture? contextCapture = null;
-            if (conversationId.HasValue)
-            {
-                var conv = conversationRepo.GetById(conversationId.Value);
-                if (conv is null || conv.UserId != _userId || conv.AiInstanceConfigId != aiInstanceConfigId)
-                {
-                    yield return new AiChatChunk("对话不存在或无权限访问");
-                    yield break;
-                }
-                effectiveModelName = conv.ModelName ?? ext.DefaultModelName;
-                history = messageRepo.GetByConversationId(conversationId.Value);
-                if (ext.MaxContextMessages > 0 && history.Count >= ext.MaxContextMessages)
-                {
-                    yield return new AiChatChunk($"本对话已达到消息数上限（{ext.MaxContextMessages}条），请新建对话继续");
-                    yield break;
-                }
-
-                // 优先复用上一轮实际发送给供应商的完整上下文（问题清单 15），
-                // 未命中或已失效（漂移）时回退为 DB 纯文本回放
-                if (effectiveModelName is not null &&
-                    contextCache.TryGet(conversationId.Value, effectiveModelName, systemPrompt,
-                        ext.ApiBaseUrl ?? "", history.Count, out var cached) && cached is not null)
-                {
-                    messages.AddRange(cached);
-                    logger.LogDebug("对话 {ConversationId} 命中上下文缓存，复用 {Count} 条消息",
-                        conversationId.Value, cached.Count);
-                }
-                else
-                {
-                    messages.Add(new ChatMessage(ChatRole.System, systemPrompt));
-                    foreach (var h in history)
-                    {
-                        // 空消息（如未产生任何文本的失败回复）在上下文中是非法的，跳过
-                        if (string.IsNullOrWhiteSpace(h.Content))
-                            continue;
-                        messages.Add(ConvertToChatMessage(h));
-                    }
-                }
-
-                // 本轮流式正常结束后，捕获器会把完整上下文写回缓存；
-                // +2 为本轮将保存的用户消息与 AI 回复，供下一轮做漂移校验
-                contextCapture = new(contextCache, conversationId.Value, effectiveModelName ?? "",
-                    systemPrompt, ext.ApiBaseUrl ?? "", history.Count + 2, logger);
-            }
-            else
-            {
-                messages.Add(new ChatMessage(ChatRole.System, systemPrompt));
-            }
-
+            var effectiveModelName = ext.DefaultModelName;
             if (string.IsNullOrEmpty(effectiveModelName))
             {
                 yield return new AiChatChunk("模型名称未设置");
@@ -150,13 +407,15 @@ namespace FCloud3.Services.Ai
             // 构建 OpenAI 兼容端点的聊天客户端
             IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
 
+            var messages = new List<ChatMessage>
+            {
+                new(ChatRole.System, systemPrompt)
+            };
+
             // 如果有当前词条编辑上下文，注入词条内容
-            string? currentWikiPathName = null;
             if (currentWikiItemId > 0)
             {
-                // TODO: 需要通过 WikiItemRepo 根据 Id 获取 pathName
-                // 临时保留 pathName 用于工具调用，不在数据库中存储
-                currentWikiPathName = GetWikiPathNameById(currentWikiItemId);
+                var currentWikiPathName = GetWikiPathNameById(currentWikiItemId);
                 if (currentWikiPathName is not null)
                 {
                     var content = toolService.GetWikiContent(currentWikiPathName);
@@ -184,17 +443,15 @@ namespace FCloud3.Services.Ai
                 ]
             };
 
-            // 启用工具调用中间件；内侧再包一层供应商兼容性修正 + 上下文捕获中间件
-            // （修正见 PrepareMessagesForProvider / 问题清单 14，捕获见 ConversationContextCapture / 问题清单 15）
+            // 启用工具调用中间件；内侧再包一层供应商兼容性修正
+            // （修正见 PrepareMessagesForProvider / 问题清单 14）
             chatClient = chatClient.AsBuilder()
                 .UseFunctionInvocation()
                 .Use(
                     (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
                         next.GetResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct),
                     (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
-                        contextCapture is not null
-                            ? contextCapture.ProcessStreaming(msgs, opts, next, ct)
-                            : next.GetStreamingResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct))
+                        next.GetStreamingResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct))
                 .Build();
 
             var streamingContext = new StreamingContext();
@@ -255,45 +512,11 @@ namespace FCloud3.Services.Ai
                 yield return chunk;
             }
 
-            if (!streamingContext.Success)
-            {
-                if (conversationId.HasValue)
-                {
-                    var toolCallsJson = streamingContext.ToolCalls.Count > 0
-                        ? System.Text.Json.JsonSerializer.Serialize(streamingContext.ToolCalls)
-                        : null;
-                    SaveMessages(conversationId.Value, userPrompt, streamingContext.FullResponse,
-                        effectiveModelName, AiMessageStatus.Failed, streamingContext.ErrorMessage,
-                        streamingContext.DurationMs, streamingContext.FinishReason,
-                        streamingContext.InputTokenCount, streamingContext.OutputTokenCount, toolCallsJson);
-                }
-                usageRecorder.RecordWithFallback(_userId, config.Id, effectiveModelName,
-                    messages, streamingContext.FullResponse, false, userPrompt[..Math.Min(100, userPrompt.Length)],
-                    currentWikiItemId, conversationId, null, streamingContext.DurationMs);
-                yield break;
-            }
-
-            // 保存消息到数据库（如果有 conversationId）
-            if (conversationId.HasValue)
-            {
-                var toolCallsJson = streamingContext.ToolCalls.Count > 0
-                    ? System.Text.Json.JsonSerializer.Serialize(streamingContext.ToolCalls)
-                    : null;
-                if (!SaveMessages(conversationId.Value, userPrompt, streamingContext.FullResponse,
-                    effectiveModelName, AiMessageStatus.Received, null,
-                    streamingContext.DurationMs, streamingContext.FinishReason,
-                    streamingContext.InputTokenCount, streamingContext.OutputTokenCount, toolCallsJson))
-                {
-                    yield return new AiChatChunk("保存消息失败，可能是内容过长");
-                    yield break;
-                }
-            }
-
             // 记录用量（流式无 Usage，使用本地估算）
             var promptSummary = userPrompt[..Math.Min(100, userPrompt.Length)];
             usageRecorder.RecordWithFallback(_userId, config.Id, effectiveModelName,
-                messages, streamingContext.FullResponse, true, promptSummary, currentWikiItemId,
-                conversationId, null, streamingContext.DurationMs);
+                messages, streamingContext.FullResponse, streamingContext.Success, promptSummary,
+                currentWikiItemId, null, null, streamingContext.DurationMs);
         }
 
         /// <summary>创建新对话</summary>
@@ -499,11 +722,12 @@ namespace FCloud3.Services.Ai
             return new ChatMessage(role, msg.Content ?? "");
         }
 
-        private bool SaveMessages(int conversationId, string userPrompt, string aiResponse,
+        private static bool SaveMessages(AiMessageRepo msgRepo, AiConversationRepo convRepo,
+            int conversationId, string userPrompt, string aiResponse,
             string modelName, AiMessageStatus aiStatus, string? errorMessage, int durationMs, string? finishReason,
             int inputTokenCount, int outputTokenCount, string? toolCallsJson = null)
         {
-            var baseOrder = messageRepo.GetMaxOrder(conversationId);
+            var baseOrder = msgRepo.GetMaxOrder(conversationId);
             var addedCount = 0;
 
             // 保存用户消息
@@ -513,7 +737,7 @@ namespace FCloud3.Services.Ai
                 InputTokenCount = inputTokenCount,
                 OutputTokenCount = 0
             };
-            if (!messageRepo.TryAddMessage(new AiMessage
+            if (!msgRepo.TryAddMessage(new AiMessage
             {
                 ConversationId = conversationId,
                 Role = AiMessageRole.User,
@@ -535,7 +759,7 @@ namespace FCloud3.Services.Ai
                 InputTokenCount = 0,
                 OutputTokenCount = outputTokenCount
             };
-            if (!messageRepo.TryAddMessage(new AiMessage
+            if (!msgRepo.TryAddMessage(new AiMessage
             {
                 ConversationId = conversationId,
                 Role = AiMessageRole.Assistant,
@@ -550,14 +774,14 @@ namespace FCloud3.Services.Ai
 
             // 更新对话消息数和更新时间；标题为空时以首条用户消息生成标题：
             // 29 字符及以下直接取用，30 字符及以上截取前 29 字符并补省略号（共 32 字符）
-            var conv = conversationRepo.Existing.First(x => x.Id == conversationId);
+            var conv = convRepo.Existing.First(x => x.Id == conversationId);
             conv.MessageCount += addedCount;
             if (string.IsNullOrWhiteSpace(conv.Title))
             {
                 var trimmed = userPrompt.Trim();
                 conv.Title = trimmed.Length <= 29 ? trimmed : trimmed[..29] + "...";
             }
-            return conversationRepo.TryUpdateConversation(conv, out _);
+            return convRepo.TryUpdateConversation(conv, out _);
         }
 
         private static int EstimateOutputTokens(string text)

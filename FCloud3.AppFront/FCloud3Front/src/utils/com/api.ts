@@ -1493,6 +1493,17 @@ export class Api{
                 }
                 return []
             },
+            getGenerationStatus: async(conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetGenerationStatus",
+                    "get",
+                    { conversationId }
+                )
+                if(resp.success){
+                    return (resp.data as {isGenerating:boolean}).isGenerating
+                }
+                return false
+            },
             renameConversation: async(conversationId:number, title:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/AiChat/RenameConversation",

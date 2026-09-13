@@ -57,7 +57,6 @@ namespace FCloud3.Services.Test.Ai
                 textSectionRepo,
                 fileItemRepo,
                 quickSearchService,
-                new AiConversationRepo(_ctx, _userIdProvider),
                 _userIdProvider,
                 new FakeLogger<AiToolService>());
 

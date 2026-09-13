@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace FCloud3.Services.Ai
 {
     /// <summary>
-    /// 单次 GetSuggestions 调用的上下文捕获器（问题清单 15）：作为流式中间件挂在
+    /// 单轮 AI 生成（<see cref="AiChatService.StartGeneration"/>）的上下文捕获器（问题清单 15）：作为流式中间件挂在
     /// UseFunctionInvocation 内侧，能观察到工具调用循环中每次实际发出的请求。
     /// 当某次响应以最终答复（非工具调用）正常结束时，把"请求消息 + 响应消息"
     /// 完整写入 <see cref="AiConversationContextCache"/>，供下一轮直接复用。

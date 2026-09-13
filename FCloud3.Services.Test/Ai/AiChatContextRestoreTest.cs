@@ -15,8 +15,8 @@ using Microsoft.Extensions.Logging;
 namespace FCloud3.Services.Test.Ai
 {
     /// <summary>
-    /// 验证 <see cref="AiChatService.GetSuggestions"/> 的上下文还原组装逻辑（问题清单 15）：
-    /// 缓存命中时用上一轮完整消息序列（含工具调用/工具结果/思考内容）作为前缀，
+    /// 验证 <see cref="AiChatService.StartGeneration"/> + <see cref="AiChatService.Subscribe"/>
+    /// 的上下文还原组装逻辑（问题清单 15）：缓存命中时用上一轮完整消息序列（含工具调用/工具结果/思考内容）作为前缀，
     /// 未命中或漂移时回退为 DB 纯文本回放。
     /// </summary>
     [TestClass]
@@ -62,12 +62,14 @@ namespace FCloud3.Services.Test.Ai
             AiUsageService usageService,
             WikiItemRepo wikiItemRepo,
             AiConversationContextCache contextCache,
+            AiGenerationSessionManager sessionManager,
             IOperatingUserIdProvider userIdProvider,
             ILogger<AiChatService> logger,
             Queue<List<ChatResponseUpdate>> script,
             List<List<ChatMessage>> received)
             : AiChatService(configService, toolService, conversationRepo, messageRepo,
-                usageRecorder, usageService, wikiItemRepo, contextCache, userIdProvider, logger)
+                usageRecorder, usageService, wikiItemRepo, contextCache, sessionManager,
+                userIdProvider, logger)
         {
             protected override IChatClient CreateChatClient(string apiKey, string apiBaseUrl, string modelName)
                 => new ScriptedClient(script, received);
@@ -148,13 +150,17 @@ namespace FCloud3.Services.Test.Ai
                 _provider.Get<AiUsageService>(),
                 _provider.Get<WikiItemRepo>(),
                 _cache,
+                _provider.Get<AiGenerationSessionManager>(),
                 _provider.Get<StubUserIdProvider>(),
                 new FakeLogger<AiChatService>(),
                 script, received);
 
-        private async Task DrainAsync(IAsyncEnumerable<AiChatChunk> stream)
+        /// <summary>启动一轮生成并排干订阅流（断言启动成功且流中无错误 chunk）</summary>
+        private async Task StartAndDrainAsync(TestableAiChatService svc, string prompt)
         {
-            await foreach (var chunk in stream)
+            Assert.IsTrue(svc.StartGeneration(_configId, prompt, _conversationId, 0, out var startErr),
+                $"启动生成失败：{startErr}");
+            await foreach (var chunk in svc.Subscribe(_conversationId, 0, false, CancellationToken.None))
                 Assert.IsNull(chunk.Error, $"流式响应不应出错：{chunk.Error}");
         }
 
@@ -184,7 +190,7 @@ namespace FCloud3.Services.Test.Ai
             List<List<ChatMessage>> received = [];
             var svc = CreateService(script, received);
 
-            await DrainAsync(svc.GetSuggestions(_configId, "问题2", _conversationId, 0, CancellationToken.None));
+            await StartAndDrainAsync(svc, "问题2");
 
             Assert.AreEqual(1, received.Count, "无工具调用时应只有一次请求");
             var messages = received[0];
@@ -227,13 +233,13 @@ namespace FCloud3.Services.Test.Ai
             List<List<ChatMessage>> received = [];
             var svc = CreateService(script, received);
 
-            await DrainAsync(svc.GetSuggestions(_configId, "查一下a词条", _conversationId, 0, CancellationToken.None));
+            await StartAndDrainAsync(svc, "查一下a词条");
             Assert.AreEqual(2, received.Count, "工具调用循环应有两次请求");
 
             // 第二轮：应命中缓存，以"完整序列 + 新用户消息"发出
             script.Enqueue([new ChatResponseUpdate(ChatRole.Assistant, "第二轮答复")
                 { FinishReason = ChatFinishReason.Stop }]);
-            await DrainAsync(svc.GetSuggestions(_configId, "再讲讲", _conversationId, 0, CancellationToken.None));
+            await StartAndDrainAsync(svc, "再讲讲");
 
             Assert.AreEqual(3, received.Count);
             var messages = received[2];
@@ -274,7 +280,7 @@ namespace FCloud3.Services.Test.Ai
             List<List<ChatMessage>> received = [];
             var svc = CreateService(script, received);
 
-            await DrainAsync(svc.GetSuggestions(_configId, "问题1", _conversationId, 0, CancellationToken.None));
+            await StartAndDrainAsync(svc, "问题1");
             Assert.AreEqual(1, received.Count);
 
             // 模拟消息缺失（保存失败/被删除）：DB 计数与缓存期望不符，缓存应失效
@@ -284,7 +290,7 @@ namespace FCloud3.Services.Test.Ai
 
             script.Enqueue([new ChatResponseUpdate(ChatRole.Assistant, "答复2")
                 { FinishReason = ChatFinishReason.Stop }]);
-            await DrainAsync(svc.GetSuggestions(_configId, "问题2", _conversationId, 0, CancellationToken.None));
+            await StartAndDrainAsync(svc, "问题2");
 
             Assert.AreEqual(2, received.Count);
             var messages = received[1];

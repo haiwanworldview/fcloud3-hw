@@ -475,6 +475,7 @@ defineExpose({ loadConversations, openCreateDialog });
         position: sticky;
         top: 0;
         background: #fff;
+        z-index: 1;
         &:hover {
             color: #333;
         }

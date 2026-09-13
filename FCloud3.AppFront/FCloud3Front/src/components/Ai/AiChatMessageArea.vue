@@ -46,6 +46,10 @@ const streaming = ref(false);
 const messagesEndRef = ref<HTMLDivElement>();
 const messagesContainerRef = ref<HTMLDivElement>();
 
+// 断线重连：记录当前生成流已接收的 chunk 序号（与服务端会话缓冲区的序号一致），
+// 网络中断后按该序号续传；0 表示没有进行中的流
+let currentSeq = 0;
+
 const displayTitle = computed(() => props.conversationTitle || '新对话');
 
 // 窄屏（对话列表折叠进侧栏）时，在无对话提示下方显示“新对话”按钮
@@ -84,9 +88,11 @@ watch(() => props.conversationId, async (id, oldId) => {
         draftStore.setDraft(oldId, prompt.value);
     }
     prompt.value = id ? draftStore.getDraft(id) : '';
+    currentSeq = 0;
     if (id) {
         if (!props.ready) return;
         await loadMessages(id);
+        await resumeIfGenerating(id);
     } else {
         messages.value = [];
     }
@@ -165,8 +171,9 @@ async function send() {
     appendUserMessage(userPrompt);
     loading.value = true;
     streaming.value = true;
+    currentSeq = 0;
     try {
-        await fetchStreamSuggestions(userPrompt);
+        await streamWithReconnect(userPrompt);
     } catch (e) {
         pop.value.show('AI 请求失败', 'failed');
         if (e instanceof Error) {
@@ -176,6 +183,7 @@ async function send() {
     } finally {
         loading.value = false;
         streaming.value = false;
+        currentSeq = 0;
         // 流结束，所有工具调用视为已完成
         for (const m of messages.value) {
             m.toolInUse = false;
@@ -184,7 +192,50 @@ async function send() {
     }
 }
 
-async function fetchStreamSuggestions(userPrompt: string) {
+// 发送并带断线自动重连：首次 currentSeq=0 表示启动新生成；
+// 重连时按已接收序号续传，若一个 chunk 都没收到过则用探测模式（resumeFromSeq=-1）
+// 订阅已有会话，避免重复启动生成
+async function streamWithReconnect(userPrompt: string) {
+    const maxAttempts = 4; // 首次 + 3 次重连
+    for (let attempt = 1; ; attempt++) {
+        const resumeFromSeq = attempt === 1 ? 0 : (currentSeq > 0 ? currentSeq : -1);
+        try {
+            const received = await fetchStreamSuggestions(userPrompt, resumeFromSeq);
+            if (attempt > 1 && received === 0) {
+                throw new Error('连接中断且无法恢复，请稍后重新发送');
+            }
+            return;
+        } catch (e) {
+            if (attempt >= maxAttempts) throw e;
+            pop.value.show('连接中断，正在尝试恢复…', 'warning');
+            await new Promise(r => setTimeout(r, 3000));
+        }
+    }
+}
+
+// 进入已有对话时：若有进行中的生成（例如刷新/重开页面前发起的），恢复流式接收
+async function resumeIfGenerating(conversationId: number) {
+    const generating = await api.ai.chat.getGenerationStatus(conversationId);
+    if (!generating) return;
+    loading.value = true;
+    streaming.value = true;
+    try {
+        await fetchStreamSuggestions('', -1);
+    } catch (e) {
+        console.error(e);
+    } finally {
+        loading.value = false;
+        streaming.value = false;
+        for (const m of messages.value) {
+            m.toolInUse = false;
+        }
+        // 以数据库中的持久化结果为准，替换恢复期间临时渲染的气泡
+        await loadMessages(conversationId);
+    }
+}
+
+// 返回本次连接收到的 chunk 数量（0 可用于识别"会话不存在"的探测结果）
+async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number): Promise<number> {
     const url = new URL(`${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`, window.location.origin);
     url.searchParams.set('aiInstanceConfigId', props.aiInstanceConfigId.toString());
     url.searchParams.set('prompt', userPrompt);
@@ -193,6 +244,9 @@ async function fetchStreamSuggestions(userPrompt: string) {
     }
     if (props.currentWikiItemId) {
         url.searchParams.set('currentWikiItemId', props.currentWikiItemId.toString());
+    }
+    if (resumeFromSeq !== 0) {
+        url.searchParams.set('resumeFromSeq', resumeFromSeq.toString());
     }
 
     const token = localStorage.getItem('fcloudAuthToken');
@@ -217,6 +271,9 @@ async function fetchStreamSuggestions(userPrompt: string) {
         throw new Error('无法读取响应流');
     }
 
+    // 续传/探测时与本流的起始序号对齐，之后每收到一个 chunk 递增
+    currentSeq = Math.max(resumeFromSeq, 0);
+    let received = 0;
     const decoder = new TextDecoder();
     let buffer = '';
 
@@ -229,12 +286,17 @@ async function fetchStreamSuggestions(userPrompt: string) {
         for (const line of lines) {
             if (!line.trim()) continue;
             consumeChunk(JSON.parse(line) as AiChatChunk);
+            received++;
+            currentSeq++;
         }
     }
 
     if (buffer.trim()) {
         consumeChunk(JSON.parse(buffer) as AiChatChunk);
+        received++;
+        currentSeq++;
     }
+    return received;
 }
 
 function consumeChunk(chunk: AiChatChunk) {
