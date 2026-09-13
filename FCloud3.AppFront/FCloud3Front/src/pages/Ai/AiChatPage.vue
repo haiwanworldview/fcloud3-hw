@@ -126,7 +126,8 @@ function refreshConversations() {
     convListRef.value?.loadConversations();
 }
 
-// 发送完成后：刷新列表并从结果中同步当前对话的标题（首次发送后后端自动生成标题）
+// 生成流开始（started）与发送完成（sent）时：刷新列表并从结果中同步当前对话的标题
+//（用户消息落库时后端立即生成标题，started 使其立刻显示，无需等待流结束）
 async function onSent() {
     const list = await convListRef.value?.loadConversations();
     const cur = currentConversation.value;
@@ -186,6 +187,7 @@ function onRenamed(title: string) {
                 :conversationTitle="currentConversation?.Title ?? undefined"
                 :ready="ready"
                 @sent="onSent"
+                @started="onSent"
                 @renamed="onRenamed"
                 @create="onCreateClick"
             >

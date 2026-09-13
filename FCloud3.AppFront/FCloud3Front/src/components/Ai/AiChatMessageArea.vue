@@ -24,6 +24,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     (e: 'sent'): void;
+    /** 生成流开始（首个 chunk 到达）：此时用户消息与对话标题已落库，父组件可刷新列表与标题 */
+    (e: 'started'): void;
     (e: 'renamed', title: string): void;
     (e: 'create'): void;
 }>();
@@ -130,7 +132,7 @@ watch(messages, () => {
 function isNearBottom(): boolean {
     const el = messagesContainerRef.value;
     if (!el) return true;
-    return el.scrollHeight - el.scrollTop - el.clientHeight <= 10;
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= 50;
 }
 
 function scrollToBottom() {
@@ -193,7 +195,8 @@ async function send() {
     loading.value = true;
     streaming.value = true;
     try {
-        await streamWithReconnect(userPrompt, conversationId, abort);
+        // 首个 chunk 到达时通知父组件：此时用户消息与自动生成的标题已落库，可立即刷新
+        await streamWithReconnect(userPrompt, conversationId, abort, () => emit('started'));
     } catch (e) {
         if (abort.signal.aborted) return; // 已切换对话：静默丢弃，不污染新对话
         pop.value.show('AI 请求失败', 'failed');
@@ -220,9 +223,11 @@ async function send() {
 // 发送并带断线自动重连：首次 seq=0 表示启动新生成；
 // 重连时按已接收序号续传，若一个 chunk 都没收到过则用探测模式（resumeFromSeq=-1）
 // 订阅已有会话，避免重复启动生成。seq 是本生成流的局部状态，不与其他对话共享
-async function streamWithReconnect(userPrompt: string, conversationId: number, abort: AbortController) {
+async function streamWithReconnect(userPrompt: string, conversationId: number, abort: AbortController,
+    onFirstChunk?: () => void) {
     const maxAttempts = 4; // 首次 + 3 次重连
     let seq = 0; // 本生成流已接收的 chunk 序号（与服务端会话缓冲区的序号一致）
+    let firstChunkNotified = false;
     for (let attempt = 1; ; attempt++) {
         const resumeFromSeq = attempt === 1 ? 0 : (seq > 0 ? seq : -1);
         seq = Math.max(resumeFromSeq, 0);
@@ -230,6 +235,10 @@ async function streamWithReconnect(userPrompt: string, conversationId: number, a
             const received = await fetchStreamSuggestions(userPrompt, resumeFromSeq,
                 conversationId, abort.signal, (chunk) => {
                     if (!isStreamActive(conversationId, abort)) return;
+                    if (!firstChunkNotified) {
+                        firstChunkNotified = true;
+                        onFirstChunk?.();
+                    }
                     seq++;
                     consumeChunk(chunk);
                 });
