@@ -61,6 +61,7 @@ namespace FCloud3.Services.Identities
                     groupNames.GetValueOrDefault(x.GroupId),
                     x.InstanceName,
                     ext.DefaultModelName,
+                    ext.AvailableModels,
                     ext.SystemPrompt,
                     x.Enabled
                 );
@@ -82,6 +83,7 @@ namespace FCloud3.Services.Identities
                         groupName,
                         x.InstanceName,
                         ext.DefaultModelName,
+                        ext.AvailableModels,
                         ext.SystemPrompt,
                         x.Enabled
                     );
@@ -95,6 +97,7 @@ namespace FCloud3.Services.Identities
             string? GroupName,
             string? InstanceName,
             string? DefaultModelName,
+            List<string> AvailableModels,
             string? SystemPrompt,
             bool Enabled);
 

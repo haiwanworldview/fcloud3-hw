@@ -3,7 +3,6 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { injectApi } from '@/provides';
 import type { AiConversation } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
-import { useAiModelListCacheStore } from '@/utils/globalStores/aiModelListCache';
 import AiChatConversationListItem from '@/components/Ai/AiChatConversationListItem.vue';
 import foldImg from '@/assets/fold.svg';
 
@@ -19,7 +18,6 @@ const emit = defineEmits<{
 }>();
 
 const api = injectApi();
-const modelListCache = useAiModelListCacheStore();
 // 未归档对话（含置顶和普通），置顶与否由 computed 分组
 const conversations = ref<AiConversation[]>([]);
 const loading = ref(false);
@@ -39,7 +37,6 @@ const instances = ref<AiInstanceConfigSummary[]>([]);
 const instancesLoading = ref(false);
 const dialogInstanceId = ref<number>(0);
 const dialogModel = ref<string>('');
-const modelsFetching = ref(false);
 const creating = ref(false);
 
 onMounted(() => {
@@ -80,40 +77,18 @@ async function openCreateDialog() {
     dialogModel.value = '';
     if (instances.value.length === 0) {
         await loadInstances();
-        // 确实无可用实例时弹窗只显示提示，不再尝试加载模型
+        // 确实无可用实例时弹窗只显示提示
         if (instances.value.length === 0) return;
     }
     dialogInstanceId.value = props.aiInstanceConfigId;
     dialogModel.value = dialogDefaultModel.value ?? '';
-    // 缓存更新时间超过1天时自动获取一次
-    if (modelListCache.isStale(dialogInstanceId.value)) {
-        await fetchDialogModels();
-    }
 }
 
 function closeCreateDialog() {
     showCreateDialog.value = false;
 }
-async function onDialogInstanceChange() {
+function onDialogInstanceChange() {
     dialogModel.value = dialogDefaultModel.value ?? '';
-    if (modelListCache.isStale(dialogInstanceId.value)) {
-        await fetchDialogModels();
-    }
-}
-
-async function fetchDialogModels() {
-    const instanceId = dialogInstanceId.value;
-    if (!instanceId || modelsFetching.value) return;
-    modelsFetching.value = true;
-    const res = await api.ai.instanceConfig.getAvailableModels('', '', instanceId);
-    modelsFetching.value = false;
-    if (res) {
-        modelListCache.set(instanceId, res.Models);
-        // 获取完成后，若当前选中值不在可选项中则清空
-        if (dialogModel.value && !dialogModelOptions.value.includes(dialogModel.value)) {
-            dialogModel.value = '';
-        }
-    }
 }
 
 async function loadConversations(): Promise<AiConversation[] | undefined> {
@@ -213,30 +188,18 @@ function closeMenu() {
 const pinnedConversations = computed(() => conversations.value.filter(c => c.IsPinned));
 const normalConversations = computed(() => conversations.value.filter(c => !c.IsPinned));
 
+// 弹窗当前选中的实例
+const dialogSelectedInstance = computed(() =>
+    instances.value.find(x => x.Id === dialogInstanceId.value));
+
 // 弹窗当前选中实例的默认模型名
-const dialogDefaultModel = computed(() => {
-    const inst = instances.value.find(x => x.Id === dialogInstanceId.value);
-    return inst?.DefaultModelName || null;
-});
+const dialogDefaultModel = computed(() => dialogSelectedInstance.value?.DefaultModelName || null);
 
-// 弹窗当前选中实例的模型列表缓存
-const dialogModelCache = computed(() => modelListCache.get(dialogInstanceId.value));
-
-const cachedDialogModels = computed(() => dialogModelCache.value?.models ?? []);
-
-// 缓存更新时间显示，如 09/09 22:38；无缓存时为空
-const dialogModelsUpdatedText = computed(() => {
-    const updatedAt = dialogModelCache.value?.updatedAt;
-    if (!updatedAt) return '';
-    const d = new Date(updatedAt);
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `更新于 ${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-});
-
-// 模型下拉选项：默认模型排在第一个
+// 模型下拉选项：实例配置中勾选的可用模型，默认模型排在第一个
 const dialogModelOptions = computed(() => {
+    const models = dialogSelectedInstance.value?.AvailableModels ?? [];
     const def = dialogDefaultModel.value;
-    const rest = cachedDialogModels.value.filter(m => m !== def);
+    const rest = models.filter(m => m !== def);
     return def ? [def, ...rest] : rest;
 });
 
@@ -252,6 +215,7 @@ const dialogInstanceOptions = computed(() => {
         GroupName: null,
         InstanceName: '当前实例',
         DefaultModelName: null,
+        AvailableModels: [],
         SystemPrompt: null,
         Enabled: true
     };
@@ -360,10 +324,8 @@ defineExpose({ loadConversations, openCreateDialog });
                                 <option value="">请选择</option>
                                 <option v-for="m in dialogModelOptions" :key="m" :value="m">{{ m }}</option>
                             </select>
-                            <div class="modelsMeta">
-                                <span class="updatedAt">{{ dialogModelsUpdatedText }}</span>
-                                <span v-if="modelsFetching" class="fetchLink fetching">获取中...</span>
-                                <span v-else class="fetchLink" @click="fetchDialogModels">获取模型列表</span>
+                            <div v-if="dialogModelOptions.length === 0" class="noModelsHint">
+                                该实例未配置可用模型，请联系管理员
                             </div>
                         </div>
                         <button class="ok" :class="{ off: !dialogModel }" :disabled="creating || !dialogInstanceId || !dialogModel" @click="createConversation">
@@ -420,26 +382,10 @@ defineExpose({ loadConversations, openCreateDialog });
         font-size: 13px;
         color: #666;
     }
-    .modelsMeta {
+    .noModelsHint {
         width: 200px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
         font-size: 12px;
         color: #999;
-        .updatedAt:empty {
-            visibility: hidden;
-        }
-        .fetchLink {
-            color: #4a90d9;
-            cursor: pointer;
-            text-decoration: underline;
-            &.fetching {
-                color: #999;
-                cursor: default;
-                text-decoration: none;
-            }
-        }
     }
     button.off {
         background-color: #999;

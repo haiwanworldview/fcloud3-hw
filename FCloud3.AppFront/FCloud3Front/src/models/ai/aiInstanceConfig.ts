@@ -5,6 +5,7 @@ export interface AiInstanceConfig {
     ApiBaseUrl: string | null
     ApiKeySet: boolean
     DefaultModelName: string | null
+    AvailableModels: string[]
     SystemPrompt: string | null
     Enabled: boolean
     DefaultDirId: number
@@ -20,6 +21,7 @@ export interface AiInstanceConfigEditModel {
     ApiBaseUrl: string | null
     ApiKey: string | null
     DefaultModelName: string | null
+    AvailableModels: string[]
     SystemPrompt: string | null
     Enabled: boolean
     DefaultDirId: number
@@ -34,6 +36,7 @@ export interface AiInstanceConfigSummary {
     GroupName: string | null
     InstanceName: string | null
     DefaultModelName: string | null
+    AvailableModels: string[]
     SystemPrompt: string | null
     Enabled: boolean
 }

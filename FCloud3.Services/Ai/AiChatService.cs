@@ -539,6 +539,17 @@ namespace FCloud3.Services.Ai
             if (config is null)
                 return false;
 
+            if (!string.IsNullOrWhiteSpace(modelName))
+            {
+                var ext = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig);
+                // 可用模型列表为空表示不限制；非空时仅能从中选择
+                if (ext.AvailableModels.Count > 0 && !ext.AvailableModels.Contains(modelName))
+                {
+                    errmsg = "该模型不在此实例的可用模型列表中";
+                    return false;
+                }
+            }
+
             conversation = new AiConversation
             {
                 UserId = _userId,

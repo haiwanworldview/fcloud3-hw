@@ -40,6 +40,8 @@ namespace FCloud3.Entities.Ai
         public string? ApiBaseUrl { get; set; }
         /// <summary>默认模型名称，如 gpt-4o。用户可在创建对话时选择其他模型覆盖。</summary>
         public string? DefaultModelName { get; set; }
+        /// <summary>可用模型列表（配置者从供应商完整列表中勾选），新建对话时仅能从中选择；为空表示不限制</summary>
+        public List<string> AvailableModels { get; set; } = [];
         /// <summary>系统提示词</summary>
         public string? SystemPrompt { get; set; }
         /// <summary>最大上下文消息数（0表示不限制；达到上限后该对话不允许再发送新消息）</summary>
@@ -52,6 +54,7 @@ namespace FCloud3.Entities.Ai
         public const int ApiBaseUrlMaxLength = 512;
         public const int DefaultModelNameMaxLength = 128;
         public const int SystemPromptMaxLength = 4000;
+        public const int AvailableModelsMaxCount = 256;
 
         /// <summary>从 JSON 反序列化；json 为空或反序列化失败时返回新实例，绝不返回 null</summary>
         public static AiInstanceExtendedConfig FromJson(string? json)

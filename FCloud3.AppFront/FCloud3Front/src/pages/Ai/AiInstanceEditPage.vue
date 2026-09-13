@@ -30,6 +30,7 @@ const config = ref<AiInstanceConfigEditModel>({
     ApiBaseUrl: '',
     ApiKey: '',
     DefaultModelName: '',
+    AvailableModels: [],
     SystemPrompt: '',
     Enabled: true,
     DefaultDirId: 0,
@@ -43,9 +44,18 @@ const apiKeyPlaceholder = computed(() =>
 );
 
 const modelOptions = computed(() => {
-    const opts = new Set(availableModels.value);
+    const opts = new Set(config.value.AvailableModels);
     if (config.value.DefaultModelName) {
         opts.add(config.value.DefaultModelName);
+    }
+    return Array.from(opts);
+});
+
+// 勾选列表：供应商获取到的完整列表 ∪ 已保存的勾选结果（避免供应商下架后已选项消失）
+const modelChecklist = computed(() => {
+    const opts = new Set(availableModels.value);
+    for (const m of config.value.AvailableModels) {
+        opts.add(m);
     }
     return Array.from(opts);
 });
@@ -79,6 +89,7 @@ async function load() {
             ApiBaseUrl: existing.ApiBaseUrl || '',
             ApiKey: '',
             DefaultModelName: existing.DefaultModelName || '',
+            AvailableModels: existing.AvailableModels || [],
             SystemPrompt: existing.SystemPrompt || '',
             Enabled: existing.Enabled,
             DefaultDirId: existing.DefaultDirId,
@@ -153,19 +164,32 @@ onUnmounted(() => {
             </tr>
             <tr>
                 <td>
-                    默认模型名
-                    <div class="small-desc">其下所有模型均可使用<br/>此处是下拉框默认值</div>
+                    可用模型
+                    <div class="small-desc">获取供应商完整列表后<br/>勾选允许使用的模型</div>
                 </td>
                 <td>
-                    <div class="modelSelectRow">
-                        <select v-model="config.DefaultModelName">
-                            <option value="" disabled>请选择模型</option>
-                            <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
-                        </select>
-                        <button class="lite" :disabled="loadingModels" @click="loadModels">
-                            {{ loadingModels ? '获取中...' : '获取模型列表' }}
-                        </button>
+                    <button class="lite" :disabled="loadingModels" @click="loadModels">
+                        {{ loadingModels ? '获取中...' : '获取模型列表' }}
+                    </button>
+                    <div v-if="modelChecklist.length > 0" class="modelChecklist">
+                        <label v-for="m in modelChecklist" :key="m">
+                            <input type="checkbox" :value="m" v-model="config.AvailableModels"/>
+                            {{ m }}
+                        </label>
                     </div>
+                    <div v-else class="small-desc">尚未获取模型列表</div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    默认模型名
+                    <div class="small-desc">新建对话时下拉框默认值<br/>只能从勾选的可用模型中选择</div>
+                </td>
+                <td>
+                    <select v-model="config.DefaultModelName">
+                        <option value="" disabled>请选择模型</option>
+                        <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
+                    </select>
                 </td>
             </tr>
             <tr>
@@ -232,16 +256,26 @@ input, textarea, select {
     resize: none;
     padding: 3px;
 }
-.modelSelectRow {
+.modelChecklist {
+    margin-top: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 4px 8px;
     display: flex;
-    gap: 8px;
-    select {
-        flex: 1;
+    flex-direction: column;
+    label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 0;
+        font-size: 13px;
+        word-break: break-all;
     }
-    button {
+    input[type="checkbox"] {
         width: auto;
-        white-space: nowrap;
-        text-decoration: underline;
+        flex-shrink: 0;
     }
 }
 button {

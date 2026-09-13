@@ -31,6 +31,7 @@ namespace FCloud3.App.Controllers.Identities
                 ApiKeySet = !string.IsNullOrEmpty(res.ApiKey),
                 ApiKey = null,
                 DefaultModelName = ext.DefaultModelName,
+                AvailableModels = ext.AvailableModels,
                 SystemPrompt = ext.SystemPrompt,
                 Enabled = res.Enabled,
                 DefaultDirId = res.DefaultDirId,
@@ -93,6 +94,7 @@ namespace FCloud3.App.Controllers.Identities
             {
                 ApiBaseUrl = model.ApiBaseUrl,
                 DefaultModelName = model.DefaultModelName,
+                AvailableModels = model.AvailableModels ?? [],
                 SystemPrompt = model.SystemPrompt,
                 MaxContextMessages = model.MaxContextMessages,
                 DailyTokenLimit = model.DailyTokenLimit,
@@ -123,6 +125,7 @@ namespace FCloud3.App.Controllers.Identities
             public string? ApiKey { get; set; }
             public bool ApiKeySet { get; set; }
             public string? DefaultModelName { get; set; }
+            public List<string>? AvailableModels { get; set; }
             public string? SystemPrompt { get; set; }
             public bool Enabled { get; set; }
             public int DefaultDirId { get; set; }

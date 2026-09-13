@@ -45,6 +45,8 @@ namespace FCloud3.Repos.Identities
                 return $"默认模型名长度不能超过 {AiInstanceExtendedConfig.DefaultModelNameMaxLength}";
             if (ext.SystemPrompt?.Length > AiInstanceExtendedConfig.SystemPromptMaxLength)
                 return $"系统提示词长度不能超过 {AiInstanceExtendedConfig.SystemPromptMaxLength}";
+            if (ext.AvailableModels.Count > AiInstanceExtendedConfig.AvailableModelsMaxCount)
+                return $"可用模型数量不能超过 {AiInstanceExtendedConfig.AvailableModelsMaxCount}";
             return null;
         }
     }
