@@ -73,9 +73,11 @@ function updateNarrow() {
 onMounted(() => {
     updateNarrow();
     window.addEventListener('resize', updateNarrow);
+    document.addEventListener('visibilitychange', resumeOnVisible);
 });
 onUnmounted(() => {
     window.removeEventListener('resize', updateNarrow);
+    document.removeEventListener('visibilitychange', resumeOnVisible);
     abortActiveStream();
 });
 
@@ -85,34 +87,37 @@ async function loadInstances() {
     const list = await api.ai.instanceConfig.getMyAvailableInstances();
     instances.value = list || [];
 }
-onMounted(() => {
-    loadInstances();
-});
+// 已成功加载消息列表的对话 id：ready 抖动（false→true）或切回前台时据此判断是否需要补加载，
+// 避免“conversationId 先于 ready 就位”时 loadMessages/resumeIfGenerating 被跳过后无人补偿
+let loadedConversationId: number | undefined;
 
-// 父组件确认已登录（ready 由 false 转 true）时补一次加载
-watch(() => props.ready, (r) => {
+// 对话与登录状态合并监听：任一变化时确保当前对话的消息加载与生成流恢复到位
+watch([() => props.conversationId, () => props.ready], async ([id, r], [oldId]) => {
     if (r) {
         loadInstances();
     }
-});
-
-watch(() => props.conversationId, async (id, oldId) => {
-    // 切换对话：中止旧对话的接收循环（服务端生成不受影响），并复位加载/流式状态
-    abortActiveStream();
-    loading.value = false;
-    streaming.value = false;
-    // 切换前先保存旧对话的草稿，再填入新对话已保存的草稿（没有则置空）
-    if (oldId) {
-        draftStore.setDraft(oldId, prompt.value);
+    if (id !== oldId) {
+        // 切换对话：中止旧对话的接收循环（服务端生成不受影响），并复位加载/流式状态
+        abortActiveStream();
+        loading.value = false;
+        streaming.value = false;
+        // 切换前先保存旧对话的草稿，再填入新对话已保存的草稿（没有则置空）
+        if (oldId) {
+            draftStore.setDraft(oldId, prompt.value);
+        }
+        prompt.value = id ? draftStore.getDraft(id) : '';
+        loadedConversationId = undefined;
+        if (!id) {
+            messages.value = [];
+            return;
+        }
+    } else if (!id || !r || loadedConversationId === id || activeStream) {
+        // 仅 ready 变化：对话已加载或正在流式接收时无需处理
+        return;
     }
-    prompt.value = id ? draftStore.getDraft(id) : '';
-    if (id) {
-        if (!props.ready) return;
-        await loadMessages(id);
-        await resumeIfGenerating(id);
-    } else {
-        messages.value = [];
-    }
+    if (!r) return;
+    await loadMessages(id);
+    await resumeIfGenerating(id);
 }, { immediate: true });
 
 // 输入内容变化时同步保存草稿（发送后清空也会顺带清除草稿）
@@ -151,6 +156,7 @@ async function loadMessages(conversationId: number) {
         toolCallList: parseToolCalls(m.ToolCalls),
         toolInUse: false
     }));
+    loadedConversationId = conversationId;
     loading.value = false;
     // 加载历史对话时始终滚到最底部
     scrollToBottom();
@@ -255,11 +261,12 @@ async function streamWithReconnect(userPrompt: string, conversationId: number, a
     }
 }
 
-// 进入已有对话时：若有进行中的生成（例如刷新/重开页面前发起的），恢复流式接收
-async function resumeIfGenerating(conversationId: number) {
+// 进入已有对话时：若有进行中的生成（例如刷新/重开页面前发起的），恢复流式接收。
+// 返回是否确实启动了恢复（false 表示无进行中生成或等待期间已切换对话）
+async function resumeIfGenerating(conversationId: number): Promise<boolean> {
     const generating = await api.ai.chat.getGenerationStatus(conversationId);
-    if (!generating) return;
-    if (conversationId !== props.conversationId) return; // 等待状态查询期间已切换对话
+    if (!generating) return false;
+    if (conversationId !== props.conversationId) return false; // 等待状态查询期间已切换对话
     const abort = new AbortController();
     activeStream = { conversationId, abort };
     loading.value = true;
@@ -286,6 +293,22 @@ async function resumeIfGenerating(conversationId: number) {
             // 以数据库中的持久化结果为准，替换恢复期间临时渲染的气泡
             await loadMessages(conversationId);
         }
+    }
+    return true;
+}
+
+// 页面从后台切回可见时确保恢复：切后台期间浏览器可能中断流式连接，
+// 此时本地接收循环已因错误退出（activeStream 清空），而服务端生成可能仍在继续
+async function resumeOnVisible() {
+    if (document.visibilityState !== 'visible') return;
+    const id = props.conversationId;
+    if (!id || !props.ready || activeStream) return;
+    const resumed = await resumeIfGenerating(id);
+    if (resumed || id !== props.conversationId) return;
+    // 生成已在后台期间结束：若本地残留中断留下的失败气泡（未持久化，Id 为 0），以数据库为准同步一次
+    const last = messages.value[messages.value.length - 1];
+    if (last && last.Id === 0 && isFailed(last)) {
+        await loadMessages(id);
     }
 }
 
