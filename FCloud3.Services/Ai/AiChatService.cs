@@ -164,6 +164,18 @@ namespace FCloud3.Services.Ai
                 return false;
             }
 
+            // fire-and-forget：用户消息在生成启动时立即落库（不等生成结束），
+            // 使刷新/切换对话后加载历史时即可看到；生成结束时只补存 AI 回复。
+            // 放在 TryStart 成功之后，避免被拒绝的并发生成留下孤立消息
+            var inputTokenCount = AiUsageRecorder.EstimateTokens(messages);
+            if (!SaveUserMessage(messageRepo, conversationRepo, conversationId,
+                    userPrompt, effectiveModelName, inputTokenCount))
+            {
+                sessionManager.Evict(conversationId);
+                errorMessage = "保存消息失败，可能是内容过长";
+                return false;
+            }
+
             var configId = config.Id;
             var userId = _userId;
             var modelName = effectiveModelName;
@@ -250,14 +262,13 @@ namespace FCloud3.Services.Ai
                     var toolCallsJson = toolCalls.Count > 0
                         ? System.Text.Json.JsonSerializer.Serialize(toolCalls)
                         : null;
-                    var inputTokenCount = AiUsageRecorder.EstimateTokens(messages);
                     var outputTokenCount = EstimateOutputTokens(fullResponse);
                     var promptSummary = userPrompt[..Math.Min(100, userPrompt.Length)];
                     if (session.Success)
                     {
-                        if (!SaveMessages(msgRepo, convRepo, conversationId, userPrompt, fullResponse,
+                        if (!SaveAssistantMessage(msgRepo, convRepo, conversationId, fullResponse,
                             modelName, AiMessageStatus.Received, null, durationMs,
-                            session.FinishReason, inputTokenCount, outputTokenCount, toolCallsJson))
+                            session.FinishReason, outputTokenCount, toolCallsJson))
                         {
                             session.AppendChunk(new AiChatChunk("保存消息失败，可能是内容过长"));
                         }
@@ -271,9 +282,9 @@ namespace FCloud3.Services.Ai
                     }
                     else
                     {
-                        SaveMessages(msgRepo, convRepo, conversationId, userPrompt, fullResponse,
+                        SaveAssistantMessage(msgRepo, convRepo, conversationId, fullResponse,
                             modelName, AiMessageStatus.Failed, session.ErrorMessage, durationMs,
-                            session.FinishReason, inputTokenCount, outputTokenCount, toolCallsJson);
+                            session.FinishReason, outputTokenCount, toolCallsJson);
                         usageRec.RecordWithFallback(userId, configId, modelName, messages,
                             fullResponse, false, promptSummary, currentWikiItemId, conversationId,
                             null, durationMs);
@@ -722,15 +733,14 @@ namespace FCloud3.Services.Ai
             return new ChatMessage(role, msg.Content ?? "");
         }
 
-        private static bool SaveMessages(AiMessageRepo msgRepo, AiConversationRepo convRepo,
-            int conversationId, string userPrompt, string aiResponse,
-            string modelName, AiMessageStatus aiStatus, string? errorMessage, int durationMs, string? finishReason,
-            int inputTokenCount, int outputTokenCount, string? toolCallsJson = null)
+        /// <summary>
+        /// 生成启动时立即保存用户消息（fire-and-forget：不等生成结束），
+        /// 使刷新/切换对话后加载历史时即可看到该消息；标题为空时也在此生成
+        /// </summary>
+        private static bool SaveUserMessage(AiMessageRepo msgRepo, AiConversationRepo convRepo,
+            int conversationId, string userPrompt, string modelName, int inputTokenCount)
         {
             var baseOrder = msgRepo.GetMaxOrder(conversationId);
-            var addedCount = 0;
-
-            // 保存用户消息
             var userMeta = new AiMessageGenerationMeta
             {
                 ModelName = modelName,
@@ -747,9 +757,29 @@ namespace FCloud3.Services.Ai
                 Order = baseOrder + 1
             }, out _))
                 return false;
-            addedCount++;
 
-            // 保存 AI 回复
+            // 更新对话消息数和更新时间；标题为空时以首条用户消息生成标题：
+            // 29 字符及以下直接取用，30 字符及以上截取前 29 字符并补省略号（共 32 字符）
+            var conv = convRepo.Existing.First(x => x.Id == conversationId);
+            conv.MessageCount += 1;
+            if (string.IsNullOrWhiteSpace(conv.Title))
+            {
+                var trimmed = userPrompt.Trim();
+                conv.Title = trimmed.Length <= 29 ? trimmed : trimmed[..29] + "...";
+            }
+            return convRepo.TryUpdateConversation(conv, out _);
+        }
+
+        /// <summary>
+        /// 生成结束时保存 AI 回复并更新对话消息数；
+        /// 用户消息已在 <see cref="SaveUserMessage"/> 中先行保存
+        /// </summary>
+        private static bool SaveAssistantMessage(AiMessageRepo msgRepo, AiConversationRepo convRepo,
+            int conversationId, string aiResponse,
+            string modelName, AiMessageStatus aiStatus, string? errorMessage, int durationMs,
+            string? finishReason, int outputTokenCount, string? toolCallsJson = null)
+        {
+            var baseOrder = msgRepo.GetMaxOrder(conversationId);
             var aiMeta = new AiMessageGenerationMeta
             {
                 ModelName = modelName,
@@ -767,20 +797,12 @@ namespace FCloud3.Services.Ai
                 ToolCalls = toolCallsJson,
                 Status = aiStatus,
                 GenerationMeta = aiMeta.ToJson(),
-                Order = baseOrder + 2
+                Order = baseOrder + 1
             }, out _))
                 return false;
-            addedCount++;
 
-            // 更新对话消息数和更新时间；标题为空时以首条用户消息生成标题：
-            // 29 字符及以下直接取用，30 字符及以上截取前 29 字符并补省略号（共 32 字符）
             var conv = convRepo.Existing.First(x => x.Id == conversationId);
-            conv.MessageCount += addedCount;
-            if (string.IsNullOrWhiteSpace(conv.Title))
-            {
-                var trimmed = userPrompt.Trim();
-                conv.Title = trimmed.Length <= 29 ? trimmed : trimmed[..29] + "...";
-            }
+            conv.MessageCount += 1;
             return convRepo.TryUpdateConversation(conv, out _);
         }
 

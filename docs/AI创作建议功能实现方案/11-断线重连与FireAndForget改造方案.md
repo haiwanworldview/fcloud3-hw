@@ -106,8 +106,12 @@ public bool StartGeneration(int aiInstanceConfigId, string userPrompt, int conve
   - 任务开头 `AmbientUserIdContext.Push(userId)` 推送环境用户 Id（见 3.2.3）；
   - 流式枚举使用 **`CancellationToken.None`**，客户端断线不影响生成；
   - 每个 update 追加到会话缓冲（`AppendText` / `AddToolCall` / `AppendChunk`）；
-  - finally 中持久化（成功/失败分别落 `AiMessageStatus.Received/Failed`）并记录用量，
+  - finally 中补存 AI 回复（成功/失败分别落 `AiMessageStatus.Received/Failed`）并记录用量，
     **先于** `session.Complete()` 执行，随后释放后台作用域。
+- **用户消息在 `TryStart` 成功后、启动后台任务前立即落库**（`SaveUserMessage`，
+  同时更新消息数与标题）：fire-and-forget 下生成可能持续很久，立即落库使刷新/
+  切换对话后加载历史时即可看到该消息，不会出现"AI 回复在流式渲染、用户消息却缺失"；
+  生成结束时 finally 只补存 AI 回复（`SaveAssistantMessage`）。
 - `scopeFactory` 是可空构造参数：测试传入 `null` 时后台任务直接复用当前实例
   （测试内存库 `FCloudMemoryContext.Create()` 每个作用域独立建库，开新作用域会写到空库）。
 
@@ -192,7 +196,7 @@ public IActionResult GetGenerationStatus(int conversationId)
 | **缓冲区大小** | 会话内保留全部 chunk，上限 1000 条（AI 回复远低于此） |
 | **会话过期** | 完成后保留 20 分钟，`Get`/`TryStart` 时惰性清理；过期后前端走 `GetMessages` |
 | **无状态模式**（`conversationId = null`） | 不支持重连，保持原有随请求生命周期的行为 |
-| **持久化时机** | 后台任务 finally 中、`session.Complete()` 之前执行，订阅者能收到持久化失败的提示 chunk |
+| **持久化时机** | 用户消息：`TryStart` 成功后、后台任务启动前立即落库；AI 回复：后台任务 finally 中、`session.Complete()` 之前补存，订阅者能收到持久化失败的提示 chunk |
 | **用量记录** | 同样在 finally 中执行，不受客户端是否看完影响 |
 | **限流器冲突** | `GetSuggestions` 放宽为 5 秒 4 次（发送 + 自动重连） |
 | **订阅权限校验** | 用会话上的 `OwnerUserId`，不查库（避免与后台工具调用并发访问测试共享 DbContext） |
@@ -203,7 +207,7 @@ public IActionResult GetGenerationStatus(int conversationId)
 |------|----------|
 | `FCloud3.Services/Ai/AiGenerationSessionManager.cs` | 新增 |
 | `FCloud3.Repos/Etc/AmbientUserIdContext.cs` | 新增 |
-| `FCloud3.Services/Ai/AiChatService.cs` | 拆分 `GetSuggestions` 为 `StartGeneration` + `Subscribe`；`SaveMessages` 改为接收 Repo 参数的静态方法 |
+| `FCloud3.Services/Ai/AiChatService.cs` | 拆分 `GetSuggestions` 为 `StartGeneration` + `Subscribe`；原 `SaveMessages` 拆为 `SaveUserMessage`（生成启动时落库）+ `SaveAssistantMessage`（生成结束时补存），均为接收 Repo 参数的静态方法 |
 | `FCloud3.Services/AddToService.cs` | 注册 `AiGenerationSessionManager` 单例 |
 | `FCloud3.App/Services/Utils/HttpUserInfoService.cs` | `HttpUserIdProvider` 无 HttpContext 时回退环境用户 Id |
 | `FCloud3.App/Controllers/Ai/AiChatController.cs` | 增加 `resumeFromSeq` 参数、`GetGenerationStatus` 端点、放宽限流 |
@@ -245,4 +249,5 @@ public IActionResult GetGenerationStatus(int conversationId)
    「页面加载静默恢复」（会话缺失/已完成要静默，交由持久化消息加载兜底）。
 4. **新增 `GetGenerationStatus` 端点**：前端据此决定是否恢复流式接收。
 5. **限流放宽为 5 秒 4 次**（初稿仅指出风险，未给数值）。
-6. **`SaveMessages` 重构**为接收 Repo 参数的静态方法，供后台作用域的实例使用。
+6. **原 `SaveMessages` 重构**为接收 Repo 参数的静态方法，供后台作用域的实例使用；
+   随后进一步拆分为 `SaveUserMessage` / `SaveAssistantMessage`，用户消息改为生成启动时立即落库。
