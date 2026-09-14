@@ -21,14 +21,14 @@ namespace FCloud3.Repos
             _ctx = context;
         }
         /// <summary>
-        /// �洢Cache�����б����̰߳�ȫ�ֵ䣬keyΪId
+        /// 存储Cache对象列表的线程安全字典，key为Id
         /// </summary>
         private static ConcurrentDictionary<int, TCache> CacheDict = [];
         /// <summary>
-        /// �ϴ�ͬ��ʱ��LastUpdate��������ʱ�䣬��Ϊ����ͬ����ˮλ��
-        /// �����û������ݵ����Updated����ˮλ��ͬ����ȡ�����Ͻ�ģ�Updated���ھ�ˮλ�������У���
-        /// �������ֵ������˺��������ϴ�ͬ������ʱ��д����У���ˮλ̧�ߵ�������ʱ��LastUpdate��ֵ��
-        /// ���´˺��д�뱻ͬ���ż���������Զ©ͬ��
+        /// 上次同步时从LastUpdate表读到的时间，作为增量同步的水位。
+        /// 不能用缓存内容的最大Updated反推水位：同步拉取是无上界的（Updated大于旧水位的所有行），
+        /// 并发下字典可能因此含有晚于上次同步决策时点写入的行，把水位抬高到超过当时的LastUpdate表值，
+        /// 导致此后的写入被同步门槛跳过而永远漏同步
         /// </summary>
         private static long LastSyncWatermarkTicks;
         private static DateTime LastSyncWatermark
@@ -37,17 +37,17 @@ namespace FCloud3.Repos
             set => Interlocked.Exchange(ref LastSyncWatermarkTicks, value.Ticks);
         }
         /// <summary>
-        /// Repo����Ӧ����Scoped����ÿ��Scope��һ�ε���ʱͬ��һ�μ��ɣ��˴���¼�Ƿ�ͬ����
+        /// Repo对象应该是Scoped服务，每个Scope第一次调用时同步一次即可，此处记录是否同步过
         /// </summary>
         private bool Synchronized { get; set; } = false;
         /// <summary>
-        /// �����ݿ�ģ��IQueryableӳ��ΪCacheģ��IQueryable
+        /// 从数据库模型IQueryable映射为Cache模型IQueryable
         /// </summary>
-        /// <param name="q">���ݿ��ѯ����</param>
-        /// <returns>Selectת�����</returns>
+        /// <param name="q">数据库查询对象</param>
+        /// <returns>Select转换后的</returns>
         protected abstract IQueryable<TCache> ConvertToCacheModel(IQueryable<T> q);
         /// <summary>
-        /// ��ȡ����Cache���󣨽���ֻ��������ҪToList��������������
+        /// 获取所有Cache对象（建议只遍历，不要ToList产生大量垃圾）
         /// </summary>
         /// <returns></returns>
         public IEnumerable<TCache> AllCachedItems()
@@ -104,13 +104,13 @@ namespace FCloud3.Repos
             {
                 var watermark = LastSyncWatermark;
                 var lastUpdateInDb = GetLastUpdateInLuTable();
-                //���ж����ݿ��ϴθ���ʱ���Ƿ���ϴ�ͬ��ʱ����
+                //先判断数据库上次更新时间是否比上次同步时更新
                 if (lastUpdateInDb > watermark || lastUpdateInDb == default)
                 {    
                     if (!CacheDict.IsEmpty)
                     {
-                        //����Ѿ��л��棬��������Ҫ����ͬ������ʱ��Ҫע���Ƿ�����ɾ���Ķ���
-                        //���û�л��棬�Ͳ���Ҫ����һ����ֱ��ȡ����Existing����
+                        //如果已经有缓存，但还是需要进行同步，此时需要注意是否有新删掉的东西
+                        //如果没有缓存，就不需要做这一步，直接取所有Existing即可
                         var delQ = Deleted.Where(x => x.Updated > watermark);
                         var delIds = delQ.Select(x => x.Id).ToList();
                         delIds.ForEach(delId =>
@@ -156,7 +156,7 @@ namespace FCloud3.Repos
         }
 
         /// <summary>
-        /// ������棨���ڵ�Ԫ������ʹ�ã���������ʱ������������²�Ӧʹ�ã�
+        /// 清除缓存（仅在单元测试中使用（重置数据时），正常情况下不应使用）
         /// </summary>
         public void ClearCache()
         {
@@ -168,7 +168,7 @@ namespace FCloud3.Repos
         public int RepoCacheDictSyncFetchedRows { get; private set; }
 
         /// <summary>
-        /// ���ݸ��ĺ�ͬһscope�ڵ��ڴ治��ӵ��һ���ԣ������Ҫ����Ҫ�ٴ�ͬ��
+        /// 数据更改后，同一scope内的内存不再拥有一致性，如果需要读需要再次同步
         /// </summary>
         protected override void AfterDataChange()
         {
@@ -184,7 +184,7 @@ namespace FCloud3.Repos
     {
         public int Id { get; } = id;
         /// <summary>
-        /// ���ݿ��Updated�ֶα���ÿ�θ������ݶ���Ϊ��ʱʱ�䣬���ܲ��裬�������ɻ��治ͬ��
+        /// 数据库的Updated字段必须每次更新数据都设为当时时间，不能不设，否则会造成缓存不同步
         /// </summary>
         public DateTime Updated { get; } = updated;
     }
