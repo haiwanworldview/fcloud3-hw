@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { injectApi, injectPop } from '@/provides';
 import Loading from '@/components/Loading.vue';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import type { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
 import { setTitleTo, recoverTitle } from '@/utils/titleSetter';
+import { useAiRoutesJump } from './routes/routesJump';
 
 const props = defineProps<{
     groupId: string
@@ -12,6 +14,8 @@ const props = defineProps<{
 
 const api = injectApi();
 const pop = injectPop();
+const router = useRouter();
+const { jumpToAiConversationHistoryRoute } = useAiRoutesJump();
 
 type TimeRangeKey = 'today' | 'week' | 'month' | 'all';
 const timeRanges: { key: TimeRangeKey, label: string, since: (() => Date) | null }[] = [
@@ -87,6 +91,26 @@ function truncate(text: string | null, maxLen: number) {
     return text.length > maxLen ? text.slice(0, maxLen) + '...' : text;
 }
 
+const summaryMaxLen = 20;
+const expandedSummaries = ref<Set<number>>(new Set());
+function toggleSummaryExpand(id: number) {
+    const next = new Set(expandedSummaries.value);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    expandedSummaries.value = next;
+}
+function summaryCollapsed(r: AiUsageRecordViewItem) {
+    return !!r.PromptSummary && r.PromptSummary.length > summaryMaxLen && !expandedSummaries.value.has(r.Id);
+}
+
+function openConversationHistory(r: AiUsageRecordViewItem) {
+    if (!r.ConversationId) return;
+    const url = router.resolve(
+        jumpToAiConversationHistoryRoute(parseInt(props.groupId, 10), r.ConversationId)
+    ).href;
+    window.open(url, '_blank');
+}
+
 watch([timeRange], () => {
     loadRanking();
 });
@@ -156,6 +180,7 @@ onUnmounted(() => {
                     <th>耗时</th>
                     <th>Prompt 摘要</th>
                     <th>结果</th>
+                    <th style="min-width: 30px;"></th>
                 </tr>
                 <tr v-for="r in records" :key="r.Id">
                     <td>{{ formatTime(r.Created) }}</td>
@@ -166,11 +191,17 @@ onUnmounted(() => {
                     <td>{{ formatTokens(r.OutputTokens) }}</td>
                     <td>{{ formatTokens(r.TotalTokens) }}</td>
                     <td>{{ r.DurationMs > 0 ? (r.DurationMs / 1000).toFixed(1) + 's' : '-' }}</td>
-                    <td :title="r.PromptSummary || ''">{{ truncate(r.PromptSummary, 20) }}</td>
+                    <td class="summaryCell" :class="{ collapsed: summaryCollapsed(r) }"
+                        :title="r.PromptSummary || ''" @click="toggleSummaryExpand(r.Id)">
+                        {{ expandedSummaries.has(r.Id) ? (r.PromptSummary || '-') : truncate(r.PromptSummary, summaryMaxLen) }}
+                    </td>
                     <td :class="r.Success ? 'ok' : 'fail'">{{ r.Success ? '成功' : '失败' }}</td>
+                    <td>
+                        <button v-if="r.ConversationId" class="lite" @click="openConversationHistory(r)">详情</button>
+                    </td>
                 </tr>
                 <tr v-if="records.length === 0">
-                    <td colspan="10" class="empty">暂无调用明细</td>
+                    <td colspan="11" class="empty">暂无调用明细</td>
                 </tr>
             </tbody></table>
             <div v-if="loadingMore" class="loadingMore">加载中...</div>
@@ -194,6 +225,7 @@ h2{
     align-items: center;
     gap: 12px;
     margin-bottom: 12px;
+    flex-wrap: wrap;
     .timeRange {
         display: flex;
         gap: 4px;
@@ -226,6 +258,12 @@ table {
 }
 .ok {
     color: #3a3;
+}
+.summaryCell {
+    cursor: pointer;
+    &.collapsed:hover {
+        text-decoration: underline;
+    }
 }
 .fail {
     color: #c33;

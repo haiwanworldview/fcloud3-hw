@@ -1610,6 +1610,26 @@ export class Api{
                     return resp.data as AiUsageRecordViewItem[]
                 }
                 return []
+            },
+            conversationMessages: async(groupId:number, conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/ConversationMessages",
+                    "get",
+                    { groupId, conversationId }
+                )
+                if(resp.success){
+                    return resp.data as AiMessage[]
+                }
+            },
+            conversationInstanceInfo: async(groupId:number, conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/ConversationInstanceInfo",
+                    "get",
+                    { groupId, conversationId }
+                )
+                if(resp.success){
+                    return resp.data as { InstanceId:number, InstanceName:string|null }
+                }
             }
         }
     }

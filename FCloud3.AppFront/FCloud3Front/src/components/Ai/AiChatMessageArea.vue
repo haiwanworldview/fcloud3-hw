@@ -514,7 +514,8 @@ function appendUserMessage(content: string) {
         OutputTokenCount: 0,
         ModelName: null,
         Status: AiMessageStatus.Sent,
-        ErrorMessage: null
+        ErrorMessage: null,
+        Created: new Date().toISOString()
     });
 }
 
@@ -536,7 +537,8 @@ function appendAssistantMessage(content: string) {
             OutputTokenCount: 0,
             ModelName: null,
             Status: AiMessageStatus.Received,
-            ErrorMessage: null
+            ErrorMessage: null,
+            Created: new Date().toISOString()
         });
     }
 }
@@ -561,7 +563,8 @@ function markAssistantFailed(errorMessage: string) {
         OutputTokenCount: 0,
         ModelName: null,
         Status: AiMessageStatus.Failed,
-        ErrorMessage: errorMessage
+        ErrorMessage: errorMessage,
+        Created: new Date().toISOString()
     });
 }
 </script>

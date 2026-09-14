@@ -4,6 +4,7 @@ import AiChatPage from "../AiChatPage.vue";
 import AiInstanceListPage from "../AiInstanceListPage.vue";
 import AiInstanceEditPage from "../AiInstanceEditPage.vue";
 import AiUsagePage from "../AiUsagePage.vue";
+import AiConversationHistoryPage from "../AiConversationHistoryPage.vue";
 import AiGuide from "../AiGuide.vue";
 
 export function addAi(r: Router) {
@@ -40,6 +41,12 @@ const routes = [
         component: AiUsagePage,
         props: true,
         name: "aiUsage"
+    },
+    {
+        path: "/AiConversationHistory/:conversationId(\\d+)",
+        component: AiConversationHistoryPage,
+        props: true,
+        name: "aiConversationHistory"
     },
     {
         path: "/AiGuide",

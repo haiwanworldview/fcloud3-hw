@@ -24,6 +24,7 @@ export interface AiMessage {
     ModelName: string | null
     Status: AiMessageStatus
     ErrorMessage: string | null
+    Created: string
 }
 
 export enum AiMessageStatus {

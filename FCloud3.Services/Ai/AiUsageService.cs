@@ -7,6 +7,8 @@ namespace FCloud3.Services.Ai
     public class AiUsageService(
         AiUsageRecordRepo repo,
         AiInstanceConfigRepo configRepo,
+        AiConversationRepo conversationRepo,
+        AiMessageRepo messageRepo,
         UserRepo userRepo)
     {
         /// <summary>查询某用户在某AI实例的累计用量</summary>
@@ -107,6 +109,43 @@ namespace FCloud3.Services.Ai
             }).ToList();
         }
 
+        /// <summary>团体管理员审计用：查看指定对话的消息列表（校验对话属于该团体）</summary>
+        public List<AiChatMessageViewModel>? GetGroupConversationMessages(int groupId, int conversationId, out string? errmsg)
+        {
+            if (CheckConversationInGroup(groupId, conversationId, out errmsg) is null)
+                return null;
+            return messageRepo.GetByConversationId(conversationId)
+                .Select(AiChatMessageViewModel.FromEntity)
+                .ToList();
+        }
+
+        /// <summary>团体管理员审计用：获取指定对话所属的AI实例信息（校验对话属于该团体）</summary>
+        public AiConversationInstanceInfo? GetGroupConversationInstanceInfo(int groupId, int conversationId, out string? errmsg)
+        {
+            var config = CheckConversationInGroup(groupId, conversationId, out errmsg);
+            if (config is null)
+                return null;
+            return new AiConversationInstanceInfo(config.Id, config.InstanceName);
+        }
+
+        private AiInstanceConfig? CheckConversationInGroup(int groupId, int conversationId, out string? errmsg)
+        {
+            errmsg = null;
+            var conv = conversationRepo.GetById(conversationId);
+            if (conv is null)
+            {
+                errmsg = "对话不存在";
+                return null;
+            }
+            var config = configRepo.GetById(conv.AiInstanceConfigId);
+            if (config is null || config.GroupId != groupId)
+            {
+                errmsg = "该对话不属于此团体";
+                return null;
+            }
+            return config;
+        }
+
         private List<ConfigUsageSummary> FillUserNames(List<ConfigUsageSummary> ranking)
         {
             if (ranking.Count == 0) return ranking;
@@ -120,6 +159,8 @@ namespace FCloud3.Services.Ai
     {
         public string? UserName { get; set; }
     }
+
+    public record AiConversationInstanceInfo(int InstanceId, string? InstanceName);
 
     public class AiUsageRecordViewItem : AiUsageRecord
     {

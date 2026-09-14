@@ -38,6 +38,16 @@ export function useAiRoutesJump() {
     const jumpToAiUsage = (groupId: number) => {
         router.push(jumpToAiUsageRoute(groupId));
     };
+    const jumpToAiConversationHistoryRoute = (groupId: number, conversationId: number) => {
+        return {
+            name: "aiConversationHistory",
+            params: { conversationId: conversationId.toString() },
+            query: { groupId: groupId.toString() }
+        };
+    };
+    const jumpToAiConversationHistory = (groupId: number, conversationId: number) => {
+        router.push(jumpToAiConversationHistoryRoute(groupId, conversationId));
+    };
     const jumpToAiGuideRoute = () => {
         return { name: "aiGuide" };
     };
@@ -55,6 +65,8 @@ export function useAiRoutesJump() {
         jumpToAiInstanceEdit,
         jumpToAiUsageRoute,
         jumpToAiUsage,
+        jumpToAiConversationHistoryRoute,
+        jumpToAiConversationHistory,
         jumpToAiGuideRoute,
         jumpToAiGuide
     };

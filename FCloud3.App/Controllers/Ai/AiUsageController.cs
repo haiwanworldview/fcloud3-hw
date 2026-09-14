@@ -1,5 +1,6 @@
 using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
+using FCloud3.Entities.Identities;
 using FCloud3.Services.Ai;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,8 +10,9 @@ namespace FCloud3.App.Controllers.Ai
     [Authorize]
     public class AiUsageController(
         AiUsageService usageService,
-        HttpUserInfoService httpUserInfoService) : Controller
+        HttpUserInfoService httpUserInfoService) : Controller, IAuthGrantTypeProvidedController
     {
+        public AuthGrantOn AuthGrantOnType => AuthGrantOn.UserGroup;
         /// <summary>获取当前用户在指定AI实例的今日用量</summary>
         public IActionResult MyUsage(int aiInstanceConfigId)
         {
@@ -33,6 +35,26 @@ namespace FCloud3.App.Controllers.Ai
         {
             var records = usageService.GetGroupRecords(groupId, instanceId, skip);
             return this.ApiResp(records);
+        }
+
+        /// <summary>团体管理员查看指定对话的消息历史（审计用）</summary>
+        [AuthGranted(formKey: nameof(groupId))]
+        public IActionResult ConversationMessages(int groupId, int conversationId)
+        {
+            var messages = usageService.GetGroupConversationMessages(groupId, conversationId, out var errmsg);
+            if (messages is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(messages);
+        }
+
+        /// <summary>团体管理员查看指定对话所属的AI实例信息（审计用）</summary>
+        [AuthGranted(formKey: nameof(groupId))]
+        public IActionResult ConversationInstanceInfo(int groupId, int conversationId)
+        {
+            var info = usageService.GetGroupConversationInstanceInfo(groupId, conversationId, out var errmsg);
+            if (info is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(info);
         }
     }
 }

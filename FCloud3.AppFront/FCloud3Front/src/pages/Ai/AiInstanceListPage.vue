@@ -71,7 +71,6 @@ onUnmounted(() => {
             <tr v-if="instances.length === 0">
                 <td colspan="6" class="empty">暂无 AI 实例</td>
             </tr>
-
         </tbody></table>
     </div>
     <Loading v-else></Loading>

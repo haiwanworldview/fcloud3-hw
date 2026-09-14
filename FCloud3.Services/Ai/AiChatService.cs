@@ -983,6 +983,7 @@ namespace FCloud3.Services.Ai
         public int OutputTokenCount { get; set; }
         public string? ModelName { get; set; }
         public string? ErrorMessage { get; set; }
+        public DateTime Created { get; set; }
 
         public static AiChatMessageViewModel FromEntity(AiMessage m)
         {
@@ -999,7 +1000,8 @@ namespace FCloud3.Services.Ai
                 InputTokenCount = meta?.InputTokenCount ?? 0,
                 OutputTokenCount = meta?.OutputTokenCount ?? 0,
                 ModelName = meta?.ModelName,
-                ErrorMessage = meta?.ErrorMessage
+                ErrorMessage = meta?.ErrorMessage,
+                Created = m.Created
             };
         }
     }
