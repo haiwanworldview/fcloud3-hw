@@ -1,4 +1,4 @@
-﻿using FCloud3.DbContexts;
+using FCloud3.DbContexts;
 using FCloud3.Entities.Files;
 using FCloud3.Entities.Sys;
 using FCloud3.Repos.Etc;
@@ -174,7 +174,10 @@ namespace FCloud3.Repos.Files
         {
             if (masters is null || masters.Count == 0)
                 return [];
-            List<FileDirCacheModel> masterData = CachedItemsByIds(masters).ToList();
+            //直接查数据库而不走静态缓存：缓存在特定时序下可能滞后于刚写入的移动结果，
+            //若基于过期数据计算，会跳过修正甚至把错误的RootDir/Depth写回数据库
+            List<FileDirCacheModel> masterData = ConvertToCacheModel(
+                Existing.Where(x => masters.Contains(x.Id))).ToList();
             List<FileDirCacheModel> masterDataCorrect = new(masterData.Count);
             //用changing记录哪些文件夹发生变化
             List<FileDirCacheModel> changings = [];
@@ -200,7 +203,8 @@ namespace FCloud3.Repos.Files
             {
                 if (safety == 50)
                     throw new Exception("未知错误：无穷递归");
-                var children = CachedItemsByPred(x => x.ParentDir == dir.Id);
+                var children = ConvertToCacheModel(
+                    Existing.Where(x => x.ParentDir == dir.Id)).ToList();
                 foreach(var x in children)
                 {
                     int shouldBeDepth = dir.Depth + 1;
