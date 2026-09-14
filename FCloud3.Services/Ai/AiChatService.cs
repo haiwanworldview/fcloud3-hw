@@ -44,6 +44,19 @@ namespace FCloud3.Services.Ai
             "只想确认某词条是否提及某内容或在某处出现某个关键词时，不要获取全文，" +
             "改用 search_within_wiki 定位到具体段落，再用 get_wiki_paras 获取这些段落。";
 
+        /// <summary>创建工具列表：两处 ChatOptions 共用（后台生成与流式路径），新增工具时只需改这里。工具顺序与 fixedInitPrompt 中一致，get_wiki_paras 在最后</summary>
+        private static List<AITool> CreateTools(AiToolService svc) =>
+        [
+            AIFunctionFactory.Create(svc.GetWikiContent, name: "get_wiki_content"),
+            AIFunctionFactory.Create(svc.GetWikiParaList, name: "get_wiki_para_list"),
+            AIFunctionFactory.Create(svc.SearchWiki, name: "search_wiki",
+                description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
+            AIFunctionFactory.Create(svc.SearchWithinWiki, name: "search_within_wiki",
+                description: "在指定词条的文本和表格段落正文中搜索关键词，返回命中段落的序号（1 开始，与 get_wiki_para_list 一致）、名称、类型、文本长度"),
+            AIFunctionFactory.Create(svc.GetWikiParas, name: "get_wiki_paras",
+                description: "按段落序号获取词条的部分段落，参数 paraIndexes 是 get_wiki_para_list 或 search_within_wiki 返回的从 1 开始的段落序号，可用此工具获取 search_within_wiki 命中段落的内容")
+        ];
+
         /// <summary>
         /// 启动 AI 生成任务（fire-and-forget）：生成在后台运行，不随客户端断线而取消，
         /// 结束后立即持久化消息并记录用量。调用方随后通过 <see cref="Subscribe"/> 订阅输出。
@@ -198,16 +211,7 @@ namespace FCloud3.Services.Ai
                     var options = new ChatOptions
                     {
                         ModelId = modelName,
-                        Tools =
-                        [
-                            AIFunctionFactory.Create(bgToolService.GetWikiContent, name: "get_wiki_content"),
-                            AIFunctionFactory.Create(bgToolService.GetWikiParaList, name: "get_wiki_para_list"),
-                            AIFunctionFactory.Create(bgToolService.GetWikiParas, name: "get_wiki_paras"),
-                            AIFunctionFactory.Create(bgToolService.SearchWiki, name: "search_wiki",
-                                description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
-                            AIFunctionFactory.Create(bgToolService.SearchWithinWiki, name: "search_within_wiki",
-                                description: "在指定词条的文本和表格段落正文中搜索关键词，返回命中段落的序号（1 开始，与 get_wiki_para_list 一致）、名称、类型、文本长度，可用 get_wiki_paras 获取内容")
-                        ]
+                        Tools = CreateTools(bgToolService)
                     };
 
                     // 启用工具调用中间件；内侧再包一层供应商兼容性修正 + 上下文捕获中间件
@@ -449,16 +453,7 @@ namespace FCloud3.Services.Ai
             var options = new ChatOptions
             {
                 ModelId = effectiveModelName,
-                Tools =
-                [
-                    AIFunctionFactory.Create(toolService.GetWikiContent, name: "get_wiki_content"),
-                    AIFunctionFactory.Create(toolService.GetWikiParaList, name: "get_wiki_para_list"),
-                    AIFunctionFactory.Create(toolService.GetWikiParas, name: "get_wiki_paras"),
-                    AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
-                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
-                    AIFunctionFactory.Create(toolService.SearchWithinWiki, name: "search_within_wiki",
-                        description: "在指定词条的文本和表格段落正文中搜索关键词，返回命中段落的序号（1 开始，与 get_wiki_para_list 一致）、名称、类型、文本长度，可用 get_wiki_paras 获取内容")
-                ]
+                Tools = CreateTools(toolService)
             };
 
             // 启用工具调用中间件；内侧再包一层供应商兼容性修正
