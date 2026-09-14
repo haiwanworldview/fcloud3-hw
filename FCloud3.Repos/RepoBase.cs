@@ -200,7 +200,7 @@ namespace FCloud3.Repos
             item.CreatorUserId = _userIdProvider.Get();
             //仅获取一次当前时间才能确保完全一致，
             //可通过判断创建时间==更新时间来判断该对象是否新建
-            DateTime now = time ?? DateTime.Now;
+            DateTime now = time ?? MonotonicClock.Now();
             BeforeDataChange(now);
             item.Created = now;
             item.Updated = now;
@@ -224,7 +224,7 @@ namespace FCloud3.Repos
             int uid = _userIdProvider.Get();
             //仅获取一次当前时间才能确保完全一致，
             //可通过判断创建时间==更新时间来判断该对象是否新建
-            DateTime now = time ?? DateTime.Now;
+            DateTime now = time ?? MonotonicClock.Now();
             BeforeDataChange(now);
             foreach (var item in items)
             {
@@ -251,7 +251,7 @@ namespace FCloud3.Repos
 
         protected virtual void Update(T item, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             item.Updated = t;
             _context.Update(item);
@@ -260,7 +260,7 @@ namespace FCloud3.Repos
         }
         protected virtual void UpdateRange(List<T> items, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             foreach (var item in items)
             {
@@ -273,7 +273,7 @@ namespace FCloud3.Repos
         protected virtual void UpdateRangeByDelegateLocally(
             Func<T, bool> selector, Action<T> operations, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             var items = Existing.Where(selector).ToList();
             items.ForEach(item =>
@@ -287,7 +287,7 @@ namespace FCloud3.Repos
         
         public void UpdateTime(int id, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             Existing.Where(x => x.Id == id)
                 .ExecuteUpdate(x => x.SetProperty(m => m.Updated, t));
@@ -295,7 +295,7 @@ namespace FCloud3.Repos
         }
         public virtual void UpdateTime(List<int> ids, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             Existing.Where(x => ids.Contains(x.Id))
                 .ExecuteUpdate(x => x.SetProperty(m => m.Updated, t));
@@ -303,7 +303,7 @@ namespace FCloud3.Repos
         }
         public virtual int UpdateTime(IQueryable<int> ids, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             var changedCount = Existing.Where(x => ids.Contains(x.Id))
                 .ExecuteUpdate(x => x.SetProperty(m => m.Updated, t));
@@ -313,7 +313,7 @@ namespace FCloud3.Repos
 
         protected virtual void Remove(T item, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             item.Deleted = true;
             item.Updated = t;
@@ -323,7 +323,7 @@ namespace FCloud3.Repos
         }
         protected virtual void RemoveRange(List<T> items, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             items.ForEach(item =>
             {
@@ -336,7 +336,7 @@ namespace FCloud3.Repos
         }
         protected virtual void Remove(int id, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             Existing.Where(x => x.Id == id)
                 .ExecuteUpdate(x => x
@@ -346,7 +346,7 @@ namespace FCloud3.Repos
         }
         protected virtual void RemoveRange(List<int> ids, DateTime? time = null)
         {
-            var t = time ?? DateTime.Now;
+            var t = time ?? MonotonicClock.Now();
             BeforeDataChange(t);
             Existing.Where(x => ids.Contains(x.Id))
                 .ExecuteUpdate(x => x
