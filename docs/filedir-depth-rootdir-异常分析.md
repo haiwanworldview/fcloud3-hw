@@ -64,7 +64,7 @@
 
 1. `UpdateDescendantsInfoFor` 的 master 数据（及其子孙）改为直接查数据库，或对涉及的 id 强制刷新缓存条目后再计算，不依赖可能过期的共享缓存。 **（已实施）**
 2. 缓存水位改为记录"上次同步时的 LU 表值"（存为静态字段），而不是用缓存内容的最大 `Updated` 反推——后者在等值时间戳下必然漏行。 **（已实施）**
-3. `MoveDirsIn` 中对 `dist.Depth`/`dist.RootDir` 做 sanity check，阻断异常传播。
+3. `MoveDirsIn` 中对 `dist.Depth`/`dist.RootDir` 做 sanity check，阻断异常传播。 **（已实施）**
 
 ## 已实施的修复
 
@@ -84,6 +84,13 @@
 原机制的关键缺陷：同步拉取是无上界的（`Updated > 旧水位` 的所有行），并发下字典会含有晚于"上次同步决策时点"写入的行，用其最大 `Updated` 反推的水位随之被抬高，若此后的写入时间戳不超过这个被抬高的水位（等值时间戳），同步门槛永远跳过 → 该行永远漏同步。新机制下水位只反映"上次同步时的 LU 表值"，不会被缓存内容污染。
 
 已验证：`FCloud3.Repos.Test` 全部 88 个测试通过（含 `RepoBaseCacheTest` 对同步次数/拉取行数的精确断言），`FCloud3.Services.Test` 全部 85 个测试通过（含 `AuthGrantServiceTest` 的同步计数断言），解决方案编译无错误。
+
+修复方向 3：`FileDirService.MoveDirsIn`（`FCloud3.Services/Files/FileDirService.cs`）中，被移动目录的 `setDepth`/`setRoot` 不再直接沿用目标目录 `dist` 存储的 `Depth`/`RootDir`，而是先通过 `GetChainItemsById` 溯源目标目录的实际目录链：
+
+- 若 `dist.Depth != 链长-1` 或 `dist.RootDir != 链首Id`，说明目标目录本身已是异常数据，中止移动并提示"目标目录数据异常，请联系管理员修复后重试"，避免异常传播给被移动目录及其所有子孙
+- 校验通过时使用链上算出的值（`链长` 与 `链首Id`），而非 `dist` 存储的冗余字段
+
+已验证：解决方案编译无错误，`FCloud3.Services.Test` 85 个、`FCloud3.Repos.Test` 88 个测试全部通过。
 
 ### 残余限制（未修复，影响较小）
 
