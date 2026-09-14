@@ -62,7 +62,8 @@ namespace FCloud3.Services.Ai
         }
 
         /// <summary>获取指定词条的指定段落集合（序号从 1 开始，与 get_wiki_para_list 一致），输出格式与 get_wiki_content 相同但仅包含指定段落（按词条内顺序输出）</summary>
-        public string GetWikiParas(string pathName, List<int> paraIndexes)
+        public string GetWikiParas(string pathName,
+            [Description("要获取的段落序号列表（从 1 开始），即 get_wiki_para_list 或 search_within_wiki 返回的段落序号")] List<int> paraIndexes)
         {
             const string toolName = "get_wiki_paras";
             logger.LogInformation("AI工具 {ToolName} 被调用，pathName={PathName}, paraIndexes={ParaIndexes}",

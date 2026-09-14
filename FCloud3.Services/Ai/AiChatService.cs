@@ -37,9 +37,12 @@ namespace FCloud3.Services.Ai
             "search_wiki 根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）；" +
             "get_wiki_content 按路径名获取词条全文，适合较小的词条；" +
             "get_wiki_para_list 查看词条的段落目录；" +
-            "get_wiki_paras 按目录获取词条的部分段落。" +
+            "search_within_wiki 在指定词条的文本和表格段落正文中搜索关键词，返回命中段落的序号、名称、类型、文本长度；" +
+            "get_wiki_paras 按段落序号获取词条的部分段落，其 paraIndexes 参数是上述工具（get_wiki_para_list、search_within_wiki）返回的从 1 开始的段落序号。" +
             "建议：段落数超过 10 或总文本量超过 5000 的较大词条，先用 get_wiki_para_list 查看目录，" +
-            "再按需用 get_wiki_paras 获取部分段落；较小的词条直接用 get_wiki_content 获取全文。";
+            "再按需用 get_wiki_paras 获取部分段落；较小的词条直接用 get_wiki_content 获取全文。" +
+            "只想确认某词条是否提及某内容或在某处出现某个关键词时，不要获取全文，" +
+            "改用 search_within_wiki 定位到具体段落，再用 get_wiki_paras 获取这些段落。";
 
         /// <summary>
         /// 启动 AI 生成任务（fire-and-forget）：生成在后台运行，不随客户端断线而取消，
