@@ -116,6 +116,17 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp();
         }
 
+        /// <summary>假删除实例（[AuthGranted] 经 formKey groupId 完成团体授权）</summary>
+        [AuthGranted(formKey: nameof(groupId))]
+        [UserTypeRestricted]
+        public IActionResult Delete(int id, int groupId)
+        {
+            var res = configService.DeleteConfig(id, out var errmsg);
+            if (!res)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
         public class AiInstanceConfigModel : IAuthGrantableRequestModel
         {
             public int Id { get; set; }

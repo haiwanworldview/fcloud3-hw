@@ -32,6 +32,18 @@ namespace FCloud3.Repos.Identities
             return true;
         }
 
+        public bool TryDeleteConfig(int id, out string? errmsg)
+        {
+            errmsg = null;
+            if (!Existing.Any(x => x.Id == id))
+            {
+                errmsg = "找不到该 AI 实例";
+                return false;
+            }
+            Remove(id);
+            return true;
+        }
+
         private static string? Validate(AiInstanceConfig config)
         {
             if (config.InstanceName?.Length > AiInstanceConfig.InstanceNameMaxLength)

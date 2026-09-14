@@ -164,5 +164,30 @@ namespace FCloud3.Services.Identities
                 return repo.TryUpdateConfig(config, out errmsg);
             }
         }
+
+        /// <summary>假删除实例（标记 Deleted），历史用量记录保留但不计入统计</summary>
+        public bool DeleteConfig(int id, out string? errmsg)
+        {
+            errmsg = null;
+            var config = repo.GetById(id);
+            if (config is null)
+            {
+                errmsg = "找不到该 AI 实例";
+                return false;
+            }
+            var group = userGroupRepo.GetById(config.GroupId);
+            if (group is null)
+            {
+                errmsg = "团体不存在";
+                return false;
+            }
+            var isSuperAdmin = (userRepo.CachedItemById(_userId)?.Type ?? UserType.Tourist) >= UserType.SuperAdmin;
+            if (group.OwnerUserId != _userId && !isSuperAdmin)
+            {
+                errmsg = "仅团体所有者或超级管理员可以删除 AI 实例";
+                return false;
+            }
+            return repo.TryDeleteConfig(id, out errmsg);
+        }
     }
 }

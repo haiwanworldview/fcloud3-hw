@@ -137,6 +137,16 @@ async function save() {
     }
 }
 
+async function del() {
+    if (!window.confirm('删除后将无法查看调用历史和统计用量，如需停用，建议仅取消“是否启用”，便于查询历史。确定要删除该实例吗？')) {
+        return;
+    }
+    const ok = await api.ai.instanceConfig.del(parseInt(props.instanceId!, 10), config.value.GroupId);
+    if (ok) {
+        router.back();
+    }
+}
+
 onMounted(() => {
     setTitleTo(pageTitle.value);
     load();
@@ -230,6 +240,11 @@ onUnmounted(() => {
                     <button @click="save">保存</button>
                 </td>
             </tr>
+            <tr v-if="!isCreate" class="deleteRow">
+                <td colspan="2">
+                    <button class="lite" @click="del">删除实例</button>
+                </td>
+            </tr>
         </tbody></table>
     </div>
     <Loading v-else></Loading>
@@ -247,6 +262,10 @@ h1 {
 }
 table {
     width: 100%;
+    margin-bottom: 100px;
+}
+.deleteRow td {
+    padding: 30px;
 }
 input, textarea, select {
     margin-left: 0px;

@@ -1567,6 +1567,16 @@ export class Api{
                 )
                 return resp.success
             },
+            del: async(id:number, groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/Delete",
+                    "postForm",
+                    { id, groupId },
+                    "删除成功",
+                    true
+                )
+                return resp.success
+            },
             getAvailableModels: async(apiBaseUrl:string, apiKey:string, instanceId?:number)=>{
                 const resp = await this.httpClient.request(
                     "/api/AiInstanceConfig/GetAvailableModels",
