@@ -92,8 +92,14 @@
 
 已验证：解决方案编译无错误，`FCloud3.Services.Test` 85 个、`FCloud3.Repos.Test` 88 个测试全部通过。
 
-### 残余限制（未修复，影响较小）
+### 残余限制的修复：单调时间戳（问题 1+3，已实施）
 
-- **同一时钟刻度内的连续写入**：门槛和行过滤仍是严格大于，若两次写入的时间戳完全相等（Windows 上 `DateTime.Now` 分辨率约 15.6ms、SqlServer `datetime` 为 1/300 秒），后一次写入仍会被漏掉。彻底修复需要保证写入时间戳进程内单调递增。
-- **并发事务交错**：若请求 A 的行在请求 B 同步拉取之后才提交，且 A 的写入时间戳小于当前水位，A 的行会被漏掉。彻底修复需要写入后直接使自身写入的缓存条目失效/更新（该机制曾在 fa1afdd 中移除）。
-- **时钟回拨**：回拨期间写入的行 `Updated` 小于水位，会被漏掉。
+新增 `MonotonicClock`（`FCloud3.Repos/Etc/MonotonicClock.cs`）：进程内单调递增的时钟，`Now()` 返回 `max(DateTime.Now, 上次发号 + 1 tick)`（`Interlocked` CAS 发号保证并发下严格递增）。`RepoBase` 中全部 12 处写入时间戳生成点（`time ?? DateTime.Now`，覆盖 Add/Update/UpdateRange/UpdateTime/Remove 系列）统一改为 `time ?? MonotonicClock.Now()`。
+
+由此保证：同一时钟刻度内的连续写入、系统时钟回拨期间的写入，其 `Updated` 仍然严格递增，修复方向 2 的严格大于门槛在单进程假设下（静态缓存字典本身已假设单进程）不再有漏行窗口。时间戳最多领先真实时钟几个 tick（几百纳秒），无实际影响。
+
+已验证：解决方案编译无错误，全部测试套件通过（Repos.Test 88、Services.Test 85、Diff.Test 93、WikiPreprocessor.Test 282、Sso.Test 27）。
+
+### 残余限制
+
+- **并发事务交错**：若请求 A 的行在请求 B 同步拉取之后才提交，且 A 的写入时间戳小于当前水位，A 的行会被漏掉。彻底修复需要写入后直接使自身写入的缓存条目失效/更新（该机制曾在 fa1afdd 中移除，涉及基类签名与事务提交时序，改动面大、风险高，暂不修复；触发窗口很窄，且修复方向 1 已使最关键的修正计算不依赖缓存）。
