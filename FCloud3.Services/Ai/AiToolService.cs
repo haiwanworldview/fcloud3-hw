@@ -285,6 +285,107 @@ namespace FCloud3.Services.Ai
                 return new WikiSearchResult(x.Name, x.Desc, wikiParas.Count, totalTextLength);
             });
         }
+
+        /// <summary>在指定词条的文本段落内容与表格段落数据正文中搜索关键词（忽略大小写），返回命中段落的信息（序号 1 开始，与 get_wiki_para_list 一致）；文件段落不参与搜索。vague 为 false 时关键词按空格拆成的每个词都必须命中同一段落，true 时任一个命中即可</summary>
+        public List<WikiParaInfo> SearchWithinWiki(
+            string pathName,
+            string keyword,
+            [Description("搜索模式：false 时关键词按空格拆成的每个词都必须命中，结果更精确；true 时各词任一个命中即可，结果更多更宽泛。关键词可包含多个以空格分隔的搜索词。")] bool vague = false)
+        {
+            const string toolName = "search_within_wiki";
+            logger.LogInformation("AI工具 {ToolName} 被调用，pathName={PathName}, keyword={Keyword}, vague={Vague}",
+                toolName, pathName, keyword, vague);
+
+            var wiki = FindAccessibleWiki(pathName, toolName);
+            if (wiki is null)
+                return [];
+
+            var terms = keyword.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (terms.Length == 0)
+                return [];
+
+            var paras = GetOrderedParas(wiki.Id);
+
+            // 批量加载：文本/表格数据各一次查询取回，后续转换与搜索均在内存中进行，查询次数与段落数量无关
+            var textObjIds = paras.Where(p => p.Type == WikiParaType.Text).Select(p => p.ObjectId).Distinct().ToList();
+            var tableObjIds = paras.Where(p => p.Type == WikiParaType.Table).Select(p => p.ObjectId).Distinct().ToList();
+            var textById = textSectionRepo.GetRangeByIds(textObjIds).ToDictionary(x => x.Id);
+            var tableById = freeTableRepo.GetRangeByIds(tableObjIds).ToDictionary(x => x.Id);
+
+            List<WikiParaInfo> matched = [];
+            for (var i = 0; i < paras.Count; i++)
+            {
+                var p = paras[i];
+                string? content;
+                try
+                {
+                    content = GetSearchableText(p, textById, tableById, toolName);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex,
+                        "AI工具 {ToolName} 处理段落时发生异常，index={Index}, paraId={ParaId}, objectId={ObjectId}, type={Type}",
+                        toolName, i, p.Id, p.ObjectId, p.Type);
+                    continue;
+                }
+                if (content is null)
+                    continue;
+                if (MatchTerms(content, terms, vague))
+                    matched.Add(CreateMatchedParaInfo(p, i, content, textById, tableById));
+            }
+
+            logger.LogInformation(
+                "AI工具 {ToolName} 调用完成，pathName={PathName}, wikiId={WikiId}, matchCount={MatchCount}",
+                toolName, pathName, wiki.Id, matched.Count);
+            return matched;
+        }
+
+        /// <summary>为命中段落创建 WikiParaInfo（名称与长度均来自内存中的批量加载结果，不发查询）</summary>
+        private static WikiParaInfo CreateMatchedParaInfo(
+            WikiPara p,
+            int index,
+            string content,
+            Dictionary<int, TextSection> textById,
+            Dictionary<int, FreeTable> tableById)
+        {
+            if (p.Type == WikiParaType.Table)
+            {
+                var name = p.NameOverride ?? tableById[p.ObjectId].Name ?? "（未命名表格段落）";
+                return new WikiParaInfo(index + 1, name, WikiParaTypes.Readable(p.Type), content.Length);
+            }
+            var textName = p.NameOverride ?? textById[p.ObjectId].Title ?? "（未命名文本段落）";
+            return new WikiParaInfo(index + 1, textName, WikiParaTypes.Readable(p.Type), content.Length);
+        }
+
+        /// <summary>从内存中的批量加载结果获取段落用于正文搜索的文本：文本段落为内容原文，表格段落为 CSV，文件段落为 null</summary>
+        private string? GetSearchableText(
+            WikiPara p,
+            Dictionary<int, TextSection> textById,
+            Dictionary<int, FreeTable> tableById,
+            string toolName)
+        {
+            if (p.Type == WikiParaType.File)
+                return null;
+            if (p.Type == WikiParaType.Table)
+            {
+                if (!tableById.TryGetValue(p.ObjectId, out var table))
+                {
+                    logger.LogWarning(
+                        "AI工具 {ToolName} 表格数据缺失，paraId={ParaId}, objectId={ObjectId}",
+                        toolName, p.Id, p.ObjectId);
+                    return null;
+                }
+                return AuTableCsvConverter.ConvertToCsv(table.GetData());
+            }
+            return textById.GetValueOrDefault(p.ObjectId)?.Content;
+        }
+
+        private static bool MatchTerms(string content, string[] terms, bool vague)
+        {
+            return vague
+                ? terms.Any(t => content.Contains(t, StringComparison.OrdinalIgnoreCase))
+                : terms.All(t => content.Contains(t, StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     /// <summary>词条搜索结果：标题、路径名、总段落数量、总文本量（文本段落内容长度与表格段落数据字符串长度之和，为粗略估计值，文件段落不计）</summary>

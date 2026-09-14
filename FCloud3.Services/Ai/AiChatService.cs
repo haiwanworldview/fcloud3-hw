@@ -201,7 +201,9 @@ namespace FCloud3.Services.Ai
                             AIFunctionFactory.Create(bgToolService.GetWikiParaList, name: "get_wiki_para_list"),
                             AIFunctionFactory.Create(bgToolService.GetWikiParas, name: "get_wiki_paras"),
                             AIFunctionFactory.Create(bgToolService.SearchWiki, name: "search_wiki",
-                                description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）")
+                                description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
+                            AIFunctionFactory.Create(bgToolService.SearchWithinWiki, name: "search_within_wiki",
+                                description: "在指定词条的文本和表格段落正文中搜索关键词，返回命中段落的序号（1 开始，与 get_wiki_para_list 一致）、名称、类型、文本长度，可用 get_wiki_paras 获取内容")
                         ]
                     };
 
@@ -450,7 +452,9 @@ namespace FCloud3.Services.Ai
                     AIFunctionFactory.Create(toolService.GetWikiParaList, name: "get_wiki_para_list"),
                     AIFunctionFactory.Create(toolService.GetWikiParas, name: "get_wiki_paras"),
                     AIFunctionFactory.Create(toolService.SearchWiki, name: "search_wiki",
-                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）")
+                        description: "根据关键词搜索词条，返回每个词条的标题、路径名、总段落数量、总文本量（粗略估计值）"),
+                    AIFunctionFactory.Create(toolService.SearchWithinWiki, name: "search_within_wiki",
+                        description: "在指定词条的文本和表格段落正文中搜索关键词，返回命中段落的序号（1 开始，与 get_wiki_para_list 一致）、名称、类型、文本长度，可用 get_wiki_paras 获取内容")
                 ]
             };
 

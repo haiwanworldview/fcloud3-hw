@@ -25,7 +25,7 @@ namespace FCloud3.Services.Test.Ai
             _repo = new AiUsageRecordRepo(_ctx, new StubUserIdProvider(1));
             _configRepo = new AiInstanceConfigRepo(_ctx, new StubUserIdProvider(1));
             _userRepo = new UserRepo(_ctx, new StubUserIdProvider(1));
-            _svc = new AiUsageService(_repo, _configRepo, _userRepo);
+            _svc = new AiUsageService(_repo, _configRepo, new AiConversationRepo(_ctx, new StubUserIdProvider(1)), new AiMessageRepo(_ctx, new StubUserIdProvider(1)), _userRepo);
 
             // 准备用户数据（用于用户名回填）
             _ctx.Users.AddRange(new List<User>

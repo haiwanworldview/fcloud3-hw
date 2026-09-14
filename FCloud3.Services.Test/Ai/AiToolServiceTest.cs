@@ -301,5 +301,71 @@ namespace FCloud3.Services.Test.Ai
             var results = _svc.SearchWiki("不存在的关键词");
             Assert.AreEqual(0, results.Count);
         }
+
+        [TestMethod]
+        public void SearchWithinWiki_WikiNotFound_ReturnsEmpty()
+        {
+            var result = _svc.SearchWithinWiki("not-exist", "正文内容");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void SearchWithinWiki_SealedAndNotOwner_ReturnsEmpty()
+        {
+            var result = _svc.SearchWithinWiki("sealed-wiki", "正文内容");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void SearchWithinWiki_TextHit_ReturnsParaInfo()
+        {
+            // 文本段落命中，序号 1-based（按 Order 排序：段落一为第 1 段）
+            var result = _svc.SearchWithinWiki("test-wiki", "正文内容");
+            Assert.AreEqual(1, result.Count);
+            Assert.AreEqual(1, result[0].Index);
+            Assert.AreEqual("段落一", result[0].Name);
+            Assert.AreEqual("文本", result[0].Type);
+            Assert.AreEqual("# 一级标题\n正文内容\n## 二级标题".Length, result[0].TextLength);
+
+            // “标题”同时命中第 1 段（一级标题）与第 4 段（没有标题）
+            result = _svc.SearchWithinWiki("test-wiki", "标题");
+            CollectionAssert.AreEqual(new[] { 1, 4 }, result.ConvertAll(x => x.Index));
+        }
+
+        [TestMethod]
+        public void SearchWithinWiki_TableHit_ReturnsParaInfo()
+        {
+            // 表格段落按 CSV 正文搜索，数据表为第 3 段
+            var result = _svc.SearchWithinWiki("test-wiki", "张三");
+            Assert.AreEqual(1, result.Count);
+            Assert.AreEqual(3, result[0].Index);
+            Assert.AreEqual("数据表", result[0].Name);
+            Assert.AreEqual("表格", result[0].Type);
+            Assert.IsTrue(result[0].TextLength > 0, "表格段落应提供 CSV 文本长度");
+        }
+
+        [TestMethod]
+        public void SearchWithinWiki_FileParaNotSearched()
+        {
+            // “报告”仅出现在文件段落名中，文件段落不参与正文搜索
+            var result = _svc.SearchWithinWiki("test-wiki", "报告");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void SearchWithinWiki_MultiTermsNonVague_RequiresAllInSamePara()
+        {
+            // 非模糊模式：两个词须同时命中同一段落，正文内容在第 1 段、张三在第 3 段，故无命中
+            var result = _svc.SearchWithinWiki("test-wiki", "正文内容 张三");
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void SearchWithinWiki_MultiTermsVague_AnyTermHits()
+        {
+            // 模糊模式：任一词命中即可
+            var result = _svc.SearchWithinWiki("test-wiki", "正文内容 张三", vague: true);
+            CollectionAssert.AreEqual(new[] { 1, 3 }, result.ConvertAll(x => x.Index));
+        }
     }
 }
