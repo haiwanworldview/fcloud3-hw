@@ -15,6 +15,8 @@ const props = defineProps<{
     conversationId?: number;
     /** 身份信息就绪后子组件才开始发请求，避免未登录时一堆 401 弹「请登录」 */
     ready: boolean;
+    /** 当前上下文词条 Id：新建对话时持久绑定到对话，发送消息时作为页面上下文传入 */
+    currentWikiItemId?: number;
 }>();
 
 const emit = defineEmits<{
@@ -126,6 +128,13 @@ function onRenamed(title: string) {
     }
     convListRef.value?.loadConversations();
 }
+
+// 消息区切换/解除绑定后回写当前对话对象，使绑定栏与后续生成使用新值
+function onWikiBindingChanged(wikiItemId: number) {
+    if (currentConversation.value) {
+        currentConversation.value.CurrentWikiItemId = wikiItemId;
+    }
+}
 </script>
 
 <template>
@@ -139,6 +148,7 @@ function onRenamed(title: string) {
                     ref="convListRef"
                     :aiInstanceConfigId="effectiveInstanceId"
                     :currentConversationId="currentConversation?.Id"
+                    :current-wiki-item-id="currentWikiItemId"
                     :ready="ready"
                     @select="activateConversation"
                     @create="activateConversation"
@@ -155,6 +165,7 @@ function onRenamed(title: string) {
                         ref="convListRef"
                         :aiInstanceConfigId="effectiveInstanceId"
                         :currentConversationId="currentConversation?.Id"
+                        :current-wiki-item-id="currentWikiItemId"
                         :ready="ready"
                         @select="activateConversation"
                         @create="activateConversation"
@@ -167,11 +178,14 @@ function onRenamed(title: string) {
                 :aiInstanceConfigId="effectiveInstanceId"
                 :conversationId="currentConversation?.Id"
                 :conversationTitle="currentConversation?.Title ?? undefined"
+                :bound-wiki-item-id="currentConversation?.CurrentWikiItemId"
                 :ready="ready"
                 :narrow="narrow"
+                :current-wiki-item-id="currentWikiItemId"
                 @sent="onSent"
                 @started="onSent"
                 @renamed="onRenamed"
+                @wiki-binding-changed="onWikiBindingChanged"
                 @create="onCreateClick"
             >
                 <template v-if="narrow" #header-left>

@@ -10,6 +10,8 @@ const props = defineProps<{
     aiInstanceConfigId: number;
     currentConversationId?: number;
     ready?: boolean;
+    /** 新建对话时持久绑定到对话的词条 Id（缺省/0 表示无绑定） */
+    currentWikiItemId?: number;
 }>();
 
 const emit = defineEmits<{
@@ -124,7 +126,7 @@ async function createConversation() {
         dialogInstanceId.value,
         undefined,
         dialogModel.value || undefined,
-        0
+        props.currentWikiItemId ?? 0
     );
     creating.value = false;
     if (conv) {

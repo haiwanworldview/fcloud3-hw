@@ -1504,6 +1504,27 @@ export class Api{
                 }
                 return false
             },
+            setConversationWikiItem: async(conversationId:number, wikiItemId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/SetConversationWikiItem",
+                    "postForm",
+                    { conversationId, wikiItemId },
+                    wikiItemId > 0 ? "已切换为当前词条" : "已解除词条绑定",
+                    true
+                )
+                return resp.success
+            },
+            getWikiTitle: async(wikiItemId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetWikiTitle",
+                    "get",
+                    { wikiItemId }
+                )
+                if(resp.success){
+                    return (resp.data as {title:string|null}).title
+                }
+                return null
+            },
             renameConversation: async(conversationId:number, title:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/AiChat/RenameConversation",

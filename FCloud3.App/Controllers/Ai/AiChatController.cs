@@ -120,6 +120,21 @@ namespace FCloud3.App.Controllers.Ai
             return this.ApiResp(messages);
         }
 
+        /// <summary>设置对话绑定的词条（wikiItemId 为 0 表示解除绑定）</summary>
+        public IActionResult SetConversationWikiItem(int conversationId, int wikiItemId)
+        {
+            var res = aiChatService.SetConversationWikiItem(conversationId, wikiItemId, out var errmsg);
+            if (!res) return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>获取指定词条的标题（AI 对话绑定展示用，不可访问时 title 为 null）</summary>
+        public IActionResult GetWikiTitle(int wikiItemId)
+        {
+            var title = aiChatService.GetWikiTitleById(wikiItemId);
+            return this.ApiResp(new { title });
+        }
+
         /// <summary>重命名对话</summary>
         public IActionResult RenameConversation(int conversationId, string title)
         {

@@ -228,6 +228,8 @@ namespace FCloud3.Services.Ai
                 errorMessage = "对话不存在或无权限访问";
                 return false;
             }
+            // 生效的绑定词条：对话创建时持久绑定的词条优先，其次取本次请求传入的页面上下文
+            var effectiveWikiItemId = conv.CurrentWikiItemId > 0 ? conv.CurrentWikiItemId : currentWikiItemId;
             var effectiveModelName = conv.ModelName ?? ext.DefaultModelName;
             var history = messageRepo.GetByConversationId(conversationId);
             if (ext.MaxContextMessages > 0 && history.Count >= ext.MaxContextMessages)
@@ -273,20 +275,8 @@ namespace FCloud3.Services.Ai
             // 构建 OpenAI 兼容端点的聊天客户端
             IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
 
-            // 如果有当前词条编辑上下文，注入词条内容
-            if (currentWikiItemId > 0)
-            {
-                var currentWikiPathName = GetWikiPathNameById(currentWikiItemId);
-                if (currentWikiPathName is not null)
-                {
-                    var content = toolService.GetWikiContent(currentWikiPathName);
-                    if (content is not null)
-                    {
-                        messages.Add(new ChatMessage(ChatRole.User,
-                            $"当前正在编辑的词条内容：\n```\n{content}\n```"));
-                    }
-                }
-            }
+            // 注入绑定词条的上下文（路径名 + 目录，不含正文，由 AI 自行决定调工具取内容）
+            AddWikiContextMessages(messages, effectiveWikiItemId);
 
             messages.Add(new ChatMessage(ChatRole.User, userPrompt));
 
@@ -403,7 +393,7 @@ namespace FCloud3.Services.Ai
                         {
                             // 记录用量（流式无 Usage，使用本地估算）
                             usageRec.RecordWithFallback(userId, configId, modelName, messages,
-                                fullResponse, true, promptSummary, currentWikiItemId, conversationId,
+                                fullResponse, true, promptSummary, effectiveWikiItemId, conversationId,
                                 null, durationMs);
                         }
                     }
@@ -413,7 +403,7 @@ namespace FCloud3.Services.Ai
                             modelName, AiMessageStatus.Failed, session.ErrorMessage, durationMs,
                             session.FinishReason, outputTokenCount, toolCallsJson);
                         usageRec.RecordWithFallback(userId, configId, modelName, messages,
-                            fullResponse, false, promptSummary, currentWikiItemId, conversationId,
+                            fullResponse, false, promptSummary, effectiveWikiItemId, conversationId,
                             null, durationMs);
                     }
                     session.Complete();
@@ -554,20 +544,8 @@ namespace FCloud3.Services.Ai
                 new(ChatRole.System, systemPrompt)
             };
 
-            // 如果有当前词条编辑上下文，注入词条内容
-            if (currentWikiItemId > 0)
-            {
-                var currentWikiPathName = GetWikiPathNameById(currentWikiItemId);
-                if (currentWikiPathName is not null)
-                {
-                    var content = toolService.GetWikiContent(currentWikiPathName);
-                    if (content is not null)
-                    {
-                        messages.Add(new ChatMessage(ChatRole.User,
-                            $"当前正在编辑的词条内容：\n```\n{content}\n```"));
-                    }
-                }
-            }
+            // 注入绑定词条的上下文（路径名 + 目录，不含正文，由 AI 自行决定调工具取内容）
+            AddWikiContextMessages(messages, currentWikiItemId);
 
             messages.Add(new ChatMessage(ChatRole.User, userPrompt));
 
@@ -761,6 +739,40 @@ namespace FCloud3.Services.Ai
             return conversationRepo.TryUpdateConversation(conv, out errmsg);
         }
 
+        /// <summary>设置对话绑定的词条（wikiItemId 为 0 表示解除绑定）；词条须存在且未被封禁</summary>
+        public bool SetConversationWikiItem(int conversationId, int wikiItemId, out string? errmsg)
+        {
+            errmsg = null;
+            var conv = conversationRepo.GetById(conversationId);
+            if (conv is null)
+            {
+                errmsg = "对话不存在";
+                return false;
+            }
+            if (conv.UserId != _userId)
+            {
+                errmsg = "无权修改该对话";
+                return false;
+            }
+            if (wikiItemId > 0 && GetWikiTitleById(wikiItemId) is null)
+            {
+                errmsg = "词条不存在或不可访问";
+                return false;
+            }
+            conv.CurrentWikiItemId = wikiItemId;
+            return conversationRepo.TryUpdateConversation(conv, out errmsg);
+        }
+
+        /// <summary>获取词条标题（AI 对话绑定展示用）；词条不存在，或被封禁且当前用户非所有者时返回 null</summary>
+        public string? GetWikiTitleById(int wikiItemId)
+        {
+            if (wikiItemId <= 0) return null;
+            var wiki = wikiItemRepo.GetById(wikiItemId);
+            if (wiki is null) return null;
+            if (wiki.Sealed && wiki.OwnerUserId != _userId) return null;
+            return wiki.Title;
+        }
+
         /// <summary>设置对话顶置状态</summary>
         public bool SetConversationPinned(int conversationId, bool isPinned, out string? errmsg)
         {
@@ -948,6 +960,36 @@ namespace FCloud3.Services.Ai
             // 粗略估算：1 token ≈ 0.5 个字符
             int charCount = text.Length;
             return Math.Max(0, (int)(charCount * 0.5));
+        }
+
+        /// <summary>绑定词条上下文消息的识别标记（消息文本以它开头）：
+        /// 上下文捕获写缓存时据此过滤，避免下一轮命中缓存后词条内容被重复注入</summary>
+        internal const string WikiContextMessageMarker = "【当前绑定词条】";
+
+        /// <summary>是否为注入的绑定词条上下文消息（见 <see cref="WikiContextMessageMarker"/>）</summary>
+        internal static bool IsWikiContextMessage(ChatMessage msg) =>
+            msg.Text.StartsWith(WikiContextMessageMarker);
+
+        /// <summary>
+        /// 向消息列表注入当前绑定词条的上下文：仅含路径名与段落目录（get_wiki_para_list 的结果），
+        /// 不注入正文，由 AI 自行决定用路径名调用何种工具（全文或特定段落）；
+        /// 词条不存在或不可见时不注入
+        /// </summary>
+        private void AddWikiContextMessages(List<ChatMessage> messages, int wikiItemId)
+        {
+            if (wikiItemId <= 0) return;
+            var pathName = GetWikiPathNameById(wikiItemId);
+            if (pathName is null) return;
+            var paraListJson = System.Text.Json.JsonSerializer.Serialize(
+                toolService.GetWikiParaList(pathName));
+            messages.Add(new ChatMessage(ChatRole.User,
+                WikiContextMessageMarker +
+                $"\n当前对话绑定的词条，路径名：\"{pathName}\"" +
+                "\n段落目录（序号从 1 开始，与 get_wiki_para_list 一致）：" +
+                $"\n```json\n{paraListJson}\n```\n" +
+                "如需词条内容，请用上述路径名调用工具获取：" +
+                "get_wiki_content（较小词条全文）、get_wiki_para_list + get_wiki_paras（较大词条按需取段落）、" +
+                "search_within_wiki（仅在词条内定位关键词时）。"));
         }
 
         private string? GetWikiPathNameById(int wikiItemId)

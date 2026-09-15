@@ -25,7 +25,9 @@ namespace FCloud3.Services.Ai
             IEnumerable<ChatMessage> messages, ChatOptions? options, IChatClient next,
             [EnumeratorCancellation] CancellationToken ct)
         {
-            var requestSnapshot = messages.ToList();
+            // 过滤掉注入的绑定词条上下文消息：它是每轮生成前临时拼入的（不在 DB 历史中），
+            // 若随缓存写回，下一轮命中缓存后会再注入一份，导致词条内容在上下文中逐轮翻倍
+            var requestSnapshot = messages.Where(m => !AiChatService.IsWikiContextMessage(m)).ToList();
             List<ChatResponseUpdate> updates = [];
             await foreach (var update in next.GetStreamingResponseAsync(
                 AiChatService.PrepareMessagesForProvider(messages, logger), options, ct))

@@ -47,6 +47,9 @@ import Functions from '@/components/Functions.vue';
 import { useAllowCopy } from '@/utils/wikiView/allowCopy';
 import { renderWikiSpecialElements } from '@/utils/wikiView/renderWikiContent';
 import PolysemySelector from '@/components/Wiki/PolysemySelector.vue';
+import SideBar from '@/components/SideBar.vue';
+import AiChatPanel from '@/components/Ai/AiChatPanel.vue';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import copy from 'copy-to-clipboard'
 
 const props = defineProps<{
@@ -60,6 +63,8 @@ watch(()=>props.wikiPathName,async(_newVal, oldVal)=>{
     commentsLoaded.value = false;
     recommendsLoaded.value = false;
     clickFold?.dispose()
+    //收起 AI 侧栏：其内的聊天面板随卸载丢弃旧词条绑定，重新展开时取到新词条
+    aiChatSideBarRef.value?.fold();
     await init(true);
 })
 
@@ -297,6 +302,26 @@ function toggleSubtitlesSidebarFolded(force:"fold"|"extend"|"toggle"= "toggle"){
         swl = undefined;
     }
 }
+const aiChatSideBarRef = useTemplateRef('aiChatSideBar');
+const idenStore = useIdentityInfoStore();
+// 词条内容区已在 init 中获取过身份信息（会同步进全局 store），这里复用其登录态判断；
+// ready 翻转（未登录→登录）由面板内部等待处理
+const aiChatReady = computed(() => idenStore.isLoginValid);
+const aiChatSidebarShowing = ref(false);
+function toggleAiChatSidebar() {
+    if (aiChatSidebarShowing.value) {
+        aiChatSideBarRef.value?.fold();
+    } else {
+        aiChatSideBarRef.value?.extend();
+    }
+}
+function onAiChatSidebarExtend() {
+    aiChatSidebarShowing.value = true;
+}
+function onAiChatSidebarFold() {
+    aiChatSidebarShowing.value = false;
+}
+
 function subtitlesClean(){
     //标题可能因为各种原因消失（解析器转换，插件操作）需要清理
     if(!data.value)
@@ -425,6 +450,8 @@ onUnmounted(()=>{
     swl?.stopListen();
     stopLazyImgWatcher();
     recoverTitle();
+    //收起以停止 SideBar 的滑动监听，避免路由切换后残留全局监听
+    aiChatSideBarRef.value?.fold();
 })
 </script>
 
@@ -544,6 +571,12 @@ onUnmounted(()=>{
     <div class="subTitlesFoldBtn" @click="()=>toggleSubtitlesSidebarFolded()">
         <div></div>
     </div>
+    <div class="aiChatFoldBtn" @click="toggleAiChatSidebar">
+        <div></div>
+    </div>
+    <SideBar ref="aiChatSideBar" @extend="onAiChatSidebarExtend" @fold="onAiChatSidebarFold">
+        <AiChatPanel :ready="aiChatReady" :current-wiki-item-id="displayInfo?.WikiId" />
+    </SideBar>
 
     <ImageFocusView v-if="focusImg" :img-src="focusImg" :desc="focusImgDesc" 
         :close="()=>{focusImg=undefined;focusImgDesc=undefined}">
@@ -605,6 +638,26 @@ onUnmounted(()=>{
         width: 100%;
         height: 100%;
         mask-image: url('@/assets/menu.svg');
+        mask-repeat: no-repeat;
+        mask-size: contain;
+        background-color: black;
+    }
+}
+.aiChatFoldBtn{
+    position: fixed;
+    bottom: 15px;
+    right: 15px;
+    width: 20px;
+    height: 20px;
+    background-color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    text-align: center;
+    box-shadow: 0px 0px 3px 0px black;
+    div{
+        width: 100%;
+        height: 100%;
+        mask-image: url('@/assets/newChat.svg');
         mask-repeat: no-repeat;
         mask-size: contain;
         background-color: black;
@@ -720,6 +773,12 @@ onUnmounted(()=>{
     }
     .subTitlesFoldBtn{
         display: block;
+    }
+    .aiChatFoldBtn{
+        width: 30px;
+        height: 30px;
+        //目录按钮正上方：15 + 30(目录按钮高) + 8(间距)
+        bottom: 53px;
     }
 
     .cover{

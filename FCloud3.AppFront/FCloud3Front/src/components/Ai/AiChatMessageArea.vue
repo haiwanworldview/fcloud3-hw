@@ -19,6 +19,8 @@ const props = defineProps<{
     aiInstanceConfigId: number;
     conversationId?: number;
     currentWikiItemId?: number;
+    /** 当前对话持久绑定的词条 Id（来自对话对象，与 currentWikiItemId 页面上下文相区分） */
+    boundWikiItemId?: number;
     conversationTitle?: string;
     ready?: boolean;
     /** 窄布局（对话列表折叠进侧栏）由父组件按容器宽度计算后传入：
@@ -31,6 +33,8 @@ const emit = defineEmits<{
     /** 生成流开始（首个 chunk 到达）：此时用户消息与对话标题已落库，父组件可刷新列表与标题 */
     (e: 'started'): void;
     (e: 'renamed', title: string): void;
+    /** 对话的绑定词条被修改（切换为当前词条或解除绑定），父组件回写对话对象 */
+    (e: 'wikiBindingChanged', wikiItemId: number): void;
     (e: 'create'): void;
 }>();
 
@@ -426,6 +430,51 @@ async function rename() {
     }
 }
 
+// ===== 绑定词条展示与切换 =====
+const boundWikiTitle = ref<string | null>(null);
+const boundTitleLoaded = ref(false);
+let titleRequestedForId: number | undefined;
+
+// 绑定词条变化时重新取标题；等待接口期间绑定又变化则丢弃过期结果
+watch([() => props.boundWikiItemId, () => props.ready], async ([id, r]) => {
+    titleRequestedForId = id;
+    boundWikiTitle.value = null;
+    boundTitleLoaded.value = false;
+    if (!r || !id || id <= 0) return;
+    const title = await api.ai.chat.getWikiTitle(id);
+    if (titleRequestedForId !== id) return;
+    boundWikiTitle.value = title;
+    boundTitleLoaded.value = true;
+}, { immediate: true });
+
+// 生成期间不显示；已有词条绑定、或处于词条页且绑定与该词条不符时显示
+const wikiBindingBarVisible = computed(() => {
+    if (!props.conversationId || loading.value || streaming.value) return false;
+    const bound = props.boundWikiItemId ?? 0;
+    if (bound > 0) return true;
+    return !!props.currentWikiItemId && props.currentWikiItemId !== bound;
+});
+
+// 词条页中绑定与当前词条不符（含未绑定）时提供切换
+const showSwitchWikiBtn = computed(() =>
+    !!props.currentWikiItemId && props.currentWikiItemId !== (props.boundWikiItemId ?? 0));
+
+// 非词条页（独立 AI 对话页）且存在绑定时提供解除
+const showUnbindWikiBtn = computed(() =>
+    !props.currentWikiItemId && (props.boundWikiItemId ?? 0) > 0);
+
+async function switchToCurrentWiki() {
+    if (!props.conversationId || !props.currentWikiItemId) return;
+    const ok = await api.ai.chat.setConversationWikiItem(props.conversationId, props.currentWikiItemId);
+    if (ok) emit('wikiBindingChanged', props.currentWikiItemId);
+}
+
+async function unbindWiki() {
+    if (!props.conversationId) return;
+    const ok = await api.ai.chat.setConversationWikiItem(props.conversationId, 0);
+    if (ok) emit('wikiBindingChanged', 0);
+}
+
 function roleClass(role: AiMessageRole): string {
     switch (role) {
         case AiMessageRole.User: return 'user';
@@ -593,6 +642,14 @@ function markAssistantFailed(errorMessage: string) {
                     <div class="msgContent md"><AiChatTypingDots /></div>
                 </div>
                 <div ref="messagesEndRef"></div>
+            </div>
+            <div v-if="wikiBindingBarVisible" class="wikiBindingBar">
+                <span v-if="boundWikiItemId" class="boundTitle">
+                    已绑定词条：{{ boundTitleLoaded ? (boundWikiTitle ?? '（不可访问）') : '加载中…' }}
+                </span>
+                <span v-else class="boundTitle">当前对话未绑定词条</span>
+                <button v-if="showSwitchWikiBtn" class="bindingBtn" @click="switchToCurrentWiki">切换为当前词条</button>
+                <button v-else-if="showUnbindWikiBtn" class="bindingBtn" @click="unbindWiki">解除绑定</button>
             </div>
             <div class="inputArea">
                 <textarea
@@ -815,6 +872,35 @@ function markAssistantFailed(errorMessage: string) {
     background: #e8f5e9;
     margin-right: 20%;
     font-size: 12px;
+}
+.wikiBindingBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-top: 1px solid #eee;
+    font-size: 12px;
+    color: #666;
+    .boundTitle {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .bindingBtn {
+        flex-shrink: 0;
+        padding: 2px 8px;
+        font-size: 12px;
+        border: 1px solid #1976d2;
+        border-radius: 4px;
+        background: none;
+        color: #1976d2;
+        cursor: pointer;
+        &:hover, &:active {
+            background-color: #e3f2fd;
+        }
+    }
 }
 .inputArea {
     display: flex;
