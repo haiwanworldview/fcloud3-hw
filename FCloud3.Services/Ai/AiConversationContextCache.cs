@@ -21,7 +21,7 @@ namespace FCloud3.Services.Ai
 
         public sealed class Entry(
             List<ChatMessage> messages, string modelName, string systemPrompt,
-            string apiBaseUrl, int expectedDbMessageCount, DateTime created)
+            string apiBaseUrl, int expectedDbMessageCount, int wikiItemId, DateTime created)
         {
             /// <summary>上一轮最后一次请求的完整消息列表 + 最终答复（assistant）消息</summary>
             public List<ChatMessage> Messages { get; } = messages;
@@ -30,6 +30,8 @@ namespace FCloud3.Services.Ai
             public string ApiBaseUrl { get; } = apiBaseUrl;
             /// <summary>本轮保存成功后数据库应有的消息数；不一致说明消息被删或保存失败，缓存应失效</summary>
             public int ExpectedDbMessageCount { get; } = expectedDbMessageCount;
+            /// <summary>快照中注入的绑定词条 Id（0 表示未注入）；不一致说明绑定已切换/解除或页面上下文变化，缓存应失效</summary>
+            public int WikiItemId { get; } = wikiItemId;
             public DateTime Created { get; } = created;
         }
 
@@ -53,7 +55,7 @@ namespace FCloud3.Services.Ai
         }
 
         public bool TryGet(int conversationId, string modelName, string systemPrompt,
-            string apiBaseUrl, int dbMessageCount, out List<ChatMessage>? messages)
+            string apiBaseUrl, int dbMessageCount, int wikiItemId, out List<ChatMessage>? messages)
         {
             messages = null;
             if (!_dict.TryGetValue(conversationId, out var entry))
@@ -63,7 +65,8 @@ namespace FCloud3.Services.Ai
                 entry.ModelName == modelName &&
                 entry.SystemPrompt == systemPrompt &&
                 entry.ApiBaseUrl == apiBaseUrl &&
-                entry.ExpectedDbMessageCount == dbMessageCount;
+                entry.ExpectedDbMessageCount == dbMessageCount &&
+                entry.WikiItemId == wikiItemId;
             if (!valid)
             {
                 _dict.TryRemove(conversationId, out _);

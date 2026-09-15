@@ -243,7 +243,7 @@ namespace FCloud3.Services.Ai
             var messages = new List<ChatMessage>();
             if (effectiveModelName is not null &&
                 contextCache.TryGet(conversationId, effectiveModelName, systemPrompt,
-                    ext.ApiBaseUrl ?? "", history.Count, out var cached) && cached is not null)
+                    ext.ApiBaseUrl ?? "", history.Count, effectiveWikiItemId, out var cached) && cached is not null)
             {
                 messages.AddRange(cached);
                 logger.LogDebug("对话 {ConversationId} 命中上下文缓存，复用 {Count} 条消息",
@@ -259,6 +259,11 @@ namespace FCloud3.Services.Ai
                         continue;
                     messages.Add(ConvertToChatMessage(h));
                 }
+                // 注入绑定词条的上下文（路径名 + 目录，不含正文，由 AI 自行决定调工具取内容）。
+                // 仅在缓存未命中重建时注入：随本轮快照写入缓存后位置固定，消息序列保持只追加增长，
+                // 有利于供应商前缀缓存命中（若每轮拼在最新处，目录位置逐轮后移，前缀匹配在目录处断裂，
+                // 其后内容全部按未缓存计费）；命中缓存说明绑定未变（校验 wikiItemId），无需再注入
+                AddWikiContextMessages(messages, effectiveWikiItemId);
             }
 
             if (string.IsNullOrEmpty(effectiveModelName))
@@ -270,13 +275,11 @@ namespace FCloud3.Services.Ai
             // 本轮流式正常结束后，捕获器会把完整上下文写回缓存；
             // +2 为本轮将保存的用户消息与 AI 回复，供下一轮做漂移校验
             var contextCapture = new ConversationContextCapture(contextCache, conversationId,
-                effectiveModelName, systemPrompt, ext.ApiBaseUrl ?? "", history.Count + 2, logger);
+                effectiveModelName, systemPrompt, ext.ApiBaseUrl ?? "", history.Count + 2,
+                effectiveWikiItemId, logger);
 
             // 构建 OpenAI 兼容端点的聊天客户端
             IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
-
-            // 注入绑定词条的上下文（路径名 + 目录，不含正文，由 AI 自行决定调工具取内容）
-            AddWikiContextMessages(messages, effectiveWikiItemId);
 
             messages.Add(new ChatMessage(ChatRole.User, userPrompt));
 
@@ -739,7 +742,9 @@ namespace FCloud3.Services.Ai
             return conversationRepo.TryUpdateConversation(conv, out errmsg);
         }
 
-        /// <summary>设置对话绑定的词条（wikiItemId 为 0 表示解除绑定）；词条须存在且未被封禁</summary>
+        /// <summary>设置对话绑定的词条（wikiItemId 为 0 表示解除绑定）；词条须存在且未被封禁；
+        /// 生成进行中不允许修改（在途生成结束时会把旧绑定上下文写回缓存，导致驱逐失效）；
+        /// 修改成功会使该对话的上下文缓存失效，下一轮按新绑定重建</summary>
         public bool SetConversationWikiItem(int conversationId, int wikiItemId, out string? errmsg)
         {
             errmsg = null;
@@ -759,8 +764,16 @@ namespace FCloud3.Services.Ai
                 errmsg = "词条不存在或不可访问";
                 return false;
             }
+            if (sessionManager.Get(conversationId) is { IsCompleted: false })
+            {
+                errmsg = "该对话有生成正在进行，请稍后再修改绑定";
+                return false;
+            }
             conv.CurrentWikiItemId = wikiItemId;
-            return conversationRepo.TryUpdateConversation(conv, out errmsg);
+            var res = conversationRepo.TryUpdateConversation(conv, out errmsg);
+            if (res)
+                contextCache.Evict(conversationId);
+            return res;
         }
 
         /// <summary>获取词条标题（AI 对话绑定展示用）；词条不存在，或被封禁且当前用户非所有者时返回 null</summary>
@@ -962,13 +975,8 @@ namespace FCloud3.Services.Ai
             return Math.Max(0, (int)(charCount * 0.5));
         }
 
-        /// <summary>绑定词条上下文消息的识别标记（消息文本以它开头）：
-        /// 上下文捕获写缓存时据此过滤，避免下一轮命中缓存后词条内容被重复注入</summary>
+        /// <summary>绑定词条上下文消息文本的固定前缀（标识消息用途，也便于日志排查）</summary>
         internal const string WikiContextMessageMarker = "【当前绑定词条】";
-
-        /// <summary>是否为注入的绑定词条上下文消息（见 <see cref="WikiContextMessageMarker"/>）</summary>
-        internal static bool IsWikiContextMessage(ChatMessage msg) =>
-            msg.Text.StartsWith(WikiContextMessageMarker);
 
         /// <summary>
         /// 向消息列表注入当前绑定词条的上下文：仅含路径名与段落目录（get_wiki_para_list 的结果），

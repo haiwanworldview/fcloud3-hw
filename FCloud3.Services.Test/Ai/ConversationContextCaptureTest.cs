@@ -43,8 +43,8 @@ namespace FCloud3.Services.Test.Ai
         private const string Url = "https://api.example.com/v1";
 
         private static ConversationContextCapture CreateCapture(AiConversationContextCache cache,
-            int conversationId = 42, int expectedDbCount = 6)
-            => new(cache, conversationId, Model, Prompt, Url, expectedDbCount, null);
+            int conversationId = 42, int expectedDbCount = 6, int wikiItemId = 0)
+            => new(cache, conversationId, Model, Prompt, Url, expectedDbCount, wikiItemId, null);
 
         private static async Task Drain(IAsyncEnumerable<ChatResponseUpdate> stream)
         {
@@ -91,12 +91,12 @@ namespace FCloud3.Services.Test.Ai
 
             // 第一轮：以工具调用收尾，不应写缓存
             await Drain(capture.ProcessStreaming(iter1Request, null, client, CancellationToken.None));
-            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 6, out _),
+            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 6, 0, out _),
                 "以工具调用收尾的响应不应写入缓存");
 
             // 第二轮：以最终答复收尾，应写入"请求 + 响应"完整序列
             await Drain(capture.ProcessStreaming(iter2Request, null, client, CancellationToken.None));
-            Assert.IsTrue(cache.TryGet(42, Model, Prompt, Url, 6, out var cached));
+            Assert.IsTrue(cache.TryGet(42, Model, Prompt, Url, 6, 0, out var cached));
             Assert.IsNotNull(cached);
 
             // 完整序列：user → assistant(思考+工具调用) → tool(结果) → assistant(思考+最终答复)
@@ -112,7 +112,7 @@ namespace FCloud3.Services.Test.Ai
             Assert.IsTrue(cached[3].Contents.Any(c => c is TextReasoningContent));
 
             // 漂移校验：DB 计数不符时不命中
-            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 7, out _));
+            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 7, 0, out _));
         }
 
         [TestMethod]
@@ -129,7 +129,7 @@ namespace FCloud3.Services.Test.Ai
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
                 await Drain(capture.ProcessStreaming([new(ChatRole.User, "hi")], null, client,
                     CancellationToken.None)));
-            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 6, out _));
+            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 6, 0, out _));
         }
 
         [TestMethod]
@@ -151,7 +151,7 @@ namespace FCloud3.Services.Test.Ai
 
             await Drain(capture.ProcessStreaming([new(ChatRole.User, "hi")], null, client,
                 CancellationToken.None));
-            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 6, out _));
+            Assert.IsFalse(cache.TryGet(42, Model, Prompt, Url, 6, 0, out _));
         }
     }
 }
