@@ -158,7 +158,7 @@ namespace FCloud3.Services.Test.Ai
         /// <summary>启动一轮生成并排干订阅流（断言启动成功且流中无错误 chunk）</summary>
         private async Task StartAndDrainAsync(TestableAiChatService svc, string prompt)
         {
-            Assert.IsTrue(svc.StartGeneration(_configId, prompt, _conversationId, out var startErr),
+            Assert.IsTrue(svc.StartGeneration(_configId, prompt, _conversationId, null, out var startErr),
                 $"启动生成失败：{startErr}");
             await foreach (var chunk in svc.Subscribe(_conversationId, 0, false, CancellationToken.None))
                 Assert.IsNull(chunk.Error, $"流式响应不应出错：{chunk.Error}");

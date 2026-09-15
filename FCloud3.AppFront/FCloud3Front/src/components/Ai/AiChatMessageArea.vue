@@ -21,6 +21,8 @@ const props = defineProps<{
     currentWikiItemId?: number;
     /** 当前对话持久绑定的词条 Id（来自对话对象，与 currentWikiItemId 页面上下文相区分） */
     boundWikiItemId?: number;
+    /** 词条正文选区文本（词条页传入）：发送时随当次请求附带，不入库 */
+    selectedText?: string;
     conversationTitle?: string;
     ready?: boolean;
     /** 窄布局（对话列表折叠进侧栏）由父组件按容器宽度计算后传入：
@@ -35,6 +37,8 @@ const emit = defineEmits<{
     (e: 'renamed', title: string): void;
     /** 对话的绑定词条被修改（切换为当前词条或解除绑定），父组件回写对话对象 */
     (e: 'wikiBindingChanged', wikiItemId: number): void;
+    /** 用户清空了词条选区（通过选区 bar 的 ✕ 按钮） */
+    (e: 'clearSelection'): void;
     (e: 'create'): void;
 }>();
 
@@ -319,19 +323,23 @@ async function resumeOnVisible() {
 async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number,
     conversationId: number, signal: AbortSignal,
     onChunk: (chunk: AiChatChunk) => void): Promise<number> {
-    const url = new URL(`${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`, window.location.origin);
-    url.searchParams.set('aiInstanceConfigId', props.aiInstanceConfigId.toString());
-    url.searchParams.set('prompt', userPrompt);
-    url.searchParams.set('conversationId', conversationId.toString());
-    if (resumeFromSeq !== 0) {
-        url.searchParams.set('resumeFromSeq', resumeFromSeq.toString());
-    }
+    const url = `${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`;
 
     const token = localStorage.getItem('fcloudAuthToken');
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
+        method: 'POST',
         headers: {
+            'Content-Type': 'application/json',
             'Authorization': `Bearer ${token ?? ''}`
         },
+        // 重连（resumeFromSeq !== 0）不携带 prompt/选区：服务端天然忽略，前端也不传，语义清晰
+        body: JSON.stringify({
+            aiInstanceConfigId: props.aiInstanceConfigId,
+            prompt: userPrompt,
+            conversationId,
+            resumeFromSeq,
+            selection: resumeFromSeq === 0 ? props.selectedText : undefined
+        }),
         signal
     });
 
@@ -648,6 +656,11 @@ function markAssistantFailed(errorMessage: string) {
                 <button v-if="showSwitchWikiBtn" class="bindingBtn" @click="switchToCurrentWiki">切换为当前词条</button>
                 <button v-else-if="showUnbindWikiBtn" class="bindingBtn" @click="unbindWiki">解除绑定</button>
             </div>
+            <div v-if="selectedText" class="selectionBar">
+                <span class="selectionLabel">已选中词条文本：</span>
+                <span class="selectionText">{{ selectedText }}</span>
+                <button class="clearSelectionBtn" title="清除选区" @click="emit('clearSelection')">✕</button>
+            </div>
             <div class="inputArea">
                 <textarea
                     v-model="prompt"
@@ -896,6 +909,39 @@ function markAssistantFailed(errorMessage: string) {
         cursor: pointer;
         &:hover, &:active {
             background-color: #e3f2fd;
+        }
+    }
+}
+.selectionBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-top: 1px solid #eee;
+    font-size: 12px;
+    color: #666;
+    .selectionLabel {
+        flex-shrink: 0;
+    }
+    .selectionText {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .clearSelectionBtn {
+        flex-shrink: 0;
+        padding: 0px 6px;
+        font-size: 12px;
+        border: none;
+        border-radius: 4px;
+        background: none;
+        color: #999;
+        cursor: pointer;
+        &:hover, &:active {
+            background-color: #eee;
+            color: #666;
         }
     }
 }

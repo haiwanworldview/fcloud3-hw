@@ -149,6 +149,9 @@ HttpUserInfoService.cs`）在无 HttpContext 时回退读取该值，使后台�
 概率触发）移至 `StartGeneration`。词条上下文只存在一种语义：持久化对话仅取创建时
 持久绑定的 `CurrentWikiItemId`——新建时未绑定的对话，即使在词条页中发送也不注入
 页面上下文，须由用户显式切换绑定。
+（后续新增：词条页的"选区上下文"是独立于绑定词条的另一机制——用户在正文中的选区
+仅随当次请求的 `selection` 字段发送、包裹在本轮 user 消息末尾、不入库，不影响上述
+绑定语义；详见 03-后端架构.md 与 vendor-context-caching.md。）
 
 ### 3.3 控制器改造
 

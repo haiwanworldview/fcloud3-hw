@@ -16,26 +16,26 @@ namespace FCloud3.App.Controllers.Ai
         /// 流式获取 AI 建议。resumeFromSeq：0 表示启动新生成；
         /// 大于 0 表示断线重连，从该序号之后补发；
         /// 小于 0 表示仅探测并恢复进行中的生成（页面加载后调用）。
+        /// 仅启动新生成时读取 prompt/selection；断线重连分支忽略二者。
         /// </summary>
         [RateLimited(slidingWindowMs: 5000, maxCountWithin: 4)]
         public async Task GetSuggestions(
-            int aiInstanceConfigId, string prompt, int conversationId,
-            int resumeFromSeq = 0, CancellationToken ct = default)
+            [FromBody] AiChatSuggestionsRequest request, CancellationToken ct = default)
         {
             Response.ContentType = "application/x-ndjson; charset=utf-8";
-            if (resumeFromSeq == 0)
+            if (request.ResumeFromSeq == 0)
             {
                 // 新请求：启动 fire-and-forget 生成，客户端断线不影响后台任务
-                if (!aiChatService.StartGeneration(aiInstanceConfigId, prompt,
-                        conversationId, out var err))
+                if (!aiChatService.StartGeneration(request.AiInstanceConfigId, request.Prompt,
+                        request.ConversationId, request.Selection, out var err))
                 {
                     await WriteChunk(new AiChatChunk(err ?? "启动生成失败"));
                     return;
                 }
             }
             // 订阅生成流（客户端断线时 ct 取消，仅结束订阅，生成继续）
-            await foreach (var chunk in aiChatService.Subscribe(conversationId,
-                Math.Max(resumeFromSeq, 0), probe: resumeFromSeq < 0, ct))
+            await foreach (var chunk in aiChatService.Subscribe(request.ConversationId,
+                Math.Max(request.ResumeFromSeq, 0), probe: request.ResumeFromSeq < 0, ct))
             {
                 await WriteChunk(chunk);
             }
@@ -139,6 +139,16 @@ namespace FCloud3.App.Controllers.Ai
             var res = aiChatService.DeleteConversation(conversationId, out var errmsg);
             if (!res) return this.ApiFailedResp(errmsg);
             return this.ApiResp();
+        }
+
+        /// <summary>GetSuggestions 请求体（POST + JSON；选区仅随当次请求发送，不入库）</summary>
+        public class AiChatSuggestionsRequest
+        {
+            public int AiInstanceConfigId { get; set; }
+            public string Prompt { get; set; } = "";
+            public int ConversationId { get; set; }
+            public int ResumeFromSeq { get; set; }
+            public string? Selection { get; set; }
         }
     }
 }

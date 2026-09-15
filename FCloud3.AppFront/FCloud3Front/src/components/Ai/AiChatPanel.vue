@@ -15,8 +15,11 @@ const props = defineProps<{
     conversationId?: number;
     /** 身份信息就绪后子组件才开始发请求，避免未登录时一堆 401 弹「请登录」 */
     ready: boolean;
-    /** 当前上下文词条 Id：新建对话时持久绑定到对话；发送消息不携带页面上下文，词条上下文仅依据对话已绑定的值 */
+    /** 当前上下文词条 Id：新建对话时持久绑定到对话；词条上下文仅依据对话已绑定的值，
+     *  发送消息时另附带的选区上下文来自页面选区，仅随当次请求发送，不入库 */
     currentWikiItemId?: number;
+    /** 词条正文选区文本（词条页传入）：发送时随当次请求附带，不入库；✕ 清空时发出 clearSelection */
+    selectedText?: string;
 }>();
 
 const emit = defineEmits<{
@@ -24,6 +27,8 @@ const emit = defineEmits<{
     (e: 'select', conv: AiConversation): void;
     /** 外部指定的 conversationId 找不到对应对话，页面可据此修正路由 */
     (e: 'restoreFailed'): void;
+    /** 用户清空了词条选区（页面应清空对应的选区 ref） */
+    (e: 'clearSelection'): void;
 }>();
 
 const api = injectApi();
@@ -182,10 +187,12 @@ function onWikiBindingChanged(wikiItemId: number) {
                 :ready="ready"
                 :narrow="narrow"
                 :current-wiki-item-id="currentWikiItemId"
+                :selected-text="selectedText"
                 @sent="onSent"
                 @started="onSent"
                 @renamed="onRenamed"
                 @wiki-binding-changed="onWikiBindingChanged"
+                @clear-selection="emit('clearSelection')"
                 @create="onCreateClick"
             >
                 <template v-if="narrow" #header-left>

@@ -177,9 +177,10 @@ namespace FCloud3.Services.Ai
         /// 启动 AI 生成任务（fire-and-forget）：生成在后台运行，不随客户端断线而取消，
         /// 结束后立即持久化消息并记录用量。调用方随后通过 <see cref="Subscribe"/> 订阅输出。
         /// 仅支持有对话的持久化模式；同一对话已有生成进行中时返回 false。
+        /// selection 为页面词条选区文本：仅包裹进本轮实际发送的 user 消息（不入库），为空则不包裹
         /// </summary>
         public bool StartGeneration(int aiInstanceConfigId, string userPrompt, int conversationId,
-            out string? errorMessage)
+            string? selection, out string? errorMessage)
         {
             var config = configService.GetConfig(aiInstanceConfigId, out var configErr);
             if (config is null)
@@ -285,7 +286,8 @@ namespace FCloud3.Services.Ai
             // 构建 OpenAI 兼容端点的聊天客户端
             IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
 
-            messages.Add(new ChatMessage(ChatRole.User, userPrompt));
+            messages.Add(new ChatMessage(ChatRole.User,
+                AppendUserSelection(userPrompt, selection)));
 
             var session = sessionManager.TryStart(conversationId, _userId);
             if (session is null)
@@ -741,6 +743,16 @@ namespace FCloud3.Services.Ai
             };
             return new ChatMessage(role, msg.Content ?? "");
         }
+
+        /// <summary>
+        /// 选区非空时把页面选区包裹进本轮实际发送的 user 消息（选区位于末尾）；
+        /// 数据库存储仍用原始 userPrompt。包裹结果由 ConversationContextCapture 快照进上下文缓存，
+        /// 下一轮前缀缓存一致性天然成立
+        /// </summary>
+        private static string AppendUserSelection(string userPrompt, string? selection) =>
+            string.IsNullOrWhiteSpace(selection)
+                ? userPrompt
+                : userPrompt + "\n\n【用户在词条中选中的文本】\n" + selection;
 
         /// <summary>
         /// 生成启动时立即保存用户消息（fire-and-forget：不等生成结束），

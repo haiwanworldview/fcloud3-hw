@@ -65,6 +65,7 @@ watch(()=>props.wikiPathName,async(_newVal, oldVal)=>{
     clickFold?.dispose()
     //收起 AI 侧栏：其内的聊天面板随卸载丢弃旧词条绑定，重新展开时取到新词条
     aiChatSideBarRef.value?.fold();
+    selectedWikiText.value = undefined;
     await init(true);
 })
 
@@ -274,6 +275,8 @@ const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
 const mainDivDisplayStore = useMainDivDisplayStore()
 onMounted(async()=>{
     mainDivDisplayStore.restrictContentMaxWidth = false;
+    document.addEventListener('selectionchange', onSelectionChange);
+    document.addEventListener('pointerdown', onPointerDown);
     await init();
 })
 
@@ -320,6 +323,38 @@ function onAiChatSidebarExtend() {
 }
 function onAiChatSidebarFold() {
     aiChatSidebarShowing.value = false;
+}
+
+//词条正文选区（仅 .textOrTableContent 内）：仅存在于内存，发送时随当次请求附带给后端
+const selectedWikiText = ref<string>();
+const selectedTextMaxLength = 10000;
+// 在 AI 面板（侧栏/入口按钮）内点击会把页面选区折叠成光标，但这不视为用户取消词条选区
+let pointerDownInAiPanel = false;
+function onPointerDown(e: PointerEvent) {
+    const t = e.target;
+    const sideBarEl: unknown = aiChatSideBarRef.value?.$el;
+    pointerDownInAiPanel =
+        (t instanceof Element && t.closest('.aiChatFoldBtn') !== null) ||
+        (t instanceof Node && sideBarEl instanceof Element && sideBarEl.contains(t));
+}
+function onSelectionChange() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.toString()) {
+        // 选区折叠：AI 面板内点击或焦点在输入控件中时保留已存选区，否则视为取消
+        const ae = document.activeElement;
+        const focusInEditable = ae instanceof HTMLElement &&
+            (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT' || ae.isContentEditable);
+        if (!pointerDownInAiPanel && !focusInEditable) {
+            selectedWikiText.value = undefined;
+        }
+        return;
+    }
+    const anchorEl = sel.anchorNode?.parentElement;
+    const focusEl = sel.focusNode?.parentElement;
+    if (!anchorEl?.closest('.textOrTableContent') || !focusEl?.closest('.textOrTableContent')) {
+        return; //正文以外的选择不视为词条选区，忽略且不清除已存选区
+    }
+    selectedWikiText.value = sel.toString().trim().slice(0, selectedTextMaxLength);
 }
 
 function subtitlesClean(){
@@ -450,6 +485,8 @@ onUnmounted(()=>{
     swl?.stopListen();
     stopLazyImgWatcher();
     recoverTitle();
+    document.removeEventListener('selectionchange', onSelectionChange);
+    document.removeEventListener('pointerdown', onPointerDown);
     //收起以停止 SideBar 的滑动监听，避免路由切换后残留全局监听
     aiChatSideBarRef.value?.fold();
 })
@@ -516,7 +553,7 @@ onUnmounted(()=>{
                         <RouterLink v-if="p.HistoryViewable" class="editBtn" :to="jumpToDiffContentHistoryRoute(diffContentTypeFromParaType(p.ParaType),p.UnderlyingId)" target="_blank">历史</RouterLink>
                         <div v-if="p.Editable && displayInfo.CurrentUserAccess" class="editBtn" @click.stop="enterEdit(p.ParaType,p.UnderlyingId)">编辑</div>
                     </h1>
-                    <div class="indent" v-html="sanitizeWikiHtml(p.Content)">
+                    <div class="indent textOrTableContent" v-html="sanitizeWikiHtml(p.Content)">
                     </div>
                 </div>
                 <div v-if="p.ParaType==WikiParaType.File && p.Content">
@@ -575,7 +612,8 @@ onUnmounted(()=>{
         <div></div>
     </div>
     <SideBar ref="aiChatSideBar" @extend="onAiChatSidebarExtend" @fold="onAiChatSidebarFold">
-        <AiChatPanel :ready="aiChatReady" :current-wiki-item-id="displayInfo?.WikiId" />
+        <AiChatPanel :ready="aiChatReady" :current-wiki-item-id="displayInfo?.WikiId"
+            :selected-text="selectedWikiText" @clear-selection="selectedWikiText = undefined" />
     </SideBar>
 
     <ImageFocusView v-if="focusImg" :img-src="focusImg" :desc="focusImgDesc" 
@@ -647,8 +685,8 @@ onUnmounted(()=>{
     position: fixed;
     bottom: 15px;
     right: 15px;
-    width: 20px;
-    height: 20px;
+    width: 30px;
+    height: 30px;
     background-color: white;
     border-radius: 5px;
     cursor: pointer;
