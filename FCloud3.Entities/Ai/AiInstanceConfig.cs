@@ -50,6 +50,12 @@ namespace FCloud3.Entities.Ai
         public int DailyTokenLimit { get; set; }
         /// <summary>每月Token限额（0表示不限）</summary>
         public int MonthlyTokenLimit { get; set; }
+        /// <summary>选区头部截断字符数。与尾部同时为正数时，选区超长则取头部这么多个字符、
+        /// 中间以"\n...\n"连接尾部片段形成精简选区；0 表示不截断（须与尾部同时为 0）</summary>
+        public int SelectionHeadTruncateChars { get; set; }
+        /// <summary>选区尾部截断字符数。与头部同时为正数时，选区超长则取尾部这么多个字符、
+        /// 中间以"\n...\n"连接头部片段形成精简选区；0 表示不截断（须与头部同时为 0）</summary>
+        public int SelectionTailTruncateChars { get; set; }
 
         public const int ApiBaseUrlMaxLength = 512;
         public const int DefaultModelNameMaxLength = 128;

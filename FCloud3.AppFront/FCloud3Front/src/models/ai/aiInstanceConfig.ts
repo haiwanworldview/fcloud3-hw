@@ -12,6 +12,8 @@ export interface AiInstanceConfig {
     MaxContextMessages: number
     DailyTokenLimit: number
     MonthlyTokenLimit: number
+    SelectionHeadTruncateChars: number
+    SelectionTailTruncateChars: number
 }
 
 export interface AiInstanceConfigEditModel {
@@ -28,6 +30,8 @@ export interface AiInstanceConfigEditModel {
     MaxContextMessages: number
     DailyTokenLimit: number
     MonthlyTokenLimit: number
+    SelectionHeadTruncateChars: number
+    SelectionTailTruncateChars: number
 }
 
 export interface AiInstanceConfigSummary {

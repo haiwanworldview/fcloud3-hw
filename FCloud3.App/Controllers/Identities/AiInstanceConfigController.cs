@@ -37,7 +37,9 @@ namespace FCloud3.App.Controllers.Identities
                 DefaultDirId = res.DefaultDirId,
                 MaxContextMessages = ext.MaxContextMessages,
                 DailyTokenLimit = ext.DailyTokenLimit,
-                MonthlyTokenLimit = ext.MonthlyTokenLimit
+                MonthlyTokenLimit = ext.MonthlyTokenLimit,
+                SelectionHeadTruncateChars = ext.SelectionHeadTruncateChars,
+                SelectionTailTruncateChars = ext.SelectionTailTruncateChars
             });
         }
 
@@ -98,7 +100,9 @@ namespace FCloud3.App.Controllers.Identities
                 SystemPrompt = model.SystemPrompt,
                 MaxContextMessages = model.MaxContextMessages,
                 DailyTokenLimit = model.DailyTokenLimit,
-                MonthlyTokenLimit = model.MonthlyTokenLimit
+                MonthlyTokenLimit = model.MonthlyTokenLimit,
+                SelectionHeadTruncateChars = model.SelectionHeadTruncateChars,
+                SelectionTailTruncateChars = model.SelectionTailTruncateChars
             };
             var config = new AiInstanceConfig
             {
@@ -143,6 +147,8 @@ namespace FCloud3.App.Controllers.Identities
             public int MaxContextMessages { get; set; }
             public int DailyTokenLimit { get; set; }
             public int MonthlyTokenLimit { get; set; }
+            public int SelectionHeadTruncateChars { get; set; }
+            public int SelectionTailTruncateChars { get; set; }
             public int AuthGrantOnId => GroupId;
         }
 

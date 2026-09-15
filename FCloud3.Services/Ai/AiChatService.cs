@@ -287,7 +287,8 @@ namespace FCloud3.Services.Ai
             IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
 
             messages.Add(new ChatMessage(ChatRole.User,
-                AppendUserSelection(userPrompt, selection)));
+                AppendUserSelection(userPrompt, selection,
+                    ext.SelectionHeadTruncateChars, ext.SelectionTailTruncateChars)));
 
             var session = sessionManager.TryStart(conversationId, _userId);
             if (session is null)
@@ -747,12 +748,20 @@ namespace FCloud3.Services.Ai
         /// <summary>
         /// 选区非空时把页面选区包裹进本轮实际发送的 user 消息（选区位于末尾）；
         /// 数据库存储仍用原始 userPrompt。包裹结果由 ConversationContextCapture 快照进上下文缓存，
-        /// 下一轮前缀缓存一致性天然成立
+        /// 下一轮前缀缓存一致性天然成立。
+        /// headChars/tailChars 同时为正数时，选区超过两者之和则取头尾各这么多字符、
+        /// 中间以"\n...\n"连接成精简选区（省 token 且标示范围）；同时为 0 时用完整选区
         /// </summary>
-        private static string AppendUserSelection(string userPrompt, string? selection) =>
-            string.IsNullOrWhiteSpace(selection)
-                ? userPrompt
-                : userPrompt + "\n\n【用户在词条中选中的文本】\n" + selection;
+        private static string AppendUserSelection(string userPrompt, string? selection,
+            int headChars, int tailChars)
+        {
+            if (string.IsNullOrWhiteSpace(selection))
+                return userPrompt;
+            var condensed = selection;
+            if (headChars > 0 && tailChars > 0 && selection.Length > headChars + tailChars)
+                condensed = selection[..headChars] + "\n...\n" + selection[^tailChars..];
+            return userPrompt + "\n\n【用户在词条中选中的文本】\n" + condensed;
+        }
 
         /// <summary>
         /// 生成启动时立即保存用户消息（fire-and-forget：不等生成结束），

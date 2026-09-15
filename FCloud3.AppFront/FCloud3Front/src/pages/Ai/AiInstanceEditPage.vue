@@ -36,7 +36,9 @@ const config = ref<AiInstanceConfigEditModel>({
     DefaultDirId: 0,
     MaxContextMessages: 50,
     DailyTokenLimit: 0,
-    MonthlyTokenLimit: 0
+    MonthlyTokenLimit: 0,
+    SelectionHeadTruncateChars: 100,
+    SelectionTailTruncateChars: 30
 });
 
 const apiKeyPlaceholder = computed(() =>
@@ -95,7 +97,9 @@ async function load() {
             DefaultDirId: existing.DefaultDirId,
             MaxContextMessages: existing.MaxContextMessages,
             DailyTokenLimit: existing.DailyTokenLimit,
-            MonthlyTokenLimit: existing.MonthlyTokenLimit
+            MonthlyTokenLimit: existing.MonthlyTokenLimit,
+            SelectionHeadTruncateChars: existing.SelectionHeadTruncateChars,
+            SelectionTailTruncateChars: existing.SelectionTailTruncateChars
         };
         await loadModels();
     }
@@ -131,6 +135,12 @@ async function loadModels() {
 }
 
 async function save() {
+    const head = config.value.SelectionHeadTruncateChars;
+    const tail = config.value.SelectionTailTruncateChars;
+    if (head < 0 || tail < 0 || (head === 0) !== (tail === 0)) {
+        pop.value.show('选区头部/尾部截断字符数必须同时为 0（不截断）或同时为正数', 'warning');
+        return;
+    }
     const ok = await api.ai.instanceConfig.set(config.value);
     if (ok) {
         router.back();
@@ -230,6 +240,20 @@ onUnmounted(() => {
                     <div class="small-desc">设 0 表示不限</div>
                 </td>
                 <td><input v-model.number="config.MonthlyTokenLimit" type="number"/></td>
+            </tr>
+            <tr>
+                <td>
+                    选区头部截断字符数
+                    <div class="small-desc">用户可在词条中选中文本，再向 AI 提问，此处的设置用于避免选区过长引起过多费用。选区超长则取头部指定数量字符，中间以「...」连接尾部片段</div>
+                </td>
+                <td><input v-model.number="config.SelectionHeadTruncateChars" type="number" min="0"/></td>
+            </tr>
+            <tr>
+                <td>
+                    选区尾部截断字符数
+                    <div class="small-desc">须与头部同时为 0（不截断）或同时为正数，最终提供给 AI 的是“&lt;头部字符数&gt;...&lt;尾部字符数&gt;”</div>
+                </td>
+                <td><input v-model.number="config.SelectionTailTruncateChars" type="number" min="0"/></td>
             </tr>
             <tr>
                 <td>是否启用</td>

@@ -135,6 +135,14 @@ namespace FCloud3.Services.Identities
                 return false;
             }
 
+            var ext = AiInstanceExtendedConfig.FromJson(model.ExtendedConfig);
+            if (ext.SelectionHeadTruncateChars < 0 || ext.SelectionTailTruncateChars < 0 ||
+                (ext.SelectionHeadTruncateChars == 0) != (ext.SelectionTailTruncateChars == 0))
+            {
+                errmsg = "选区头部/尾部截断字符数必须同时为 0（不截断）或同时为正数";
+                return false;
+            }
+
             if (config is null)
             {
                 if (string.IsNullOrWhiteSpace(model.ApiKey))
