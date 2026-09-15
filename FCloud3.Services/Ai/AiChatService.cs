@@ -96,6 +96,85 @@ namespace FCloud3.Services.Ai
 
 
         /// <summary>
+        /// 历史工具调用结果压缩：对创建超过 <see cref="toolCallCompactMinAge"/> 的消息，
+        /// 把 get_wiki_paras / get_wiki_content 的长度超过 <see cref="toolCallCompactMaxLength"/>
+        /// 的结果截断为前 97 + "\n...\n" + 后 97 字符（总长 199，不超过阈值，天然幂等），
+        /// 避免大文本结果长期占用存储。
+        /// 每次处理至多 <see cref="toolCallCompactBatchSize"/> 条，由调用方按概率触发
+        /// </summary>
+        public int ToolCallHistoryCompact()
+        {
+            var cutoff = DateTime.Now - toolCallCompactMinAge;
+            var candidates = messageRepo.GetOldToolCallMessages(cutoff, toolCallCompactBatchSize);
+            var changed = new List<AiMessage>();
+            foreach (var message in candidates)
+            {
+                var compacted = CompactToolCallsJson(message.ToolCalls);
+                if (compacted is null)
+                    continue;
+                message.ToolCalls = compacted;
+                changed.Add(message);
+            }
+            if (changed.Count > 0)
+                messageRepo.UpdateToolCallsRange(changed);
+            return changed.Count;
+        }
+
+        private const double toolCallCompactTriggerProbability = 0.04;
+        private const int toolCallCompactBatchSize = 50;
+        private const int toolCallCompactMaxLength = 200;
+        private static readonly TimeSpan toolCallCompactMinAge = TimeSpan.FromDays(7);
+
+        private static readonly HashSet<string> toolCallCompactTargets =
+            ["get_wiki_paras", "get_wiki_content"];
+
+        private const string toolCallCompactMarker = "\n...\n";
+
+        /// <summary>
+        /// 压缩单条消息 ToolCalls JSON 中目标工具的过长结果；
+        /// 返回压缩后的 JSON，无需压缩（无目标/未超长/解析失败）时返回 null。
+        /// 压缩结果最长 97+5+97=199 字符，不超过 200 阈值，天然幂等，无需识别已压缩形式
+        /// </summary>
+        internal static string? CompactToolCallsJson(string? toolCallsJson)
+        {
+            List<AiToolCallInfo>? toolCalls;
+            try
+            {
+                toolCalls = System.Text.Json.JsonSerializer
+                    .Deserialize<List<AiToolCallInfo>>(toolCallsJson ?? "");
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return null;
+            }
+            if (toolCalls is null)
+                return null;
+            var any = false;
+            var result = toolCalls.Select(tc =>
+            {
+                if (!toolCallCompactTargets.Contains(tc.Name) ||
+                    tc.Result is null || tc.Result.Length <= toolCallCompactMaxLength)
+                    return tc;
+                any = true;
+                return tc with { Result = CompactLongText(tc.Result) };
+            }).ToList();
+            return any ? System.Text.Json.JsonSerializer.Serialize(result) : null;
+        }
+
+        private static string CompactLongText(string s)
+        {
+            var head = s[..97];
+            var tail = s[^97..];
+            // 避免在代理项对（surrogate pair）中间截断产生非法 UTF-16
+            if (char.IsHighSurrogate(head[^1]))
+                head = head[..^1];
+            if (char.IsLowSurrogate(tail[0]))
+                tail = tail[1..];
+            return head + toolCallCompactMarker + tail;
+        }
+
+
+        /// <summary>
         /// 启动 AI 生成任务（fire-and-forget）：生成在后台运行，不随客户端断线而取消，
         /// 结束后立即持久化消息并记录用量。调用方随后通过 <see cref="Subscribe"/> 订阅输出。
         /// 仅支持有对话的持久化模式；同一对话已有生成进行中时返回 false。
@@ -451,6 +530,10 @@ namespace FCloud3.Services.Ai
                     yield break;
                 }
             }
+
+            // 低频历史工具调用结果压缩（概率），避免大文本结果长期占用存储
+            if (Random.Shared.NextDouble() < toolCallCompactTriggerProbability)
+                ToolCallHistoryCompact();
 
             var systemPrompt = fixedInitPrompt;
             if (!string.IsNullOrWhiteSpace(ext.SystemPrompt))

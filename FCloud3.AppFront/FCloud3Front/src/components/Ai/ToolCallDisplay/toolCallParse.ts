@@ -4,7 +4,7 @@ import type { AiToolCallInfo } from '@/models/ai/aiConversation';
 export interface ToolCallComponentProps {
     info: AiToolCallInfo
     mode: 'summary' | 'detail'
-    /** 结果尚未到达时展示的提示：流式期间为"调用中..."，历史数据缺结果时为"工具调用结果无法长期存储" */
+    /** 结果尚未到达时展示的提示：流式期间为"调用中..."，历史数据缺结果时为"工具调用结果缺失" */
     pendingText: string
 }
 

@@ -19,7 +19,7 @@ const props = defineProps<{
 const expanded = ref(false);
 
 const pendingText = computed(() =>
-    props.persisted ? '工具调用结果无法长期存储' : '调用中...');
+    props.persisted ? '工具调用结果缺失' : '调用中...');
 
 const subComponents: Record<string, object> = {
     search_wiki: SearchWiki,
