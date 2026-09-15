@@ -844,7 +844,7 @@ namespace FCloud3.Services.Ai
         }
 
         /// <summary>绑定词条上下文消息文本的固定前缀（标识消息用途，也便于日志排查）</summary>
-        internal const string WikiContextMessageMarker = "【当前绑定词条】";
+        internal const string WikiContextMessageMarker = "【用户当前查看的词条】";
 
         /// <summary>
         /// 向消息列表注入当前绑定词条的上下文：仅含路径名与段落目录（get_wiki_para_list 的结果），
@@ -860,12 +860,10 @@ namespace FCloud3.Services.Ai
                 toolService.GetWikiParaList(pathName));
             messages.Add(new ChatMessage(ChatRole.User,
                 WikiContextMessageMarker +
-                $"\n当前对话绑定的词条，路径名：\"{pathName}\"" +
+                $"\n用户当前正在查看：\"{pathName}\"" +
                 "\n段落目录（序号从 1 开始，与 get_wiki_para_list 一致）：" +
                 $"\n```json\n{paraListJson}\n```\n" +
-                "如需词条内容，请用上述路径名调用工具获取：" +
-                "get_wiki_content（较小词条全文）、get_wiki_para_list + get_wiki_paras（较大词条按需取段落）、" +
-                "search_within_wiki（仅在词条内定位关键词时）。"));
+                "如需词条内容，请调用工具获取。"));
         }
 
         private string? GetWikiPathNameById(int wikiItemId)
