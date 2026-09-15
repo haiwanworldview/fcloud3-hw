@@ -611,7 +611,7 @@ onUnmounted(()=>{
     <div class="aiChatFoldBtn" @click="toggleAiChatSidebar">
         <div></div>
     </div>
-    <SideBar ref="aiChatSideBar" @extend="onAiChatSidebarExtend" @fold="onAiChatSidebarFold">
+    <SideBar ref="aiChatSideBar" @extend="onAiChatSidebarExtend" @fold="onAiChatSidebarFold" :shrink-way="'v-show'">
         <AiChatPanel :ready="aiChatReady" :current-wiki-item-id="displayInfo?.WikiId"
             :selected-text="selectedWikiText" @clear-selection="selectedWikiText = undefined" />
     </SideBar>
