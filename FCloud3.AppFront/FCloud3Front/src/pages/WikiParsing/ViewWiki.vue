@@ -684,9 +684,9 @@ onUnmounted(()=>{
 .aiChatFoldBtn{
     position: fixed;
     bottom: 15px;
-    right: 15px;
-    width: 30px;
-    height: 30px;
+    right: 20px;
+    width: 40px;
+    height: 40px;
     background-color: white;
     border-radius: 5px;
     cursor: pointer;
@@ -695,10 +695,13 @@ onUnmounted(()=>{
     div{
         width: 100%;
         height: 100%;
-        mask-image: url('@/assets/newChat.svg');
-        mask-repeat: no-repeat;
-        mask-size: contain;
-        background-color: black;
+        background-image: url('@/assets/aiFunction.svg');
+        background-size: contain;
+        background-position: center center;
+        filter: brightness(0);
+    }
+    &:hover{
+        background-color: #eee;
     }
 }
 .cover{

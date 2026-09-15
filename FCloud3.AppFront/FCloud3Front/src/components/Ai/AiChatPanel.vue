@@ -242,6 +242,7 @@ function onWikiBindingChanged(wikiItemId: number) {
         justify-content: center;
         align-items: center;
         cursor: pointer;
+        flex-shrink: 0;
         &:hover{
             background-color: #eee;
             border-radius: 6px;

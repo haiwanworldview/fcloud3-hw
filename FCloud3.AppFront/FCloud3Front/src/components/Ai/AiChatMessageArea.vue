@@ -653,7 +653,7 @@ function markAssistantFailed(errorMessage: string) {
                     已绑定词条：{{ boundTitleLoaded ? (boundWikiTitle ?? '（不可访问）') : '加载中…' }}
                 </span>
                 <span v-else class="boundTitle">当前对话未绑定词条</span>
-                <button v-if="showSwitchWikiBtn" class="bindingBtn" @click="switchToCurrentWiki">切换为当前词条</button>
+                <button v-if="showSwitchWikiBtn" class="bindingBtn" @click="switchToCurrentWiki">绑定当前词条</button>
                 <button v-else-if="showUnbindWikiBtn" class="bindingBtn" @click="unbindWiki">解除绑定</button>
             </div>
             <div v-if="selectedText" class="selectionBar">
