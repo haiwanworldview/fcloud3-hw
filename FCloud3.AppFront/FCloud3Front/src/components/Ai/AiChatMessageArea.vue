@@ -21,6 +21,9 @@ const props = defineProps<{
     currentWikiItemId?: number;
     conversationTitle?: string;
     ready?: boolean;
+    /** 窄布局（对话列表折叠进侧栏）由父组件按容器宽度计算后传入：
+     *  无对话时显示“新对话”按钮，消息气泡放宽占宽 */
+    narrow?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -66,18 +69,10 @@ function abortActiveStream() {
 
 const displayTitle = computed(() => props.conversationTitle || '新对话');
 
-// 窄屏（对话列表折叠进侧栏）时，在无对话提示下方显示“新对话”按钮
-const isNarrow = ref(false);
-function updateNarrow() {
-    isNarrow.value = window.innerWidth <= 800;
-}
 onMounted(() => {
-    updateNarrow();
-    window.addEventListener('resize', updateNarrow);
     document.addEventListener('visibilitychange', resumeOnVisible);
 });
 onUnmounted(() => {
-    window.removeEventListener('resize', updateNarrow);
     document.removeEventListener('visibilitychange', resumeOnVisible);
     abortActiveStream();
 });
@@ -573,7 +568,7 @@ function markAssistantFailed(errorMessage: string) {
 </script>
 
 <template>
-    <div class="aiChatMessageArea">
+    <div :class="['aiChatMessageArea', { narrow }]">
         <div class="chatHeader">
             <span class="title" @click="rename">{{ conversationId ? displayTitle : '' }}</span>
             <slot name="header-left"></slot>
@@ -617,7 +612,7 @@ function markAssistantFailed(errorMessage: string) {
             <p v-if="!ready">请登录以使用本功能</p>
             <p v-else-if="instances.length === 0">当前无可用 AI 实例</p>
             <p v-else>请选择或新建一个对话开始聊天</p>
-            <button v-if="isNarrow && instances.length > 0" class="newChatBtn" @click="emit('create')">
+            <button v-if="narrow && instances.length > 0" class="newChatBtn" @click="emit('create')">
                 <img :src="newChatIcon" alt="新建对话" />
                 <span>新对话</span>
             </button>
@@ -856,7 +851,7 @@ function markAssistantFailed(errorMessage: string) {
         }
     }
 }
-@media (max-width: 800px) {
+.aiChatMessageArea.narrow {
     .msg.user {
         max-width: 92%;
     }
