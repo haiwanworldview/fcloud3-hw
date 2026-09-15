@@ -234,7 +234,11 @@ namespace FCloud3.Services.WikiParsing
                 {
                     TextSection? model = textParaObjs.FirstOrDefault(x => x.Id == p.ObjectId);
                     if (model is null)
+                    {
+                        //不跳过：占位渲染保证段落序号与 AI 工具枚举对齐
+                        result.Paras.Add(CreateDataMissingPara(p));
                         return;
+                    }
                     var resOfP = ParseText(model, parser);
                     var realTitle = getTitle(p.NameOverride, model.Title);
                     parser.WrapSection(realTitle, resOfP.Titles, out var title, out int titleId);
@@ -250,7 +254,11 @@ namespace FCloud3.Services.WikiParsing
                 {
                     FreeTable? model = tableParaObjs.FirstOrDefault(x => x.Id == p.ObjectId);
                     if (model is null)
+                    {
+                        //不跳过：占位渲染保证段落序号与 AI 工具枚举对齐
+                        result.Paras.Add(CreateDataMissingPara(p));
                         return;
+                    }
                     var resOfP = ParseTable(model, parser);
                     var realTitle = getTitle(p.NameOverride, model.Name);
                     parser.WrapSection(realTitle, resOfP.Titles, out var title, out int titleId);
@@ -265,6 +273,12 @@ namespace FCloud3.Services.WikiParsing
                 else if (p.Type == WikiParaType.File)
                 {
                     FileItem? model = fileParaObjs.FirstOrDefault(x => x.Id == p.ObjectId);
+                    if (model is null)
+                    {
+                        //不跳过：占位渲染保证段落序号与 AI 工具枚举对齐（否则下方取值会空引用）
+                        result.Paras.Add(CreateDataMissingPara(p));
+                        return;
+                    }
                     if (model is null)
                         return;
                     if (model.StorePathName is not null &&
@@ -319,6 +333,13 @@ namespace FCloud3.Services.WikiParsing
 
             return result;
         }
+
+        /// <summary>段落底层数据（文本/表格/文件对象）缺失时的占位渲染：红色加粗提示，保证段落序号与 AI 工具枚举对齐</summary>
+        private static WikiParsingResult.WikiParsingResultItem CreateDataMissingPara(WikiPara p) =>
+            new(string.Empty, 0,
+                "<b style=\"color:red;display:block;margin:50px 0\">本段数据加载异常</b>",
+                p.Id, WikiParaType.Text, p.ObjectId, 0, false, false);
+
         private ParserResultRaw ParseText(TextSection model, Parser parser)
         {
             //parser解析一次就会丢掉scopedDataSource，重新给回去
