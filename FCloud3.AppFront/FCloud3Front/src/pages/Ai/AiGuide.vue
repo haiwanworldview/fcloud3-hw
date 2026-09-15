@@ -15,12 +15,6 @@
             </p>
         </div>
         <div class="section">
-            <h3>联网搜索</h3>
-            <p>
-                本系统不提供模型联网搜索工具。如果你的模型供应商有内置工具可调用，或者想接入第三方搜索工具，请联系管理员。
-            </p>
-        </div>
-        <div class="section">
             <h3>支持的模型 (OpenAI-compatible)</h3>
             <div class="modelGroup">
                 <h4>✅ 完全支持（推荐）</h4>
@@ -40,6 +34,24 @@
                     <li v-for="m in unsupported" :key="m">{{ m }}</li>
                 </ul>
             </div>
+        </div>
+        <div class="section">
+            <h3>上下文缓存</h3>
+            <p>
+                本系统使用 <code>Microsoft.Extensions.AI</code> 进行大模型接入，上下文还原准确，单元测试完备，可确保多轮长对话充分使用模型供应商的“上下文缓存”功能。
+            </p>
+            <p>
+                如果你的提供商“上下文缓存”功能有开关设置，请确保将其启用，这可以明显减少费用开销（缓存命中 Token 更便宜）。
+            </p>
+            <p>
+                详情可见源码中的 <code>vendor-context-caching.md</code> 文件。
+            </p>
+        </div>
+        <div class="section">
+            <h3>联网搜索</h3>
+            <p>
+                本系统不提供模型联网搜索工具。如果你的模型供应商有内置工具可调用，或者想接入第三方搜索工具，请联系管理员。
+            </p>
         </div>
     </div>
 </template>
@@ -98,6 +110,12 @@ const unsupported = [
                 line-height: 1.8;
             }
         }
+    }
+    code{
+        padding: 2px 4px;
+        background-color: #eee;
+        color: #333;
+        font-family: monospace;
     }
 }
 </style>
