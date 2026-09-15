@@ -452,9 +452,9 @@ watch([() => props.boundWikiItemId, () => props.ready], async ([id, r]) => {
     boundTitleLoaded.value = true;
 }, { immediate: true });
 
-// 生成期间不显示；已有词条绑定、或处于词条页且绑定与该词条不符时显示
+// 已有词条绑定、或处于词条页且绑定与该词条不符时显示
 const wikiBindingBarVisible = computed(() => {
-    if (!props.conversationId || loading.value || streaming.value) return false;
+    if (!props.conversationId) return false;
     const bound = props.boundWikiItemId ?? 0;
     if (bound > 0) return true;
     return !!props.currentWikiItemId && props.currentWikiItemId !== bound;
