@@ -323,9 +323,6 @@ async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number,
     url.searchParams.set('aiInstanceConfigId', props.aiInstanceConfigId.toString());
     url.searchParams.set('prompt', userPrompt);
     url.searchParams.set('conversationId', conversationId.toString());
-    if (props.currentWikiItemId) {
-        url.searchParams.set('currentWikiItemId', props.currentWikiItemId.toString());
-    }
     if (resumeFromSeq !== 0) {
         url.searchParams.set('resumeFromSeq', resumeFromSeq.toString());
     }

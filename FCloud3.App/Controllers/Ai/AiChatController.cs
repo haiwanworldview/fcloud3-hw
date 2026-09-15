@@ -37,7 +37,7 @@ namespace FCloud3.App.Controllers.Ai
             {
                 // 新请求：启动 fire-and-forget 生成，客户端断线不影响后台任务
                 if (!aiChatService.StartGeneration(aiInstanceConfigId, prompt,
-                        conversationId.Value, currentWikiItemId, out var err))
+                        conversationId.Value, out var err))
                 {
                     await WriteChunk(new AiChatChunk(err ?? "启动生成失败"));
                     return;

@@ -180,7 +180,7 @@ namespace FCloud3.Services.Ai
         /// 仅支持有对话的持久化模式；同一对话已有生成进行中时返回 false。
         /// </summary>
         public bool StartGeneration(int aiInstanceConfigId, string userPrompt, int conversationId,
-            int currentWikiItemId, out string? errorMessage)
+            out string? errorMessage)
         {
             var config = configService.GetConfig(aiInstanceConfigId, out var configErr);
             if (config is null)
@@ -228,8 +228,9 @@ namespace FCloud3.Services.Ai
                 errorMessage = "对话不存在或无权限访问";
                 return false;
             }
-            // 生效的绑定词条：对话创建时持久绑定的词条优先，其次取本次请求传入的页面上下文
-            var effectiveWikiItemId = conv.CurrentWikiItemId > 0 ? conv.CurrentWikiItemId : currentWikiItemId;
+            // 生效的绑定词条仅取对话创建时持久绑定的值：新建时未绑定的对话，
+            // 即使后续在词条页中发送，也不注入页面上下文（可由用户显式切换绑定）
+            var effectiveWikiItemId = conv.CurrentWikiItemId;
             var effectiveModelName = conv.ModelName ?? ext.DefaultModelName;
             var history = messageRepo.GetByConversationId(conversationId);
             if (ext.MaxContextMessages > 0 && history.Count >= ext.MaxContextMessages)

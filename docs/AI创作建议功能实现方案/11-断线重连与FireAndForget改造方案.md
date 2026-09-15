@@ -92,11 +92,11 @@ public class AiGenerationSessionManager
 
 ```csharp
 public bool StartGeneration(int aiInstanceConfigId, string userPrompt, int conversationId,
-    int currentWikiItemId, out string? errorMessage)
+    out string? errorMessage)
 ```
 
 - **同步部分**（请求作用域内）：配置/日限额/月限额检查、对话权限校验、历史与上下文缓存
-  组装（问题清单 15 的逻辑不变）、当前词条内容注入、构建 `IChatClient`；
+  组装（问题清单 15 的逻辑不变）、绑定词条上下文注入、构建 `IChatClient`；
   任何失败返回 `false` 并设置 `errorMessage`。
 - `sessionManager.TryStart(conversationId, _userId)` 失败 → 返回「该对话已有生成任务进行中」。
 - **后台部分**（`Task.Run`，关键差异）：
@@ -144,6 +144,11 @@ HttpUserInfoService.cs`）在无 HttpContext 时回退读取该值，使后台�
 原 `GetSuggestions` 精简为仅无状态模式（`conversationId` 参数移除）：不持久化、
 不支持重连、生成随请求取消而中止。有对话的持久化模式一律走
 `StartGeneration` + `Subscribe`。
+
+词条上下文两模式取值不同：无状态模式按请求传入的 `currentWikiItemId` 注入；
+持久化模式只取对话持久绑定的 `CurrentWikiItemId`（新建对话时传入并固化），
+`StartGeneration` 因此不再接收页面上下文参数——新建时未绑定的对话，
+即使在词条页中发送也不注入页面上下文，须由用户显式切换绑定。
 
 ### 3.3 控制器改造
 

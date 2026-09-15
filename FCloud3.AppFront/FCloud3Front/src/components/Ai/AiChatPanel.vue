@@ -15,7 +15,7 @@ const props = defineProps<{
     conversationId?: number;
     /** 身份信息就绪后子组件才开始发请求，避免未登录时一堆 401 弹「请登录」 */
     ready: boolean;
-    /** 当前上下文词条 Id：新建对话时持久绑定到对话，发送消息时作为页面上下文传入 */
+    /** 当前上下文词条 Id：新建对话时持久绑定到对话；发送消息不携带页面上下文，词条上下文仅依据对话已绑定的值 */
     currentWikiItemId?: number;
 }>();
 
