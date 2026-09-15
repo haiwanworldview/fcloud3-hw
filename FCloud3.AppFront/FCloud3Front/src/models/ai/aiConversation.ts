@@ -46,6 +46,10 @@ export interface AiToolCallInfo {
     Arguments: string
     /** 工具调用发生时已生成文本的长度，用于按穿插顺序展示；旧数据无此字段 */
     TextOffset?: number | null
+    /** 工具调用的 CallId，用于关联调用与执行结果 */
+    CallId?: string | null
+    /** 工具执行结果（字符串原样或复杂对象的 JSON）；调用未完成或旧数据时为 null */
+    Result?: string | null
 }
 
 export interface AiChatChunk {

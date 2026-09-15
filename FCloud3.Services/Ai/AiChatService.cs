@@ -58,6 +58,44 @@ namespace FCloud3.Services.Ai
         ];
 
         /// <summary>
+        /// 包装 FunctionInvokingChatClient.FunctionInvoker：每次工具函数执行完毕后，把结果
+        /// （CallId + 结果文本）回调给调用方；工具抛异常时记录错误信息后继续抛出，不改变原有的重试/失败行为。
+        /// 结果中的复杂对象（如段落列表）序列化为 JSON 字符串，前端展示时按需解析
+        /// </summary>
+        internal static Action<FunctionInvokingChatClient> CaptureToolResults(
+            Action<string?, string?> onResult) =>
+            client => client.FunctionInvoker = async (ctx, ct) =>
+            {
+                try
+                {
+                    var result = await ctx.Function.InvokeAsync(ctx.Arguments, ct);
+                    onResult(ctx.CallContent.CallId, FormatToolResult(result));
+                    return result!;
+                }
+                catch (Exception ex)
+                {
+                    onResult(ctx.CallContent.CallId, $"（工具执行出错：{ex.Message}）");
+                    throw;
+                }
+            };
+
+        /// <summary>
+        /// 把工具返回值转为可持久化/传输的文本：字符串原样返回，JsonElement 按值类型还原
+        /// （AIFunction.InvokeAsync 的返回值统一经 JSON 编组，字符串也是 JsonElement），
+        /// 其余（段落列表、搜索结果等）序列化为 JSON
+        /// </summary>
+        internal static string? FormatToolResult(object? result) =>
+            result switch
+            {
+                null => null,
+                string s => s,
+                System.Text.Json.JsonElement je =>
+                    je.ValueKind == System.Text.Json.JsonValueKind.String ? je.GetString() : je.GetRawText(),
+                _ => System.Text.Json.JsonSerializer.Serialize(result)
+            };
+
+
+        /// <summary>
         /// 启动 AI 生成任务（fire-and-forget）：生成在后台运行，不随客户端断线而取消，
         /// 结束后立即持久化消息并记录用量。调用方随后通过 <see cref="Subscribe"/> 订阅输出。
         /// 仅支持有对话的持久化模式；同一对话已有生成进行中时返回 false。
@@ -216,8 +254,9 @@ namespace FCloud3.Services.Ai
 
                     // 启用工具调用中间件；内侧再包一层供应商兼容性修正 + 上下文捕获中间件
                     // （修正见 PrepareMessagesForProvider / 问题清单 14，捕获见 ConversationContextCapture / 问题清单 15）
+                    // FunctionInvoker 包装捕获每次工具调用的结果并回填会话（不改异常行为，出错继续抛出）
                     var client = chatClient.AsBuilder()
-                        .UseFunctionInvocation()
+                        .UseFunctionInvocation(configure: CaptureToolResults(session.CompleteToolCall))
                         .Use(
                             (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
                                 next.GetResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct),
@@ -241,7 +280,7 @@ namespace FCloud3.Services.Ai
                                     var args = fc.Arguments is not null
                                         ? System.Text.Json.JsonSerializer.Serialize(fc.Arguments)
                                         : "";
-                                    session.AddToolCall(fc.Name, args);
+                                    session.AddToolCall(fc.Name, args, fc.CallId);
                                 }
                             }
                         }
@@ -456,10 +495,13 @@ namespace FCloud3.Services.Ai
                 Tools = CreateTools(toolService)
             };
 
+            var streamingContext = new StreamingContext();
+
             // 启用工具调用中间件；内侧再包一层供应商兼容性修正
             // （修正见 PrepareMessagesForProvider / 问题清单 14）
+            // FunctionInvoker 包装捕获每次工具调用的结果（不改异常行为，出错继续抛出）
             chatClient = chatClient.AsBuilder()
-                .UseFunctionInvocation()
+                .UseFunctionInvocation(configure: CaptureToolResults(streamingContext.CompleteToolCall))
                 .Use(
                     (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
                         next.GetResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct),
@@ -467,7 +509,6 @@ namespace FCloud3.Services.Ai
                         next.GetStreamingResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct))
                 .Build();
 
-            var streamingContext = new StreamingContext();
             var channel = Channel.CreateUnbounded<AiChatChunk>();
             var stopwatch = Stopwatch.StartNew();
 
@@ -490,7 +531,7 @@ namespace FCloud3.Services.Ai
                                         ? System.Text.Json.JsonSerializer.Serialize(fc.Arguments)
                                         : "";
                                     streamingContext.ToolCalls.Add(new AiToolCallInfo(fc.Name, args,
-                                        streamingContext.FullResponse.Length));
+                                        streamingContext.FullResponse.Length, fc.CallId));
                                 }
                             }
                         }
@@ -958,15 +999,33 @@ namespace FCloud3.Services.Ai
             public int DurationMs { get; set; }
             public int InputTokenCount { get; set; }
             public int OutputTokenCount { get; set; }
+
+            /// <summary>
+            /// 回填一次工具调用的结果（由 FunctionInvoker 包装在执行完毕后调用）；
+            /// CallId 不为空时按 CallId 精确匹配，为空（供应商未携带）时回填最早未回填的调用。
+            /// 无状态路径的清单仅被生成循环所在线程读写，无需加锁
+            /// </summary>
+            public void CompleteToolCall(string? callId, string? result)
+            {
+                var target = callId is not null
+                    ? ToolCalls.FirstOrDefault(x => x.CallId == callId)
+                    : ToolCalls.FirstOrDefault(x => x.Result is null);
+                if (target is not null)
+                    ToolCalls[ToolCalls.IndexOf(target)] = target with { Result = result };
+            }
         }
     }
 
     public record AiChatChunk(string Text, List<AiToolCallInfo>? ToolCalls = null, string? Error = null);
     /// <summary>
     /// TextOffset 为该工具调用发生时已生成文本的长度，用于前端按与文本的穿插顺序展示；
-    /// 旧数据无此字段，反序列化为 null，前端回退为顶部平铺显示
+    /// 旧数据无此字段，反序列化为 null，前端回退为顶部平铺显示。
+    /// CallId 用于把 FunctionInvocationFilter 捕获到的结果回填到对应调用；
+    /// Result 为工具执行结果（字符串原样或复杂对象的 JSON 序列化），未完成时为 null。
+    /// 三个新字段均为可选，旧数据反序列化为 null，前端按"无结果"展示
     /// </summary>
-    public record AiToolCallInfo(string Name, string Arguments, int? TextOffset = null);
+    public record AiToolCallInfo(string Name, string Arguments, int? TextOffset = null,
+        string? CallId = null, string? Result = null);
 
     /// <summary>
     /// 历史消息查询返回给前端的视图模型，

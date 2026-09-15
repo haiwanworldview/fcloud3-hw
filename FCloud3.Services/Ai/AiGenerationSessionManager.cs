@@ -82,9 +82,27 @@ namespace FCloud3.Services.Ai
             }
 
             /// <summary>记录一次工具调用；TextOffset 取当前已生成文本长度</summary>
-            public void AddToolCall(string name, string args)
+            public void AddToolCall(string name, string args, string? callId = null)
             {
-                lock (_sync) _toolCalls.Add(new AiToolCallInfo(name, args, _fullResponse.Length));
+                lock (_sync) _toolCalls.Add(new AiToolCallInfo(name, args, _fullResponse.Length, callId));
+            }
+
+            /// <summary>
+            /// 回填一次工具调用的结果（由 FunctionInvoker 包装在执行完毕后调用）；
+            /// CallId 不为空时按 CallId 精确匹配，为空（供应商未携带）时回填最早未回填的调用
+            /// </summary>
+            public void CompleteToolCall(string? callId, string? result)
+            {
+                lock (_sync)
+                {
+                    var target = callId is not null
+                        ? _toolCalls.FirstOrDefault(x => x.CallId == callId)
+                        : _toolCalls.FirstOrDefault(x => x.Result is null);
+                    if (target is not null)
+                    {
+                        _toolCalls[_toolCalls.IndexOf(target)] = target with { Result = result };
+                    }
+                }
             }
 
             public List<AiToolCallInfo> ToolCallsSnapshot()

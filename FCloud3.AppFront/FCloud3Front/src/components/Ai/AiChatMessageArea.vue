@@ -8,6 +8,7 @@ import type { AiMessage, AiChatChunk, AiToolCallInfo } from '@/models/ai/aiConve
 import { AiMessageRole, AiMessageStatus } from '@/models/ai/aiConversation';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import AiChatTypingDots from '@/components/Ai/AiChatTypingDots.vue';
+import ToolCallDisplay from '@/components/Ai/ToolCallDisplay/ToolCallDisplay.vue';
 import { useAiRoutesJump } from '@/pages/Ai/routes/routesJump';
 import { isWindows, isMacOS } from '@/utils/browserInfo';
 import newChatIcon from '@/assets/newChat.svg';
@@ -173,7 +174,9 @@ function parseToolCalls(toolCallsJson: string | null): AiToolCallInfo[] {
                     result.push({
                         Name: x.Name,
                         Arguments: typeof x.Arguments === 'string' ? x.Arguments : '',
-                        TextOffset: typeof x.TextOffset === 'number' ? x.TextOffset : null
+                        TextOffset: typeof x.TextOffset === 'number' ? x.TextOffset : null,
+                        CallId: typeof x.CallId === 'string' ? x.CallId : null,
+                        Result: typeof x.Result === 'string' ? x.Result : null
                     });
                 }
             }
@@ -578,14 +581,13 @@ function markAssistantFailed(errorMessage: string) {
         <template v-if="conversationId">
             <div class="messages" ref="messagesContainerRef">
                 <div v-for="(m, idx) in messages" :key="m.Order" :class="['msg', roleClass(m.Role), { failed: isFailed(m) }]">
-                    <!-- <div class="msgLabel">{{ roleLabel(m.Role) }}</div> -->
                     <div v-if="m.Role === AiMessageRole.Assistant" class="msgContent md">
                         <template v-for="(seg, si) in contentSegments(m)" :key="si">
-                            <div v-if="seg.tools.length" class="toolCalls">
-                                <span v-for="(tt, i) in seg.tools" :key="i" class="toolCall">
-                                    {{ tt.info.Name }}<span v-if="m.toolInUse && tt.last" class="toolStatus">正在使用...</span>
-                                </span>
-                            </div>
+                            <template v-if="seg.tools.length">
+                                <ToolCallDisplay v-for="(tt, i) in seg.tools" :key="i"
+                                    :info="tt.info" :in-use="m.toolInUse === true && tt.last"
+                                    :persisted="m.Id > 0" />
+                            </template>
                             <div v-if="seg.text" v-html="renderMarkdown(seg.text)"></div>
                         </template>
                         <AiChatTypingDots v-if="streaming && idx === messages.length - 1" />
@@ -813,24 +815,6 @@ function markAssistantFailed(errorMessage: string) {
     background: #fff3e0;
     margin-right: 20%;
     font-size: 12px;
-}
-.toolCalls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin: 8px 0;
-    .toolCall {
-        font-size: 14px;
-        line-height: 1.2em;
-        color: #8d6e63;
-        background: rgba(0, 0, 0, 0.05);
-        border-radius: 3px;
-        padding: 1px 6px;
-    }
-    .toolStatus {
-        color: #ef6c00;
-        margin-left: 4px;
-    }
 }
 .msg.system {
     background: #e8f5e9;
