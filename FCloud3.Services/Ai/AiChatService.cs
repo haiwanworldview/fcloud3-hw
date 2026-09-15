@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Threading.Channels;
 using FCloud3.Entities.Ai;
 using FCloud3.Repos.Ai;
 using FCloud3.Repos.Etc;
@@ -217,6 +216,10 @@ namespace FCloud3.Services.Ai
                     return false;
                 }
             }
+
+            // 低频历史工具调用结果压缩（概率），避免大文本结果长期占用存储
+            if (Random.Shared.NextDouble() < toolCallCompactTriggerProbability)
+                ToolCallHistoryCompact();
 
             var systemPrompt = fixedInitPrompt;
             if (!string.IsNullOrWhiteSpace(ext.SystemPrompt))
@@ -479,163 +482,6 @@ namespace FCloud3.Services.Ai
             }
             errmsg = null;
             return sessionManager.Get(conversationId) is { IsCompleted: false };
-        }
-
-        /// <summary>
-        /// 获取 AI 建议（无状态模式）：不保存历史、不支持断线重连，生成随请求取消而中止。
-        /// 有对话的持久化模式请使用 <see cref="StartGeneration"/> + <see cref="Subscribe"/>。
-        /// </summary>
-        public async IAsyncEnumerable<AiChatChunk> GetSuggestions(
-            int aiInstanceConfigId, string userPrompt, int currentWikiItemId,
-            [EnumeratorCancellation] CancellationToken ct)
-        {
-            var config = configService.GetConfig(aiInstanceConfigId, out var errmsg);
-            if (config is null)
-            {
-                yield return new AiChatChunk(errmsg ?? "无法获取 AI 配置");
-                yield break;
-            }
-            if (!config.Enabled || string.IsNullOrEmpty(config.ApiKey))
-            {
-                yield return new AiChatChunk("AI 功能未启用或配置不完整");
-                yield break;
-            }
-            var ext = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig);
-
-            // 检查AI实例日限额
-            if (ext.DailyTokenLimit > 0)
-            {
-                var todayUsage = usageService.GetConfigUsage(config.Id, DateTime.Now.Date);
-                if (todayUsage >= ext.DailyTokenLimit)
-                {
-                    yield return new AiChatChunk("本AI实例今日用量已达上限，请联系管理员");
-                    yield break;
-                }
-            }
-
-            // 检查AI实例月限额
-            if (ext.MonthlyTokenLimit > 0)
-            {
-                var monthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
-                var monthUsage = usageService.GetConfigUsage(config.Id, monthStart);
-                if (monthUsage >= ext.MonthlyTokenLimit)
-                {
-                    yield return new AiChatChunk("本AI实例本月用量已达上限，请联系管理员");
-                    yield break;
-                }
-            }
-
-            // 低频历史工具调用结果压缩（概率），避免大文本结果长期占用存储
-            if (Random.Shared.NextDouble() < toolCallCompactTriggerProbability)
-                ToolCallHistoryCompact();
-
-            var systemPrompt = fixedInitPrompt;
-            if (!string.IsNullOrWhiteSpace(ext.SystemPrompt))
-                systemPrompt += "以下为用户提供的初始化prompt：" + ext.SystemPrompt;
-
-            var effectiveModelName = ext.DefaultModelName;
-            if (string.IsNullOrEmpty(effectiveModelName))
-            {
-                yield return new AiChatChunk("模型名称未设置");
-                yield break;
-            }
-
-            // 构建 OpenAI 兼容端点的聊天客户端
-            IChatClient chatClient = CreateChatClient(config.ApiKey, ext.ApiBaseUrl!, effectiveModelName);
-
-            var messages = new List<ChatMessage>
-            {
-                new(ChatRole.System, systemPrompt)
-            };
-
-            // 注入绑定词条的上下文（路径名 + 目录，不含正文，由 AI 自行决定调工具取内容）
-            AddWikiContextMessages(messages, currentWikiItemId);
-
-            messages.Add(new ChatMessage(ChatRole.User, userPrompt));
-
-            // 定义工具
-            var options = new ChatOptions
-            {
-                ModelId = effectiveModelName,
-                Tools = CreateTools(toolService)
-            };
-
-            var streamingContext = new StreamingContext();
-
-            // 启用工具调用中间件；内侧再包一层供应商兼容性修正
-            // （修正见 PrepareMessagesForProvider / 问题清单 14）
-            // FunctionInvoker 包装捕获每次工具调用的结果（不改异常行为，出错继续抛出）
-            chatClient = chatClient.AsBuilder()
-                .UseFunctionInvocation(configure: CaptureToolResults(streamingContext.CompleteToolCall))
-                .Use(
-                    (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
-                        next.GetResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct),
-                    (IEnumerable<ChatMessage> msgs, ChatOptions? opts, IChatClient next, CancellationToken ct) =>
-                        next.GetStreamingResponseAsync(PrepareMessagesForProvider(msgs, logger), opts, ct))
-                .Build();
-
-            var channel = Channel.CreateUnbounded<AiChatChunk>();
-            var stopwatch = Stopwatch.StartNew();
-
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await foreach (var update in chatClient.GetStreamingResponseAsync(messages, options, ct))
-                    {
-                        streamingContext.FullResponse += update.Text ?? "";
-                        if (update.FinishReason is not null)
-                            streamingContext.FinishReason = update.FinishReason.ToString();
-                        if (update.Contents is not null)
-                        {
-                            foreach (var content in update.Contents)
-                            {
-                                if (content is FunctionCallContent fc && !string.IsNullOrEmpty(fc.Name))
-                                {
-                                    var args = fc.Arguments is not null
-                                        ? System.Text.Json.JsonSerializer.Serialize(fc.Arguments)
-                                        : "";
-                                    streamingContext.ToolCalls.Add(new AiToolCallInfo(fc.Name, args,
-                                        streamingContext.FullResponse.Length, fc.CallId));
-                                }
-                            }
-                        }
-                        await channel.Writer.WriteAsync(new AiChatChunk(
-                            update.Text ?? "",
-                            streamingContext.ToolCalls.Count > 0 ? streamingContext.ToolCalls : null), ct);
-                    }
-                    streamingContext.Success = true;
-                }
-                catch (OperationCanceledException)
-                {
-                    // 用户取消不记为失败
-                }
-                catch (Exception ex)
-                {
-                    streamingContext.Success = false;
-                    streamingContext.ErrorMessage = ex.Message;
-                    await channel.Writer.WriteAsync(new AiChatChunk("", null, ex.Message), ct);
-                }
-                finally
-                {
-                    stopwatch.Stop();
-                    streamingContext.DurationMs = (int)stopwatch.ElapsedMilliseconds;
-                    streamingContext.InputTokenCount = AiUsageRecorder.EstimateTokens(messages);
-                    streamingContext.OutputTokenCount = EstimateOutputTokens(streamingContext.FullResponse);
-                    channel.Writer.Complete();
-                }
-            }, ct);
-
-            await foreach (var chunk in channel.Reader.ReadAllAsync(ct))
-            {
-                yield return chunk;
-            }
-
-            // 记录用量（流式无 Usage，使用本地估算）
-            var promptSummary = userPrompt[..Math.Min(100, userPrompt.Length)];
-            usageRecorder.RecordWithFallback(_userId, config.Id, effectiveModelName,
-                messages, streamingContext.FullResponse, streamingContext.Success, promptSummary,
-                currentWikiItemId, null, null, streamingContext.DurationMs);
         }
 
         /// <summary>创建新对话</summary>
@@ -1123,31 +969,6 @@ namespace FCloud3.Services.Ai
             };
         }
 
-        private class StreamingContext
-        {
-            public string FullResponse { get; set; } = "";
-            public List<AiToolCallInfo> ToolCalls { get; set; } = [];
-            public string? FinishReason { get; set; }
-            public bool Success { get; set; } = true;
-            public string? ErrorMessage { get; set; }
-            public int DurationMs { get; set; }
-            public int InputTokenCount { get; set; }
-            public int OutputTokenCount { get; set; }
-
-            /// <summary>
-            /// 回填一次工具调用的结果（由 FunctionInvoker 包装在执行完毕后调用）；
-            /// CallId 不为空时按 CallId 精确匹配，为空（供应商未携带）时回填最早未回填的调用。
-            /// 无状态路径的清单仅被生成循环所在线程读写，无需加锁
-            /// </summary>
-            public void CompleteToolCall(string? callId, string? result)
-            {
-                var target = callId is not null
-                    ? ToolCalls.FirstOrDefault(x => x.CallId == callId)
-                    : ToolCalls.FirstOrDefault(x => x.Result is null);
-                if (target is not null)
-                    ToolCalls[ToolCalls.IndexOf(target)] = target with { Result = result };
-            }
-        }
     }
 
     public record AiChatChunk(string Text, List<AiToolCallInfo>? ToolCalls = null, string? Error = null);

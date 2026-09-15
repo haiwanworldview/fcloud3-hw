@@ -139,16 +139,16 @@ public async IAsyncEnumerable<AiChatChunk> Subscribe(int conversationId, int fro
 HttpUserInfoService.cs`）在无 HttpContext 时回退读取该值，使后台独立作用域中
 解析出的 Repo/Service 拿到正确的用户身份。
 
-#### 3.2.4 无状态模式保留
+#### 3.2.4 无状态模式（后已移除）
 
-原 `GetSuggestions` 精简为仅无状态模式（`conversationId` 参数移除）：不持久化、
-不支持重连、生成随请求取消而中止。有对话的持久化模式一律走
-`StartGeneration` + `Subscribe`。
-
-词条上下文两模式取值不同：无状态模式按请求传入的 `currentWikiItemId` 注入；
-持久化模式只取对话持久绑定的 `CurrentWikiItemId`（新建对话时传入并固化），
-`StartGeneration` 因此不再接收页面上下文参数——新建时未绑定的对话，
-即使在词条页中发送也不注入页面上下文，须由用户显式切换绑定。
+原 `GetSuggestions` 曾精简为仅无状态模式保留（`conversationId` 参数移除）：不持久化、
+不支持重连、生成随请求取消而中止。后确认前端从未使用该模式
+（发送前强制要求先创建/选择对话），已将整路径移除：控制器 `GetSuggestions`
+的 `conversationId` 改为非空并删除无状态分支，Service 层无状态 `GetSuggestions`、
+`StreamingContext` 一并删除；低频工具调用结果压缩（`ToolCallHistoryCompact`
+概率触发）移至 `StartGeneration`。词条上下文只存在一种语义：持久化对话仅取创建时
+持久绑定的 `CurrentWikiItemId`——新建时未绑定的对话，即使在词条页中发送也不注入
+页面上下文，须由用户显式切换绑定。
 
 ### 3.3 控制器改造
 
@@ -200,7 +200,7 @@ public IActionResult GetGenerationStatus(int conversationId)
 | **多订阅者** | 有序缓冲 + TCS 信号，不用 Channel（竞争消费会导致 chunk 被瓜分） |
 | **缓冲区大小** | 会话内保留全部 chunk，上限 1000 条（AI 回复远低于此） |
 | **会话过期** | 完成后保留 20 分钟，`Get`/`TryStart` 时惰性清理；过期后前端走 `GetMessages` |
-| **无状态模式**（`conversationId = null`） | 不支持重连，保持原有随请求生命周期的行为 |
+| **无状态模式** | 曾保留（`conversationId = null`，随请求生命周期），后因前端从未使用整路径移除 |
 | **持久化时机** | 用户消息：`TryStart` 成功后、后台任务启动前立即落库；AI 回复：后台任务 finally 中、`session.Complete()` 之前补存，订阅者能收到持久化失败的提示 chunk |
 | **用量记录** | 同样在 finally 中执行，不受客户端是否看完影响 |
 | **限流器冲突** | `GetSuggestions` 放宽为 5 秒 4 次（发送 + 自动重连） |
