@@ -27,7 +27,8 @@ namespace FCloud3.App.Controllers.Ai
             {
                 // 新请求：启动 fire-and-forget 生成，客户端断线不影响后台任务
                 if (!aiChatService.StartGeneration(request.AiInstanceConfigId, request.Prompt,
-                        request.ConversationId, request.Selection, out var err))
+                        request.ConversationId, request.Selection, request.SelectionParaIndexes,
+                        out var err))
                 {
                     await WriteChunk(new AiChatChunk(err ?? "启动生成失败"));
                     return;
@@ -149,6 +150,8 @@ namespace FCloud3.App.Controllers.Ai
             public int ConversationId { get; set; }
             public int ResumeFromSeq { get; set; }
             public string? Selection { get; set; }
+            /// <summary>选区覆盖的段落序号（1 开始，与 get_wiki_para_list / get_wiki_paras 一致）</summary>
+            public List<int>? SelectionParaIndexes { get; set; }
         }
     }
 }

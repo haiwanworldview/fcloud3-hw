@@ -20,6 +20,8 @@ const props = defineProps<{
     currentWikiItemId?: number;
     /** 词条正文选区文本（词条页传入）：发送时随当次请求附带，不入库；✕ 清空时发出 clearSelection */
     selectedText?: string;
+    /** 选区覆盖的段落序号（1 开始，与 get_wiki_para_list / get_wiki_paras 一致）：随选区一并发送 */
+    selectedParaIndexes?: number[];
 }>();
 
 const emit = defineEmits<{
@@ -59,13 +61,9 @@ watch([() => props.aiInstanceConfigId, () => props.conversationId], ([instId, co
     }
 }, { immediate: true });
 
-// 词条上下文变动时：若当前打开的对话未绑定到新的词条（含离开词条页后无上下文），
-// 回到“未打开任何对话”的状态，避免拿着绑定旧词条的对话去聊新词条
-watch(() => props.currentWikiItemId, (wikiId) => {
-    const bound = currentConversation.value?.CurrentWikiItemId ?? 0;
-    if (bound !== (wikiId ?? 0)) {
-        currentConversation.value = undefined;
-    }
+// 词条上下文变动时：回到“未打开任何对话”的状态，避免拿着绑定旧词条的对话去聊新词条
+watch(() => props.currentWikiItemId, () => {
+    currentConversation.value = undefined;
 });
 
 // 按外部指定的 conversationId 从接口找回对话（含已归档），找不到则通知外层去掉该 id
@@ -148,6 +146,7 @@ function onWikiBindingChanged(wikiItemId: number) {
     if (currentConversation.value) {
         currentConversation.value.CurrentWikiItemId = wikiItemId;
     }
+    convListRef.value?.loadConversations();
 }
 </script>
 
@@ -197,6 +196,7 @@ function onWikiBindingChanged(wikiItemId: number) {
                 :narrow="narrow"
                 :current-wiki-item-id="currentWikiItemId"
                 :selected-text="selectedText"
+                :selected-para-indexes="selectedParaIndexes"
                 @sent="onSent"
                 @started="onSent"
                 @renamed="onRenamed"

@@ -23,6 +23,8 @@ const props = defineProps<{
     boundWikiItemId?: number;
     /** 词条正文选区文本（词条页传入）：发送时随当次请求附带，不入库 */
     selectedText?: string;
+    /** 选区覆盖的段落序号（1 开始，与 get_wiki_para_list / get_wiki_paras 一致） */
+    selectedParaIndexes?: number[];
     conversationTitle?: string;
     ready?: boolean;
     /** 窄布局（对话列表折叠进侧栏）由父组件按容器宽度计算后传入：
@@ -338,7 +340,8 @@ async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number,
             prompt: userPrompt,
             conversationId,
             resumeFromSeq,
-            selection: resumeFromSeq === 0 ? props.selectedText : undefined
+            selection: resumeFromSeq === 0 ? props.selectedText : undefined,
+            selectionParaIndexes: resumeFromSeq === 0 ? props.selectedParaIndexes : undefined
         }),
         signal
     });
@@ -467,6 +470,14 @@ const showSwitchWikiBtn = computed(() =>
 // 非词条页（独立 AI 对话页）且存在绑定时提供解除
 const showUnbindWikiBtn = computed(() =>
     !props.currentWikiItemId && (props.boundWikiItemId ?? 0) > 0);
+
+// 开发验证用：点击选区栏文本打印选区内容与段落索引（不更改鼠标样式）
+function debugLogSelection() {
+    console.log('词条选区调试：', {
+        text: props.selectedText,
+        paraIndexes: props.selectedParaIndexes
+    });
+}
 
 async function switchToCurrentWiki() {
     if (!props.conversationId || !props.currentWikiItemId) return;
@@ -657,8 +668,8 @@ function markAssistantFailed(errorMessage: string) {
                 <button v-else-if="showUnbindWikiBtn" class="bindingBtn" @click="unbindWiki">解除绑定</button>
             </div>
             <div v-if="selectedText" class="selectionBar">
-                <span class="selectionLabel">已选中词条文本：</span>
-                <span class="selectionText">{{ selectedText }}</span>
+                <span class="selectionLabel">已选中词条文本: </span>
+                <span class="selectionText" @click="debugLogSelection">{{ selectedText }}</span>
                 <button class="clearSelectionBtn" title="清除选区" @click="emit('clearSelection')">✕</button>
             </div>
             <div class="inputArea">
@@ -678,7 +689,12 @@ function markAssistantFailed(errorMessage: string) {
         <div v-else class="noConversation">
             <p v-if="!ready">请登录以使用本功能</p>
             <p v-else-if="instances.length === 0">当前无可用 AI 实例</p>
-            <p v-else>请选择或新建一个对话开始聊天</p>
+            <p v-else>
+                请选择或新建一个对话开始聊天
+                <template v-if="currentWikiItemId">
+                    <div class="selectionHint">提示：选中词条正文后再打开对话，AI 可获知你的选中处</div>
+                </template>
+            </p>
             <button v-if="narrow && instances.length > 0" class="newChatBtn" @click="emit('create')">
                 <img :src="newChatIcon" alt="新建对话" />
                 <span>新对话</span>
@@ -774,6 +790,10 @@ function markAssistantFailed(errorMessage: string) {
         &:hover, &:active {
             filter: brightness(0.95);
         }
+    }
+    .selectionHint{
+        font-size: 10px;
+        margin-top: 6px;
     }
 }
 .msg {
@@ -988,7 +1008,9 @@ function markAssistantFailed(errorMessage: string) {
         max-width: 92%;
     }
     .msg.assistant, .msg.tool, .msg.system {
-        margin-right: 8%;
+        margin-right: 0px;
+        padding-left: 0px;
+        padding-right: 0px;
     }
 }
 </style>

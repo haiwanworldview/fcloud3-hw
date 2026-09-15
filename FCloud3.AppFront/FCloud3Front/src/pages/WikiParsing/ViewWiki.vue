@@ -65,7 +65,7 @@ watch(()=>props.wikiPathName,async(_newVal, oldVal)=>{
     clickFold?.dispose()
     //收起 AI 侧栏：其内的聊天面板随卸载丢弃旧词条绑定，重新展开时取到新词条
     aiChatSideBarRef.value?.fold();
-    selectedWikiText.value = undefined;
+    clearWikiSelection();
     await init(true);
 })
 
@@ -327,7 +327,31 @@ function onAiChatSidebarFold() {
 
 //词条正文选区（仅 .textOrTableContent 内）：仅存在于内存，发送时随当次请求附带给后端
 const selectedWikiText = ref<string>();
+//选区覆盖的段落序号（1 开始，与 AI 工具 get_wiki_para_list / get_wiki_paras 的段落序号一致）
+const selectedParaIndexes = ref<number[]>();
 const selectedTextMaxLength = 10000;
+const parasArea = useTemplateRef('parasArea');
+// 计算选区 Range 覆盖到的段落：段落 1-based 序号由 .para 元素上的 data-para-index 属性标记，
+// 不依赖 DOM 结构（容器子元素位置）
+function paraIndexesInSelection(sel: Selection): number[] {
+    const range = sel.rangeCount > 0 ? sel.getRangeAt(0) : undefined;
+    const container = parasArea.value;
+    if (!range || !container) return [];
+    const result: number[] = [];
+    container.querySelectorAll('.textOrTableContent').forEach(content => {
+        if (!range.intersectsNode(content)) return;
+        const raw = content.closest('.para')?.getAttribute('data-para-index');
+        const idx = raw ? parseInt(raw, 10) : NaN;
+        if (Number.isInteger(idx) && idx > 0 && !result.includes(idx)) {
+            result.push(idx);
+        }
+    });
+    return result;
+}
+function clearWikiSelection() {
+    selectedWikiText.value = undefined;
+    selectedParaIndexes.value = undefined;
+}
 // 在 AI 面板（侧栏/入口按钮）内点击会把页面选区折叠成光标，但这不视为用户取消词条选区
 let pointerDownInAiPanel = false;
 function onPointerDown(e: PointerEvent) {
@@ -345,7 +369,7 @@ function onSelectionChange() {
         const focusInEditable = ae instanceof HTMLElement &&
             (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT' || ae.isContentEditable);
         if (!pointerDownInAiPanel && !focusInEditable) {
-            selectedWikiText.value = undefined;
+            clearWikiSelection();
         }
         return;
     }
@@ -355,6 +379,7 @@ function onSelectionChange() {
         return; //正文以外的选择不视为词条选区，忽略且不清除已存选区
     }
     selectedWikiText.value = sel.toString().trim().slice(0, selectedTextMaxLength);
+    selectedParaIndexes.value = paraIndexesInSelection(sel);
 }
 
 function subtitlesClean(){
@@ -537,8 +562,8 @@ onUnmounted(()=>{
             </div>
         </div>
         <div v-if="displayInfo.Sealed" class="sealed">该词条已被隐藏</div>
-        <div class="paras">
-            <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx)}">
+        <div class="paras" ref="parasArea">
+            <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx)}" :data-para-index="idx + 1">
                 <div v-if="p.ParaType==WikiParaType.Text || p.ParaType==WikiParaType.Table">
                     <h1 :id="titleElementId(p.TitleId)" :class="[paraTitleHiddenClass(p.Title)]">
                         <span v-html="sanitizeWikiHtml(p.Title)" class="paraTitleText"></span>
@@ -613,7 +638,8 @@ onUnmounted(()=>{
     </div>
     <SideBar ref="aiChatSideBar" @extend="onAiChatSidebarExtend" @fold="onAiChatSidebarFold" :shrink-way="'v-show'">
         <AiChatPanel :ready="aiChatReady" :current-wiki-item-id="displayInfo?.WikiId"
-            :selected-text="selectedWikiText" @clear-selection="selectedWikiText = undefined" />
+            :selected-text="selectedWikiText" :selected-para-indexes="selectedParaIndexes"
+            @clear-selection="clearWikiSelection" />
     </SideBar>
 
     <ImageFocusView v-if="focusImg" :img-src="focusImg" :desc="focusImgDesc" 
@@ -684,7 +710,7 @@ onUnmounted(()=>{
 .aiChatFoldBtn{
     position: fixed;
     bottom: 15px;
-    right: 20px;
+    right: 15px;
     width: 40px;
     height: 40px;
     background-color: white;
