@@ -649,11 +649,11 @@ function markAssistantFailed(errorMessage: string) {
                 <div ref="messagesEndRef"></div>
             </div>
             <div v-if="wikiBindingBarVisible" class="wikiBindingBar">
-                <span v-if="boundWikiItemId" class="boundTitle">
+                <span v-if="boundWikiItemId" class="boundTitle" :class="{boundTitleWrong: showSwitchWikiBtn}">
                     已绑定词条：{{ boundTitleLoaded ? (boundWikiTitle ?? '（不可访问）') : '加载中…' }}
                 </span>
-                <span v-else class="boundTitle">当前对话未绑定词条</span>
-                <button v-if="showSwitchWikiBtn" class="bindingBtn" @click="switchToCurrentWiki">绑定当前词条</button>
+                <span v-else class="boundTitle" :class="{boundTitleWrong: showSwitchWikiBtn}">当前对话未绑定词条</span>
+                <button v-if="showSwitchWikiBtn" class="bindingBtn" @click="switchToCurrentWiki">切换为当前词条</button>
                 <button v-else-if="showUnbindWikiBtn" class="bindingBtn" @click="unbindWiki">解除绑定</button>
             </div>
             <div v-if="selectedText" class="selectionBar">
@@ -768,7 +768,7 @@ function markAssistantFailed(errorMessage: string) {
         background-color: #e3f2fd;
         span {
             font-size: 15px;
-            color: #1976d2;
+            color: cornflowerblue;
             line-height: 1em;
         }
         &:hover, &:active {
@@ -850,7 +850,7 @@ function markAssistantFailed(errorMessage: string) {
                 color: #666;
             }
             :deep(a) {
-                color: #1976d2;
+                color: cornflowerblue;
             }
         }
     }
@@ -898,14 +898,17 @@ function markAssistantFailed(errorMessage: string) {
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+    .boundTitleWrong {
+        color: palevioletred;
+    }
     .bindingBtn {
         flex-shrink: 0;
         padding: 2px 8px;
         font-size: 12px;
-        border: 1px solid #1976d2;
+        border: 1px solid cornflowerblue;
         border-radius: 4px;
         background: none;
-        color: #1976d2;
+        color: cornflowerblue;
         cursor: pointer;
         &:hover, &:active {
             background-color: #e3f2fd;
