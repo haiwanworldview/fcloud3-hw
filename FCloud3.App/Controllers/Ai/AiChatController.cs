@@ -35,17 +35,32 @@ namespace FCloud3.App.Controllers.Ai
                 }
             }
             // 订阅生成流（客户端断线时 ct 取消，仅结束订阅，生成继续）
-            await foreach (var chunk in aiChatService.Subscribe(request.ConversationId,
-                Math.Max(request.ResumeFromSeq, 0), probe: request.ResumeFromSeq < 0, ct))
+            try
             {
-                await WriteChunk(chunk);
+                await foreach (var chunk in aiChatService.Subscribe(request.ConversationId,
+                    Math.Max(request.ResumeFromSeq, 0), probe: request.ResumeFromSeq < 0, ct))
+                {
+                    await WriteChunk(chunk);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // 客户端断开连接（如代理/浏览器超时），属正常情况，安静结束；
+                // 响应已启动，绝不能再让异常冒泡成 500（会抛 response headers cannot be modified）
             }
 
             async Task WriteChunk(AiChatChunk chunk)
             {
-                var json = JsonSerializer.Serialize(chunk) + "\n";
-                await Response.WriteAsync(json, ct);
-                await Response.Body.FlushAsync(ct);
+                try
+                {
+                    var json = JsonSerializer.Serialize(chunk) + "\n";
+                    await Response.WriteAsync(json, ct);
+                    await Response.Body.FlushAsync(ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    // 客户端已断开，安静结束（响应可能已启动，绝不能让异常冒泡）
+                }
             }
         }
 
