@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
-import { storeToRefs } from 'pinia';
 import type { ConfigUsageSummary } from '@/models/ai/aiUsage';
-import { useAiUsageVisualizationStore } from '@/utils/globalStores/aiUsageVisualization';
 import { Chart, PieController, ArcElement, Tooltip, Legend } from 'chart.js';
 
 Chart.register(PieController, ArcElement, Tooltip, Legend);
@@ -13,7 +11,6 @@ const props = defineProps<{
 
 const pieCanvas = ref<HTMLCanvasElement | null>(null);
 let pieChart: Chart | null = null;
-const { showPie } = storeToRefs(useAiUsageVisualizationStore());
 
 const piePalette = [
     '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
@@ -59,16 +56,6 @@ async function renderPieChart() {
     });
 }
 
-function togglePie() {
-    showPie.value = !showPie.value;
-    if (!showPie.value) {
-        pieChart?.destroy();
-        pieChart = null;
-    } else {
-        renderPieChart();
-    }
-}
-
 watch(() => props.ranking, () => renderPieChart(), { flush: 'post' });
 onMounted(renderPieChart);
 onUnmounted(() => {
@@ -78,29 +65,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="rankingHeader">
-        <h2>用户用量排行</h2>
-        <button class="pieToggle" :class="{ off: !showPie }"
-            @click="togglePie">{{ showPie ? '隐藏图' : '显示图' }}</button>
-    </div>
-    <div v-if="showPie && ranking.some(x => x.TotalTokens > 0)" class="pieWrap">
+    <div class="pieWrap">
         <canvas ref="pieCanvas"></canvas>
     </div>
 </template>
 
 <style lang="scss" scoped>
-.rankingHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    h2 {
-        margin: 6px 0px;
-    }
-    .pieToggle {
-        font-size: 14px;
-        padding: 4px 10px;
-    }
-}
 .pieWrap {
     max-width: 640px;
     margin: 0 auto 16px;

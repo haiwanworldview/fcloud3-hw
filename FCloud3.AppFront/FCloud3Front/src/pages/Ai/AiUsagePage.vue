@@ -38,7 +38,10 @@ const instanceId = ref(0);
 const recordsExhausted = ref(false);
 const loadingMore = ref(false);
 const pageSize = 20;
-const { vizType } = storeToRefs(useAiUsageVisualizationStore());
+const { vizType, showPie } = storeToRefs(useAiUsageVisualizationStore());
+function togglePie() {
+    showPie.value = !showPie.value;
+}
 const chartMode = computed(() => {
     const v = vizType.value;
     return v === 'none' ? null : v;
@@ -145,18 +148,23 @@ onUnmounted(() => {
 <template>
     <div v-if="loadComplete" class="aiUsagePage">
         <h1>AI 用量统计</h1>
+        <div class="rankingHeader">
+            <h2>用户用量排行</h2>
+            <button class="pieToggle" :class="{ off: !showPie }"
+                @click="togglePie">{{ showPie ? '隐藏图' : '显示图' }}</button>
+        </div>
         <div class="toolbar">
-            <div class="timeRange">
-                <button v-for="r in timeRanges" :key="r.key"
-                    :class="{ off: timeRange !== r.key }"
-                    @click="timeRange = r.key">{{ r.label }}</button>
-            </div>
+            <select v-model="timeRange">
+                <option v-for="r in timeRanges" :key="r.key" :value="r.key">
+                    {{ r.label }}
+                </option>
+            </select>
             <select v-model.number="instanceId" class="instanceFilter">
                 <option :value="0">全部实例</option>
                 <option v-for="i in instances" :key="i.Id" :value="i.Id">{{ i.InstanceName || `实例 ${i.Id}` }}</option>
             </select>
         </div>
-        <UsagePieChart :ranking="ranking"></UsagePieChart>
+        <UsagePieChart v-if="showPie && ranking.some(x => x.TotalTokens > 0)" :ranking="ranking"></UsagePieChart>
         <table><tbody>
             <tr>
                 <th>#</th>
@@ -237,6 +245,15 @@ h2{
     margin: 6px 0px;
     font-size: 20px;
 }
+.rankingHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    .pieToggle {
+        font-size: 14px;
+        padding: 4px 10px;
+    }
+}
 .detailHeader {
     display: flex;
     align-items: center;
@@ -252,16 +269,15 @@ h2{
 }
 .toolbar {
     display: flex;
+    justify-content: flex-end;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     margin-bottom: 12px;
     flex-wrap: wrap;
-    .timeRange {
-        display: flex;
-        gap: 4px;
-        button {
-            padding: 4px 10px;
-        }
+    select{
+        margin: 0px;
+        font-size: 14px;
+        max-width: 200px;
     }
 }
 table {
