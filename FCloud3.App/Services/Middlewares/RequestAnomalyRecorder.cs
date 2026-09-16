@@ -11,9 +11,9 @@ namespace FCloud3.App.Services.Middlewares
         }
         public async Task InvokeAsync(HttpContext context, ILogger<RequestAnomalyRecorder> logger)
         {
-            // GetSuggestions 是长轮询请求， hold 时间长属正常，放宽到 80 秒才记录
+            // GetSuggestions 是长轮询请求， hold 时间长属正常，放宽到 240 秒才记录
             var delay = context.Request.Path.StartsWithSegments("/api/AiChat/GetSuggestions")
-                ? TimeSpan.FromSeconds(80)
+                ? TimeSpan.FromSeconds(240)
                 : TimeSpan.FromSeconds(10);
             CancellationTokenSource cts = new();
             var token = cts.Token;

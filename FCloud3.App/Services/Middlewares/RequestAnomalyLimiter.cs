@@ -11,7 +11,7 @@ namespace FCloud3.App.Services.Middlewares
             _next = next;
         }
 
-        private const int maxProcessing = 5;
+        private const int maxProcessing = 10;
         private static Dictionary<IPAddress, int> record = [];
         private static object lockObj = new();
         private static int Incre(IPAddress ip, int by)
@@ -29,6 +29,12 @@ namespace FCloud3.App.Services.Middlewares
 
         public async Task InvokeAsync(HttpContext context)
         {
+            // GetSuggestions 是长轮询请求，hold 时间长属正常，不计数
+            if (context.Request.Path.StartsWithSegments("/api/AiChat/GetSuggestions"))
+            {
+                await _next(context);
+                return;
+            }
             var ip = context.Connection.RemoteIpAddress;
             if (ip is not null)
             {
