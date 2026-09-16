@@ -7,6 +7,9 @@ import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import type { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
 import { setTitleTo, recoverTitle } from '@/utils/titleSetter';
 import { useAiRoutesJump } from './routes/routesJump';
+import { Chart, PieController, ArcElement, Tooltip, Legend } from 'chart.js';
+
+Chart.register(PieController, ArcElement, Tooltip, Legend);
 
 const props = defineProps<{
     groupId: string
@@ -111,8 +114,57 @@ function openConversationHistory(r: AiUsageRecordViewItem) {
     window.open(url, '_blank');
 }
 
+const pieCanvas = ref<HTMLCanvasElement | null>(null);
+let pieChart: Chart | null = null;
+
+const piePalette = [
+    '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
+    '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'
+];
+function pieColor(idx: number): string {
+    return piePalette[idx % piePalette.length];
+}
+
+function renderPieChart() {
+    if (!pieCanvas.value) return;
+    const items = ranking.value.filter(x => x.TotalTokens > 0);
+    pieChart?.destroy();
+    pieChart = null;
+    if (items.length === 0) return;
+    pieChart = new Chart(pieCanvas.value, {
+        type: 'pie',
+        data: {
+            labels: items.map(x => x.UserName || `用户 ${x.UserId}`),
+            datasets: [{
+                data: items.map(x => x.TotalTokens),
+                backgroundColor: items.map((_, idx) => pieColor(idx))
+            }]
+        },
+        options: {
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => {
+                            const total = items.reduce((s, x) => s + x.TotalTokens, 0);
+                            const value = ctx.parsed;
+                            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                            return `${ctx.label}: ${value.toLocaleString()} (${pct}%)`;
+                        }
+                    }
+                },
+                legend: {
+                    position: 'right'
+                }
+            }
+        }
+    });
+}
+
 watch([timeRange], () => {
     loadRanking();
+});
+watch(ranking, () => {
+    renderPieChart();
 });
 watch(instanceId, () => {
     loadRecords(true);
@@ -129,6 +181,8 @@ onMounted(async () => {
     await reloadAll();
 });
 onUnmounted(() => {
+    pieChart?.destroy();
+    pieChart = null;
     recoverTitle();
 });
 </script>
@@ -148,6 +202,9 @@ onUnmounted(() => {
             </select>
         </div>
         <h2>用户用量排行</h2>
+        <div v-if="ranking.some(x => x.TotalTokens > 0)" class="pieWrap">
+            <canvas ref="pieCanvas"></canvas>
+        </div>
         <table><tbody>
             <tr>
                 <th>#</th>
@@ -247,6 +304,13 @@ table {
     margin-bottom: 6px;
     font-size: 14px;
     color: #999;
+}
+.pieWrap {
+    max-width: 640px;
+    margin: 0 auto 16px;
+    canvas {
+        max-height: 320px;
+    }
 }
 .recordsWrap {
     margin-bottom: 50px;
