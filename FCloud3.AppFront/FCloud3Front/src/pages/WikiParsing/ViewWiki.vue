@@ -276,7 +276,6 @@ const mainDivDisplayStore = useMainDivDisplayStore()
 onMounted(async()=>{
     mainDivDisplayStore.restrictContentMaxWidth = false;
     document.addEventListener('selectionchange', onSelectionChange);
-    document.addEventListener('pointerdown', onPointerDown);
     await init();
 })
 
@@ -352,25 +351,11 @@ function clearWikiSelection() {
     selectedWikiText.value = undefined;
     selectedParaIndexes.value = undefined;
 }
-// 在 AI 面板（侧栏/入口按钮）内点击会把页面选区折叠成光标，但这不视为用户取消词条选区
-let pointerDownInAiPanel = false;
-function onPointerDown(e: PointerEvent) {
-    const t = e.target;
-    const sideBarEl: unknown = aiChatSideBarRef.value?.$el;
-    pointerDownInAiPanel =
-        (t instanceof Element && t.closest('.aiChatFoldBtn') !== null) ||
-        (t instanceof Node && sideBarEl instanceof Element && sideBarEl.contains(t));
-}
 function onSelectionChange() {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.toString()) {
-        // 选区折叠：AI 面板内点击或焦点在输入控件中时保留已存选区，否则视为取消
-        const ae = document.activeElement;
-        const focusInEditable = ae instanceof HTMLElement &&
-            (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT' || ae.isContentEditable);
-        if (!pointerDownInAiPanel && !focusInEditable) {
-            clearWikiSelection();
-        }
+        // 选区折叠（如点击页面任意处）不清除已存词条选区，
+        // 仅在切换词条或离开页面时清除
         return;
     }
     const anchorEl = sel.anchorNode?.parentElement;
@@ -511,7 +496,7 @@ onUnmounted(()=>{
     stopLazyImgWatcher();
     recoverTitle();
     document.removeEventListener('selectionchange', onSelectionChange);
-    document.removeEventListener('pointerdown', onPointerDown);
+    clearWikiSelection();
     //收起以停止 SideBar 的滑动监听，避免路由切换后残留全局监听
     aiChatSideBarRef.value?.fold();
 })

@@ -471,8 +471,9 @@ const showSwitchWikiBtn = computed(() =>
 const showUnbindWikiBtn = computed(() =>
     !props.currentWikiItemId && (props.boundWikiItemId ?? 0) > 0);
 
-// 开发验证用：点击选区栏文本打印选区内容与段落索引（不更改鼠标样式）
-function debugLogSelection() {
+function showSelectionHint() {
+    window.alert('AI 会获知的你当前选中的文本区域，如果不再需要围绕它展开话题，请点击 ✕ 清除')
+
     console.log('词条选区调试：', {
         text: props.selectedText,
         paraIndexes: props.selectedParaIndexes
@@ -668,8 +669,8 @@ function markAssistantFailed(errorMessage: string) {
                 <button v-else-if="showUnbindWikiBtn" class="bindingBtn" @click="unbindWiki">解除绑定</button>
             </div>
             <div v-if="selectedText" class="selectionBar">
-                <span class="selectionLabel">已选中词条文本: </span>
-                <span class="selectionText" @click="debugLogSelection">{{ selectedText }}</span>
+                <span class="selectionLabel">已选中文本: </span>
+                <span class="selectionText" @click="showSelectionHint">{{ selectedText }}</span>
                 <button class="clearSelectionBtn" title="清除选区" @click="emit('clearSelection')">✕</button>
             </div>
             <div class="inputArea">
