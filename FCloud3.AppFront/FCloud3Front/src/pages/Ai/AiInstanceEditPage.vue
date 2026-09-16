@@ -169,10 +169,11 @@ onUnmounted(() => {
 <template>
     <div v-if="loadComplete" class="aiInstanceEditPage">
         <h1>{{ pageTitle }}</h1>
+        <div style="overflow-x: auto;">
         <table><tbody>
             <tr>
-                <td>实例名称</td>
-                <td><input v-model="config.InstanceName" placeholder="如：GPT-4o 生产环境"/></td>
+                <td style="min-width: 160px;">实例名称</td>
+                <td style="min-width: 260px;"><input v-model="config.InstanceName" placeholder="如：GPT-4o 生产环境"/></td>
             </tr>
             <tr>
                 <td>API 地址</td>
@@ -213,8 +214,11 @@ onUnmounted(() => {
                 </td>
             </tr>
             <tr>
-                <td>系统提示词</td>
-                <td><textarea v-model="config.SystemPrompt" rows="6" placeholder="向 AI 描述它的角色与回答要求..."></textarea></td>
+                <td>
+                    初始提示词
+                    <div class="small-desc">将拼接到系统提示词后（可选）</div>
+                </td>
+                <td><textarea v-model="config.SystemPrompt" rows="6" placeholder="向 AI 描述回答要求..."></textarea></td>
             </tr>
             <!--<tr>
                 <td>默认目录 ID</td>
@@ -244,7 +248,7 @@ onUnmounted(() => {
             <tr>
                 <td>
                     选区头部截断字符数
-                    <div class="small-desc">用户可在词条中选中文本，再向 AI 提问，此处的设置用于避免选区过长引起过多费用。选区超长则取头部指定数量字符，中间以「...」连接尾部片段</div>
+                    <div class="small-desc">用户可在词条中选中文本，再向 AI 提问。此处的设置用于避免选区过长引起过多费用，选区超长则取头部指定数量字符，中间以「...」连接尾部片段</div>
                 </td>
                 <td><input v-model.number="config.SelectionHeadTruncateChars" type="number" min="0"/></td>
             </tr>
@@ -269,14 +273,13 @@ onUnmounted(() => {
                     <button class="lite" @click="del">删除实例</button>
                 </td>
             </tr>
-        </tbody></table>
+        </tbody></table></div>
     </div>
     <Loading v-else></Loading>
 </template>
 
 <style lang="scss" scoped>
 .aiInstanceEditPage {
-    padding: 12px;
     max-width: 700px;
     margin: auto;
 }
