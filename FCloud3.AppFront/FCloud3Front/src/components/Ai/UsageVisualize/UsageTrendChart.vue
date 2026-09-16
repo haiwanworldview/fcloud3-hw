@@ -8,7 +8,8 @@ Chart.register(BarController, BarElement, LinearScale, CategoryScale, Tooltip, L
 
 const props = defineProps<{
     groupId: number,
-    mode: '8h' | '24h' | '7d' | '8w'
+    mode: '8h' | '24h' | '7d' | '8w',
+    instanceId: number
 }>();
 
 const api = injectApi();
@@ -17,7 +18,7 @@ let chart: Chart | null = null;
 const points = ref<UsageTrendBucket[]>([]);
 
 async function loadAndRender() {
-    points.value = await api.ai.usage.groupUsageTrend(props.groupId, props.mode);
+    points.value = await api.ai.usage.groupUsageTrend(props.groupId, props.mode, props.instanceId);
     await nextTick();
     render();
 }
@@ -63,7 +64,7 @@ function render() {
 }
 
 onMounted(loadAndRender);
-watch(() => props.mode, () => loadAndRender());
+watch([() => props.mode, () => props.instanceId], () => loadAndRender());
 onUnmounted(() => {
     chart?.destroy();
     chart = null;

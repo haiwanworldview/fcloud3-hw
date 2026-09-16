@@ -29,11 +29,11 @@ namespace FCloud3.App.Controllers.Ai
             return this.ApiResp(ranking);
         }
 
-        /// <summary>团体管理员查看团体用量趋势（mode: 8h/24h/7d/8w）</summary>
+        /// <summary>团体管理员查看团体用量趋势（mode: 8h/24h/7d/8w，instanceId=0 表示全部实例）</summary>
         [AuthGranted(formKey: nameof(groupId))]
-        public IActionResult GroupUsageTrend(int groupId, string mode)
+        public IActionResult GroupUsageTrend(int groupId, string mode, int instanceId)
         {
-            var trend = usageService.GetGroupUsageTrend(groupId, mode);
+            var trend = usageService.GetGroupUsageTrend(groupId, mode, instanceId);
             return this.ApiResp(trend);
         }
 

@@ -35,8 +35,9 @@ const ranking = ref<ConfigUsageSummary[]>([]);
 const records = ref<AiUsageRecordViewItem[]>([]);
 const timeRange = ref<TimeRangeKey>('today');
 const instanceId = ref(0);
-const recordsExhausted = ref(false);
-const loadingMore = ref(false);
+const page = ref(1);
+const hasNextPage = ref(false);
+const loadingRecords = ref(false);
 const pageSize = 20;
 const { vizType, showPie } = storeToRefs(useAiUsageVisualizationStore());
 function togglePie() {
@@ -57,34 +58,27 @@ async function loadRanking() {
     ranking.value = await api.ai.usage.groupRanking(gid, currentSince());
 }
 
-async function loadRecords(reset: boolean) {
-    if (loadingMore.value) return;
-    loadingMore.value = true;
+async function loadRecords() {
+    if (loadingRecords.value) return;
+    loadingRecords.value = true;
     const gid = parseInt(props.groupId, 10);
-    const skip = reset ? 0 : records.value.length;
-    const batch = await api.ai.usage.groupRecords(gid, instanceId.value, skip);
-    if (reset) {
-        records.value = batch;
-    } else {
-        records.value = records.value.concat(batch);
-    }
-    recordsExhausted.value = batch.length < pageSize;
-    loadingMore.value = false;
+    const batch = await api.ai.usage.groupRecords(gid, instanceId.value, (page.value - 1) * pageSize);
+    records.value = batch;
+    hasNextPage.value = batch.length === pageSize;
+    loadingRecords.value = false;
 }
 
 async function reloadAll() {
     loadComplete.value = false;
-    await Promise.all([loadRanking(), loadRecords(true)]);
+    await Promise.all([loadRanking(), loadRecords()]);
     loadComplete.value = true;
 }
 
-function onRecordsScroll(e: Event) {
-    const el = e.target as HTMLElement;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40) {
-        if (!recordsExhausted.value && !loadingMore.value) {
-            loadRecords(false);
-        }
-    }
+function prevPage() {
+    if (page.value > 1) page.value--;
+}
+function nextPage() {
+    if (hasNextPage.value) page.value++;
 }
 
 function formatTime(iso: string) {
@@ -127,7 +121,10 @@ watch([timeRange], () => {
     loadRanking();
 });
 watch(instanceId, () => {
-    loadRecords(true);
+    page.value = 1;
+});
+watch([page, instanceId], () => {
+    loadRecords();
 });
 
 onMounted(async () => {
@@ -159,10 +156,6 @@ onUnmounted(() => {
                     {{ r.label }}
                 </option>
             </select>
-            <select v-model.number="instanceId" class="instanceFilter">
-                <option :value="0">全部实例</option>
-                <option v-for="i in instances" :key="i.Id" :value="i.Id">{{ i.InstanceName || `实例 ${i.Id}` }}</option>
-            </select>
         </div>
         <UsagePieChart v-if="showPie && ranking.some(x => x.TotalTokens > 0)" :ranking="ranking"></UsagePieChart>
         <table><tbody>
@@ -192,9 +185,20 @@ onUnmounted(() => {
                 <option value="8w">每周图</option>
             </select>
         </div>
-        <UsageTrendChart v-if="chartMode" :group-id="parseInt(props.groupId, 10)" :mode="chartMode"></UsageTrendChart>
+        <div class="toolbar">
+            <select v-model.number="instanceId" class="instanceFilter">
+                <option :value="0">全部实例</option>
+                <option v-for="i in instances" :key="i.Id" :value="i.Id">{{ i.InstanceName || `实例 ${i.Id}` }}</option>
+            </select>
+        </div>
+        <UsageTrendChart v-if="chartMode" :group-id="parseInt(props.groupId, 10)" :mode="chartMode" :instance-id="instanceId"></UsageTrendChart>
         <div class="recordNote">输入输出 Token 统计口径可能与提供商存在一定偏差，请以供应商处为准；缓存命中仅在供应商返回用量数据时有值，流式调用下显示为 -</div>
-        <div class="recordsWrap" @scroll="onRecordsScroll">
+        <div class="recordsWrap">
+            <div class="pager">
+                <button class="lite" :disabled="page <= 1 || loadingRecords" @click="prevPage">上一页</button>
+                <span>第{{ page }}页</span>
+                <button class="lite" :disabled="!hasNextPage || loadingRecords" @click="nextPage">下一页</button>
+            </div>
             <table><tbody>
                 <tr>
                     <th>时间</th>
@@ -233,8 +237,11 @@ onUnmounted(() => {
                     <td colspan="12" class="empty">暂无调用明细</td>
                 </tr>
             </tbody></table>
-            <div v-if="loadingMore" class="loadingMore">加载中...</div>
-            <div v-else-if="recordsExhausted && records.length > 0" class="loadingMore">没有更多了</div>
+            <div class="pager">
+                <button class="lite" :disabled="page <= 1 || loadingRecords" @click="prevPage">上一页</button>
+                <span>第{{ page }}页</span>
+                <button class="lite" :disabled="!hasNextPage || loadingRecords" @click="nextPage">下一页</button>
+            </div>
         </div>
     </div>
     <Loading v-else></Loading>
@@ -297,10 +304,16 @@ table {
     //max-height: 480px;
     //overflow-y: auto;
 }
-.loadingMore {
-    text-align: center;
-    color: #999;
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
     padding: 8px;
+    button:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
 }
 .ok {
     color: #3a3;

@@ -1631,11 +1631,11 @@ export class Api{
                 }
                 return []
             },
-            groupUsageTrend: async(groupId:number, mode:string)=>{
+            groupUsageTrend: async(groupId:number, mode:string, instanceId:number)=>{
                 const resp = await this.httpClient.request(
                     "/api/AiUsage/GroupUsageTrend",
                     "get",
-                    { groupId, mode }
+                    { groupId, mode, instanceId }
                 )
                 if(resp.success){
                     return resp.data as UsageTrendBucket[]

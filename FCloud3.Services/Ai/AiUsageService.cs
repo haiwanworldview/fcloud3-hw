@@ -73,10 +73,14 @@ namespace FCloud3.Services.Ai
                 .ToList());
         }
 
-        /// <summary>查询团体用量趋势（按固定桶汇总）：8h=逐小时共8小时（含当前小时），24h=每3小时一桶共8桶（右端对齐ceil(当前小时)），7d=每天一桶共7天，8w=每周一桶共8周（对齐周一）</summary>
-        public List<UsageTrendBucket> GetGroupUsageTrend(int groupId, string mode)
+        /// <summary>查询团体用量趋势（按固定桶汇总）：8h=逐小时共8小时（含当前小时），24h=每3小时一桶共8桶（右端对齐ceil(当前小时)），7d=每天一桶共7天，8w=每周一桶共8周（对齐周一）；instanceId=0 表示全部实例</summary>
+        public List<UsageTrendBucket> GetGroupUsageTrend(int groupId, string mode, int instanceId = 0)
         {
-            var configIds = configRepo.GetByGroupIdAll(groupId).Select(x => x.Id).ToList();
+            List<int> configIds;
+            if (instanceId > 0)
+                configIds = [instanceId];
+            else
+                configIds = configRepo.GetByGroupIdAll(groupId).Select(x => x.Id).ToList();
             if (configIds.Count == 0) return [];
 
             var now = DateTime.Now;
