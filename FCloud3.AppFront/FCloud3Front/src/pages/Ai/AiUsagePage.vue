@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { injectApi, injectPop } from '@/provides';
 import Loading from '@/components/Loading.vue';
@@ -116,6 +116,17 @@ function openConversationHistory(r: AiUsageRecordViewItem) {
 
 const pieCanvas = ref<HTMLCanvasElement | null>(null);
 let pieChart: Chart | null = null;
+const showPie = ref(true);
+
+function togglePie() {
+    showPie.value = !showPie.value;
+    if (!showPie.value) {
+        pieChart?.destroy();
+        pieChart = null;
+    } else {
+        renderPieChart();
+    }
+}
 
 const piePalette = [
     '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
@@ -125,7 +136,8 @@ function pieColor(idx: number): string {
     return piePalette[idx % piePalette.length];
 }
 
-function renderPieChart() {
+async function renderPieChart() {
+    await nextTick();
     if (!pieCanvas.value) return;
     const items = ranking.value.filter(x => x.TotalTokens > 0);
     pieChart?.destroy();
@@ -163,9 +175,9 @@ function renderPieChart() {
 watch([timeRange], () => {
     loadRanking();
 });
-watch(ranking, () => {
+watch([ranking, loadComplete], () => {
     renderPieChart();
-});
+}, { flush: 'post' });
 watch(instanceId, () => {
     loadRecords(true);
 });
@@ -201,8 +213,12 @@ onUnmounted(() => {
                 <option v-for="i in instances" :key="i.Id" :value="i.Id">{{ i.InstanceName || `实例 ${i.Id}` }}</option>
             </select>
         </div>
-        <h2>用户用量排行</h2>
-        <div v-if="ranking.some(x => x.TotalTokens > 0)" class="pieWrap">
+        <div class="rankingHeader">
+            <h2>用户用量排行</h2>
+            <button class="pieToggle" :class="{ off: !showPie }"
+                @click="togglePie">{{ showPie ? '隐藏图' : '显示图' }}</button>
+        </div>
+        <div v-if="showPie && ranking.some(x => x.TotalTokens > 0)" class="pieWrap">
             <canvas ref="pieCanvas"></canvas>
         </div>
         <table><tbody>
@@ -275,6 +291,15 @@ h2{
     margin: 6px 0px;
     font-size: 20px;
 }
+.rankingHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    .pieToggle {
+        font-size: 14px;
+        padding: 4px 10px;
+    }
+}
 .aiUsagePage {
     max-width: 1100px;
     margin: auto;
@@ -309,7 +334,7 @@ table {
     max-width: 640px;
     margin: 0 auto 16px;
     canvas {
-        max-height: 320px;
+        max-height: 220px;
     }
 }
 .recordsWrap {
