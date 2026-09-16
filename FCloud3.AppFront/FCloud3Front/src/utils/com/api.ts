@@ -36,7 +36,7 @@ import { WikiTopBriefOfDirRequest, WikiTopBriefOfDirResponse } from '@/models/et
 import { ImportPreview, FileStatusResult } from '@/models/etc/wikiImportExport';
 import { AiInstanceConfig, AiInstanceConfigEditModel, AiInstanceConfigSummary, AiAvailableModelsResult } from '@/models/ai/aiInstanceConfig';
 import { AiConversation, AiMessage } from '@/models/ai/aiConversation';
-import { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
+import { AiUsageRecordViewItem, ConfigUsageSummary, UsageTrendBucket } from '@/models/ai/aiUsage';
 
 
 export class Api{
@@ -1628,6 +1628,17 @@ export class Api{
                 )
                 if(resp.success){
                     return resp.data as ConfigUsageSummary[]
+                }
+                return []
+            },
+            groupUsageTrend: async(groupId:number, mode:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/GroupUsageTrend",
+                    "get",
+                    { groupId, mode }
+                )
+                if(resp.success){
+                    return resp.data as UsageTrendBucket[]
                 }
                 return []
             },

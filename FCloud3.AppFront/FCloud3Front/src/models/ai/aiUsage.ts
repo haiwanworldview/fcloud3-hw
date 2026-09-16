@@ -22,6 +22,13 @@ export interface ConfigUsageSummary {
     UserName: string | null
 }
 
+export interface UsageTrendBucket {
+    Label: string
+    Range: string
+    TotalTokens: number
+    CallCount: number
+}
+
 export interface AiUsageRecordViewItem extends AiUsageRecord {
     UserName: string | null
     InstanceName: string | null

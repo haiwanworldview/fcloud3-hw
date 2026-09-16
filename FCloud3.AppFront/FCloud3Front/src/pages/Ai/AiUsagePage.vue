@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
+import { onMounted, onUnmounted, ref, watch, nextTick, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { injectApi, injectPop } from '@/provides';
 import Loading from '@/components/Loading.vue';
+import UsageTrendChart from '@/components/Ai/UsageVisualize/UsageTrendChart.vue';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import type { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
 import { setTitleTo, recoverTitle } from '@/utils/titleSetter';
@@ -37,6 +38,12 @@ const instanceId = ref(0);
 const recordsExhausted = ref(false);
 const loadingMore = ref(false);
 const pageSize = 20;
+type VizType = 'none' | '8h' | '24h' | '7d' | '8w';
+const vizType = ref<VizType>('none');
+const chartMode = computed(() => {
+    const v = vizType.value;
+    return v === 'none' ? null : v;
+});
 
 function currentSince(): Date {
     const range = timeRanges.find(x => x.key === timeRange.value);
@@ -238,7 +245,17 @@ onUnmounted(() => {
                 <td colspan="4" class="empty">该时间范围内暂无用量记录</td>
             </tr>
         </tbody></table>
-        <h2>调用明细</h2>
+        <div class="detailHeader">
+            <h2>调用明细</h2>
+            <select v-model="vizType" class="vizSelect">
+                <option value="none">隐藏图</option>
+                <option value="8h">8小时图</option>
+                <option value="24h">24小时图</option>
+                <option value="7d">7天图</option>
+                <option value="8w">每周图</option>
+            </select>
+        </div>
+        <UsageTrendChart v-if="chartMode" :group-id="parseInt(props.groupId, 10)" :mode="chartMode"></UsageTrendChart>
         <div class="recordNote">输入输出 Token 统计口径可能与提供商存在一定偏差，请以供应商处为准；缓存命中仅在供应商返回用量数据时有值，流式调用下显示为 -</div>
         <div class="recordsWrap" @scroll="onRecordsScroll">
             <table><tbody>
@@ -298,6 +315,15 @@ h2{
     .pieToggle {
         font-size: 14px;
         padding: 4px 10px;
+    }
+}
+.detailHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 20px;
+    .vizSelect {
+        font-size: 14px;
     }
 }
 .aiUsagePage {

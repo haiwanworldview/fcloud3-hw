@@ -73,6 +73,76 @@ namespace FCloud3.Services.Ai
                 .ToList());
         }
 
+        /// <summary>查询团体用量趋势（按固定桶汇总）：8h=逐小时共8小时（含当前小时），24h=每3小时一桶共8桶（右端对齐ceil(当前小时)），7d=每天一桶共7天，8w=每周一桶共8周（对齐周一）</summary>
+        public List<UsageTrendBucket> GetGroupUsageTrend(int groupId, string mode)
+        {
+            var configIds = configRepo.GetByGroupIdAll(groupId).Select(x => x.Id).ToList();
+            if (configIds.Count == 0) return [];
+
+            var now = DateTime.Now;
+            List<DateTime> starts;
+            double bucketHours;
+            Func<DateTime, string> label;
+            switch (mode)
+            {
+                case "8h":
+                    bucketHours = 1;
+                    var floorHour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0);
+                    starts = Enumerable.Range(0, 8).Select(i => floorHour.AddHours(i - 7)).ToList();
+                    label = t => t.Hour.ToString();
+                    break;
+                case "24h":
+                    bucketHours = 3;
+                    var ceil = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0);
+                    if (now > ceil) ceil = ceil.AddHours(1);
+                    starts = Enumerable.Range(0, 8).Select(i => ceil.AddHours(-24 + i * 3)).ToList();
+                    label = t => t.Hour.ToString();
+                    break;
+                case "7d":
+                    bucketHours = 24;
+                    var today = now.Date;
+                    starts = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).ToList();
+                    label = t => $"{t:MM-dd}";
+                    break;
+                case "8w":
+                    bucketHours = 24 * 7;
+                    var diffToMonday = ((int)now.DayOfWeek + 6) % 7;
+                    var monday = now.Date.AddDays(-diffToMonday);
+                    starts = Enumerable.Range(0, 8).Select(i => monday.AddDays(7 * (i - 7))).ToList();
+                    label = t => $"{t:MM-dd}";
+                    break;
+                default:
+                    return [];
+            }
+
+            var since = starts[0];
+            var records = repo.Existing
+                .Where(x => configIds.Contains(x.AiInstanceConfigId) && x.Created >= since)
+                .Select(x => new { x.Created, x.TotalTokens })
+                .ToList();
+
+            var totals = new int[starts.Count];
+            var counts = new int[starts.Count];
+            foreach (var r in records)
+            {
+                int idx = (int)Math.Floor((r.Created - since).TotalHours / bucketHours);
+                if (idx < 0 || idx >= starts.Count) continue;
+                totals[idx] += r.TotalTokens;
+                counts[idx]++;
+            }
+            Func<DateTime, DateTime, string> rangeLabel = mode switch
+            {
+                "8w" => (s, e) => $"{s:MM-dd}~{e:MM-dd}",
+                "7d" => (s, e) => $"{s:MM-dd} {s:HH:mm}-{e:HH:mm}",
+                _ => (s, e) => $"{s:HH:mm}-{e:HH:mm}"
+            };
+            return starts.Select((s, i) =>
+            {
+                var end = s.AddHours(bucketHours).AddMinutes(-1);
+                return new UsageTrendBucket(label(s), rangeLabel(s, end), totals[i], counts[i]);
+            }).ToList();
+        }
+
         /// <summary>团体用量明细（分页，instanceId=0 表示全部实例）</summary>
         public List<AiUsageRecordViewItem> GetGroupRecords(int groupId, int instanceId, int skip, int take = 20)
         {
@@ -159,6 +229,8 @@ namespace FCloud3.Services.Ai
     {
         public string? UserName { get; set; }
     }
+
+    public record UsageTrendBucket(string Label, string Range, int TotalTokens, int CallCount);
 
     public record AiConversationInstanceInfo(int InstanceId, string? InstanceName);
 
