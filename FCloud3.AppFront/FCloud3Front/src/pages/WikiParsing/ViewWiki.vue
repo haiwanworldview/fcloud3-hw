@@ -821,6 +821,10 @@ onUnmounted(()=>{
         margin-right: 0px;
         padding-right: 10px;
     }
+    .wikiViewFrame{
+        gap: 0px; 
+        // 该元素是横向 flex，sidebarOuter 元素也占一个位置，导致右侧出现异常 padding（其实是 gap），此处清空该 gap
+    }
     .subTitles{
         position: fixed;
         right: 0px;
