@@ -192,7 +192,7 @@ onUnmounted(() => {
             </select>
         </div>
         <UsageTrendChart v-if="chartMode" :group-id="parseInt(props.groupId, 10)" :mode="chartMode" :instance-id="instanceId"></UsageTrendChart>
-        <div class="recordNote">输入输出 Token 统计口径可能与提供商存在一定偏差，请以供应商处为准；缓存命中仅在供应商返回用量数据时有值，流式调用下显示为 -</div>
+        <div class="recordNote">输入输出 Token 统计口径可能与提供商存在一定偏差，请以供应商处为准</div>
         <div class="recordsWrap">
             <div class="pager">
                 <button class="lite" :disabled="page <= 1 || loadingRecords" @click="prevPage">上一页</button>
@@ -206,7 +206,6 @@ onUnmounted(() => {
                     <th>实例</th>
                     <th>模型</th>
                     <th>输入</th>
-                    <th>缓存命中</th>
                     <th>输出</th>
                     <th>总Token</th>
                     <th>耗时</th>
@@ -220,7 +219,6 @@ onUnmounted(() => {
                     <td>{{ r.InstanceName || '-' }}</td>
                     <td>{{ r.ModelName || '-' }}</td>
                     <td>{{ formatTokens(r.InputTokens) }}</td>
-                    <td>{{ r.CachedInputTokens > 0 ? formatTokens(r.CachedInputTokens) : '-' }}</td>
                     <td>{{ formatTokens(r.OutputTokens) }}</td>
                     <td>{{ formatTokens(r.TotalTokens) }}</td>
                     <td>{{ r.DurationMs > 0 ? (r.DurationMs / 1000).toFixed(1) + 's' : '-' }}</td>
@@ -234,7 +232,7 @@ onUnmounted(() => {
                     </td>
                 </tr>
                 <tr v-if="records.length === 0">
-                    <td colspan="12" class="empty">暂无调用明细</td>
+                    <td colspan="11" class="empty">暂无调用明细</td>
                 </tr>
             </tbody></table>
             <div class="pager">
