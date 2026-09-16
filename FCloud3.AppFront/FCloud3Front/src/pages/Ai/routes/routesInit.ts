@@ -19,7 +19,7 @@ const routes = [
         name: "aiChat"
     },
     {
-        path: "/AiInstance/:groupId(\\d+)",
+        path: "/AiInstance/ListOfGroup/:groupId(\\d+)",
         component: AiInstanceListPage,
         props: true,
         name: "aiInstanceList"
