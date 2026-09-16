@@ -180,7 +180,10 @@ onUnmounted(() => {
                 <td><input v-model="config.ApiBaseUrl" placeholder="https://api.example.com/v1"/></td>
             </tr>
             <tr>
-                <td>API Key</td>
+                <td>
+                    API Key
+                    <div class="small-desc">本系统对其安全加密存储<br/>设置后将无法再获取</div>
+                </td>
                 <td><input v-model="config.ApiKey" :placeholder="apiKeyPlaceholder"/></td>
             </tr>
             <tr>
