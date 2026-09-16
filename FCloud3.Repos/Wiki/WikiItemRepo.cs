@@ -2,6 +2,7 @@ using FCloud3.DbContexts;
 using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Etc;
 using System.Text.RegularExpressions;
+using System.Linq.Expressions;
 using FCloud3.Repos.Sys;
 using FCloud3.Entities.Sys;
 using Microsoft.EntityFrameworkCore;
@@ -18,19 +19,42 @@ namespace FCloud3.Repos.Wiki
         public IQueryable<WikiItem> ExistingAndNotSealed => Existing.Where(x => !x.Sealed);
         public IQueryable<WikiItem> ExistingAndNotSealedAndEdited
             => ExistingAndNotSealed.Where(x => x.Created < x.Updated);
-        public IQueryable<WikiItem> QuickSearch(string str, bool includeSealed = false, int includeOwnedBy = 0)
+        public IQueryable<WikiItem> QuickSearch(string str, bool includeSealed = false, int includeOwnedBy = 0, bool vague = false)
         {
             IQueryable<WikiItem> q;
             if (includeSealed)
                 q = Existing;
             else
                 q = Existing.Where(x => !x.Sealed || x.OwnerUserId == includeOwnedBy);
+            q = q.Where(BuildTermsPredicate(str, vague));
             return q
-                .Where(x => 
-                    (x.Title != null && x.Title.Contains(str) 
-                     || (x.UrlPathName != null && x.UrlPathName.Contains(str))))
                 .OrderBy(x => x.Title!.Length)
                 .ThenByDescending(x => x.Updated);
+        }
+        /// <summary>把 str 按空格拆成多个搜索词，动态构造“每个词命中标题或路径名”的谓词；vague 为 false 时各词条件 AND，为 true 时 OR</summary>
+        private static Expression<Func<WikiItem, bool>> BuildTermsPredicate(string str, bool vague)
+        {
+            var terms = str.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var param = Expression.Parameter(typeof(WikiItem), "x");
+            Expression? predicate = null;
+            foreach (var term in terms)
+            {
+                var termCond = Expression.OrElse(
+                    ContainsExpr(param, nameof(WikiItem.Title), term),
+                    ContainsExpr(param, nameof(WikiItem.UrlPathName), term));
+                predicate = predicate is null ? termCond
+                    : vague ? Expression.OrElse(predicate, termCond)
+                    : Expression.AndAlso(predicate, termCond);
+            }
+            predicate ??= Expression.Constant(true);
+            return Expression.Lambda<Func<WikiItem, bool>>(predicate, param);
+        }
+        private static Expression ContainsExpr(Expression param, string propName, string term)
+        {
+            var prop = Expression.Property(param, propName);
+            var notNull = Expression.NotEqual(prop, Expression.Constant(null, typeof(string)));
+            var contains = Expression.Call(prop, nameof(string.Contains), Type.EmptyTypes, Expression.Constant(term));
+            return Expression.AndAlso(notNull, contains);
         }
         public IQueryable<WikiItem> GetByUrlPathName(string urlPathName)
         {

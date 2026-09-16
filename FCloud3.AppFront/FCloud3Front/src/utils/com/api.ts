@@ -34,6 +34,9 @@ import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
 import { WikiSelectedDto } from '@/models/wiki/wikiSelected';
 import { WikiTopBriefOfDirRequest, WikiTopBriefOfDirResponse } from '@/models/etc/wikiTopBriefsOfDir';
 import { ImportPreview, FileStatusResult } from '@/models/etc/wikiImportExport';
+import { AiInstanceConfig, AiInstanceConfigEditModel, AiInstanceConfigSummary, AiAvailableModelsResult } from '@/models/ai/aiInstanceConfig';
+import { AiConversation, AiMessage } from '@/models/ai/aiConversation';
+import { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
 
 
 export class Api{
@@ -1421,6 +1424,242 @@ export class Api{
                 )
                 if(resp.success){
                     return resp.data as {ImportedCount:number}
+                }
+            }
+        }
+    }
+    ai = {
+        chat: {
+            createConversation: async(aiInstanceConfigId:number, title?:string, modelName?:string, currentWikiItemId?:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/CreateConversation",
+                    "postForm",
+                    { aiInstanceConfigId, title, modelName, currentWikiItemId }
+                )
+                if(resp.success){
+                    return resp.data as AiConversation
+                }
+            },
+            getConversations: async(aiInstanceConfigId:number, includeArchived?:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetConversations",
+                    "get",
+                    { aiInstanceConfigId, includeArchived }
+                )
+                if(resp.success){
+                    return resp.data as AiConversation[]
+                }
+                return []
+            },
+            getArchivedConversations: async(aiInstanceConfigId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetArchivedConversations",
+                    "get",
+                    { aiInstanceConfigId }
+                )
+                if(resp.success){
+                    return resp.data as AiConversation[]
+                }
+                return []
+            },
+            setConversationPinned: async(conversationId:number, isPinned:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/SetConversationPinned",
+                    "postForm",
+                    { conversationId, isPinned },
+                    isPinned ? "已顶置" : "已取消顶置",
+                    true
+                )
+                return resp.success
+            },
+            setConversationArchived: async(conversationId:number, isArchived:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/SetConversationArchived",
+                    "postForm",
+                    { conversationId, isArchived },
+                    isArchived ? "已归档" : "已取消归档",
+                    true
+                )
+                return resp.success
+            },
+            getMessages: async(conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetMessages",
+                    "get",
+                    { conversationId }
+                )
+                if(resp.success){
+                    return resp.data as AiMessage[]
+                }
+                return []
+            },
+            getGenerationStatus: async(conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetGenerationStatus",
+                    "get",
+                    { conversationId }
+                )
+                if(resp.success){
+                    return (resp.data as {isGenerating:boolean}).isGenerating
+                }
+                return false
+            },
+            setConversationWikiItem: async(conversationId:number, wikiItemId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/SetConversationWikiItem",
+                    "postForm",
+                    { conversationId, wikiItemId },
+                    wikiItemId > 0 ? "已切换为当前词条" : "已解除词条绑定",
+                    true
+                )
+                return resp.success
+            },
+            getWikiTitle: async(wikiItemId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/GetWikiTitle",
+                    "get",
+                    { wikiItemId }
+                )
+                if(resp.success){
+                    return (resp.data as {title:string|null}).title
+                }
+                return null
+            },
+            renameConversation: async(conversationId:number, title:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/RenameConversation",
+                    "postForm",
+                    { conversationId, title },
+                    "重命名成功",
+                    true
+                )
+                return resp.success
+            },
+            deleteConversation: async(conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiChat/DeleteConversation",
+                    "postForm",
+                    { conversationId },
+                    "删除成功",
+                    true
+                )
+                return resp.success
+            }
+        },
+        instanceConfig: {
+            get: async(id:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/Get",
+                    "get",
+                    { id }
+                )
+                if(resp.success){
+                    return resp.data as AiInstanceConfig
+                }
+            },
+            getList: async(groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/GetList",
+                    "get",
+                    { groupId }
+                )
+                if(resp.success){
+                    return resp.data as AiInstanceConfigSummary[]
+                }
+                return []
+            },
+            getMyAvailableInstances: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/GetMyAvailableInstances",
+                    "get"
+                )
+                if(resp.success){
+                    return resp.data as AiInstanceConfigSummary[]
+                }
+                return []
+            },
+            set: async(config:AiInstanceConfigEditModel)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/Set",
+                    "postRaw",
+                    config,
+                    "保存成功",
+                    true
+                )
+                return resp.success
+            },
+            del: async(id:number, groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/Delete",
+                    "postForm",
+                    { id, groupId },
+                    "删除成功",
+                    true
+                )
+                return resp.success
+            },
+            getAvailableModels: async(apiBaseUrl:string, apiKey:string, instanceId?:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/GetAvailableModels",
+                    "postRaw",
+                    { apiBaseUrl, apiKey, instanceId }
+                )
+                if(resp.success){
+                    return resp.data as AiAvailableModelsResult
+                }
+            }
+        },
+        usage: {
+            myUsage: async(aiInstanceConfigId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/MyUsage",
+                    "get",
+                    { aiInstanceConfigId }
+                )
+                if(resp.success){
+                    return resp.data as { TotalTokens: number }
+                }
+            },
+            groupRanking: async(groupId:number, since?:Date)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/GroupRanking",
+                    "get",
+                    { groupId, since }
+                )
+                if(resp.success){
+                    return resp.data as ConfigUsageSummary[]
+                }
+                return []
+            },
+            groupRecords: async(groupId:number, instanceId:number, skip:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/GroupRecords",
+                    "get",
+                    { groupId, instanceId, skip }
+                )
+                if(resp.success){
+                    return resp.data as AiUsageRecordViewItem[]
+                }
+                return []
+            },
+            conversationMessages: async(groupId:number, conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/ConversationMessages",
+                    "get",
+                    { groupId, conversationId }
+                )
+                if(resp.success){
+                    return resp.data as AiMessage[]
+                }
+            },
+            conversationInstanceInfo: async(groupId:number, conversationId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiUsage/ConversationInstanceInfo",
+                    "get",
+                    { groupId, conversationId }
+                )
+                if(resp.success){
+                    return resp.data as { InstanceId:number, InstanceName:string|null }
                 }
             }
         }

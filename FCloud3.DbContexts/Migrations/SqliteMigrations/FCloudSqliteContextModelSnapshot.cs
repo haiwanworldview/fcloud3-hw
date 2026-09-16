@@ -17,6 +17,215 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
 
+            modelBuilder.Entity("FCloud3.Entities.Ai.AiConversation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AiInstanceConfigId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CurrentWikiItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MessageCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ModelName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CurrentWikiItemId");
+
+                    b.HasIndex("UserId", "AiInstanceConfigId");
+
+                    b.ToTable("AiConversations");
+                });
+
+            modelBuilder.Entity("FCloud3.Entities.Ai.AiInstanceConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ApiKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DefaultDirId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExtendedConfig")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("InstanceName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultDirId");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("AiInstanceConfigs");
+                });
+
+            modelBuilder.Entity("FCloud3.Entities.Ai.AiMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ConversationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GenerationMeta")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ToolCalls")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "Order");
+
+                    b.ToTable("AiMessages");
+                });
+
+            modelBuilder.Entity("FCloud3.Entities.Ai.AiUsageRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AiInstanceConfigId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CachedInputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ConversationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ModelName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PromptSummary")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RelatedWikiItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AiInstanceConfigId");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("RelatedWikiItemId");
+
+                    b.HasIndex("UserId", "Created");
+
+                    b.ToTable("AiUsageRecords");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Diff.DiffContent", b =>
                 {
                     b.Property<int>("Id")
@@ -52,6 +261,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatorUserId");
+
+                    b.HasIndex("ObjectId", "DiffType");
+
                     b.ToTable("DiffContents");
                 });
 
@@ -74,6 +287,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DiffContentId");
 
                     b.ToTable("DiffSingles");
                 });
@@ -124,6 +339,14 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AsDir");
+
+                    b.HasIndex("RootDir");
+
+                    b.HasIndex("UrlPathName");
+
+                    b.HasIndex("ParentDir", "UrlPathName");
+
                     b.ToTable("FileDirs");
                 });
 
@@ -165,6 +388,12 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Hash");
+
+                    b.HasIndex("InDir");
+
+                    b.HasIndex("StorePathName");
+
                     b.ToTable("FileItems");
                 });
 
@@ -199,6 +428,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.HasIndex("StorePathName");
 
                     b.ToTable("Materials");
                 });
@@ -240,6 +473,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("To", "ToId");
+
+                    b.HasIndex("On", "OnId", "Order");
 
                     b.ToTable("AuthGrants");
                 });
@@ -285,6 +522,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AvatarMaterialId");
+
                     b.ToTable("Users");
                 });
 
@@ -314,6 +553,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.ToTable("UserGroups");
                 });
@@ -352,6 +593,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("GroupId", "UserId");
 
                     b.ToTable("UserToGroups");
                 });
@@ -395,6 +640,12 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatorUserId");
+
+                    b.HasIndex("ReplyingTo");
+
+                    b.HasIndex("TargetType", "TargetObjId");
+
                     b.ToTable("Comments");
                 });
 
@@ -430,6 +681,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
+
+                    b.HasIndex("ReceiverId", "Read");
 
                     b.ToTable("Messages");
                 });
@@ -472,6 +727,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Sender");
+
+                    b.HasIndex("Receiver", "Read");
+
                     b.ToTable("Notifications");
                 });
 
@@ -509,6 +768,12 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
+
+                    b.HasIndex("TargetType", "ObjA");
+
+                    b.HasIndex("TargetType", "ObjA", "ObjB");
 
                     b.ToTable("OpRecords");
                 });
@@ -564,6 +829,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatorUserId", "On", "Type");
+
                     b.ToTable("UserConfigs");
                 });
 
@@ -596,6 +863,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatorUserId");
+
                     b.ToTable("FreeTables");
                 });
 
@@ -627,6 +896,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
 
                     b.ToTable("TextSections");
                 });
@@ -686,6 +957,12 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LastActive");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("UrlPathName");
+
                     b.ToTable("WikiItems");
                 });
 
@@ -725,6 +1002,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ObjectId", "Type");
+
+                    b.HasIndex("WikiItemId", "Order");
+
                     b.ToTable("WikiParas");
                 });
 
@@ -742,6 +1023,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Str");
+
+                    b.HasIndex("WikiId");
 
                     b.ToTable("WikiRefs");
                 });
@@ -779,6 +1064,8 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("WikiItemId");
+
                     b.ToTable("WikiSelecteds");
                 });
 
@@ -814,6 +1101,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("WikiId");
+
+                    b.HasIndex("ObjectId", "Type");
+
                     b.ToTable("WikiTitleContains");
                 });
 
@@ -845,6 +1136,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("WikiId");
+
+                    b.HasIndex("DirId", "WikiId");
 
                     b.ToTable("WikiToDirs");
                 });
@@ -890,6 +1185,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
+
+                    b.HasIndex("Name");
 
                     b.ToTable("WikiTemplates");
                 });

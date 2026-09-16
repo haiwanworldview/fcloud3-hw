@@ -46,6 +46,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Title: "创作",
                 SubItems: [
                     {
+                        Title: "AI 助手",
+                        Link: "/AiChat"
+                    },
+                    {
                         Title: "语法指南",
                         Link: "/GrammarHelp"
                     },

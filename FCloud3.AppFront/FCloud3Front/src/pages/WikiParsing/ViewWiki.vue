@@ -47,6 +47,9 @@ import Functions from '@/components/Functions.vue';
 import { useAllowCopy } from '@/utils/wikiView/allowCopy';
 import { renderWikiSpecialElements } from '@/utils/wikiView/renderWikiContent';
 import PolysemySelector from '@/components/Wiki/PolysemySelector.vue';
+import SideBar from '@/components/SideBar.vue';
+import AiChatPanel from '@/components/Ai/AiChatPanel.vue';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import copy from 'copy-to-clipboard'
 
 const props = defineProps<{
@@ -60,6 +63,9 @@ watch(()=>props.wikiPathName,async(_newVal, oldVal)=>{
     commentsLoaded.value = false;
     recommendsLoaded.value = false;
     clickFold?.dispose()
+    //收起 AI 侧栏：其内的聊天面板随卸载丢弃旧词条绑定，重新展开时取到新词条
+    aiChatSideBarRef.value?.fold();
+    clearWikiSelection();
     await init(true);
 })
 
@@ -269,6 +275,7 @@ const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
 const mainDivDisplayStore = useMainDivDisplayStore()
 onMounted(async()=>{
     mainDivDisplayStore.restrictContentMaxWidth = false;
+    document.addEventListener('selectionchange', onSelectionChange);
     await init();
 })
 
@@ -297,6 +304,69 @@ function toggleSubtitlesSidebarFolded(force:"fold"|"extend"|"toggle"= "toggle"){
         swl = undefined;
     }
 }
+const aiChatSideBarRef = useTemplateRef('aiChatSideBar');
+const idenStore = useIdentityInfoStore();
+// 词条内容区已在 init 中获取过身份信息（会同步进全局 store），这里复用其登录态判断；
+// ready 翻转（未登录→登录）由面板内部等待处理
+const aiChatReady = computed(() => idenStore.isLoginValid);
+const aiChatSidebarShowing = ref(false);
+function toggleAiChatSidebar() {
+    if (aiChatSidebarShowing.value) {
+        aiChatSideBarRef.value?.fold();
+    } else {
+        aiChatSideBarRef.value?.extend();
+    }
+}
+function onAiChatSidebarExtend() {
+    aiChatSidebarShowing.value = true;
+}
+function onAiChatSidebarFold() {
+    aiChatSidebarShowing.value = false;
+}
+
+//词条正文选区（仅 .textOrTableContent 内）：仅存在于内存，发送时随当次请求附带给后端
+const selectedWikiText = ref<string>();
+//选区覆盖的段落序号（1 开始，与 AI 工具 get_wiki_para_list / get_wiki_paras 的段落序号一致）
+const selectedParaIndexes = ref<number[]>();
+const selectedTextMaxLength = 10000;
+const parasArea = useTemplateRef('parasArea');
+// 计算选区 Range 覆盖到的段落：段落 1-based 序号由 .para 元素上的 data-para-index 属性标记，
+// 不依赖 DOM 结构（容器子元素位置）
+function paraIndexesInSelection(sel: Selection): number[] {
+    const range = sel.rangeCount > 0 ? sel.getRangeAt(0) : undefined;
+    const container = parasArea.value;
+    if (!range || !container) return [];
+    const result: number[] = [];
+    container.querySelectorAll('.textOrTableContent').forEach(content => {
+        if (!range.intersectsNode(content)) return;
+        const raw = content.closest('.para')?.getAttribute('data-para-index');
+        const idx = raw ? parseInt(raw, 10) : NaN;
+        if (Number.isInteger(idx) && idx > 0 && !result.includes(idx)) {
+            result.push(idx);
+        }
+    });
+    return result;
+}
+function clearWikiSelection() {
+    selectedWikiText.value = undefined;
+    selectedParaIndexes.value = undefined;
+}
+function onSelectionChange() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.toString()) {
+        // 选区折叠（如点击页面任意处）不清除已存词条选区，
+        // 仅在切换词条或离开页面时清除
+        return;
+    }
+    const anchorEl = sel.anchorNode?.parentElement;
+    const focusEl = sel.focusNode?.parentElement;
+    if (!anchorEl?.closest('.textOrTableContent') || !focusEl?.closest('.textOrTableContent')) {
+        return; //正文以外的选择不视为词条选区，忽略且不清除已存选区
+    }
+    selectedWikiText.value = sel.toString().trim().slice(0, selectedTextMaxLength);
+    selectedParaIndexes.value = paraIndexesInSelection(sel);
+}
+
 function subtitlesClean(){
     //标题可能因为各种原因消失（解析器转换，插件操作）需要清理
     if(!data.value)
@@ -425,6 +495,10 @@ onUnmounted(()=>{
     swl?.stopListen();
     stopLazyImgWatcher();
     recoverTitle();
+    document.removeEventListener('selectionchange', onSelectionChange);
+    clearWikiSelection();
+    //收起以停止 SideBar 的滑动监听，避免路由切换后残留全局监听
+    aiChatSideBarRef.value?.fold();
 })
 </script>
 
@@ -473,8 +547,8 @@ onUnmounted(()=>{
             </div>
         </div>
         <div v-if="displayInfo.Sealed" class="sealed">该词条已被隐藏</div>
-        <div class="paras">
-            <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx)}">
+        <div class="paras" ref="parasArea">
+            <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx)}" :data-para-index="idx + 1">
                 <div v-if="p.ParaType==WikiParaType.Text || p.ParaType==WikiParaType.Table">
                     <h1 :id="titleElementId(p.TitleId)" :class="[paraTitleHiddenClass(p.Title)]">
                         <span v-html="sanitizeWikiHtml(p.Title)" class="paraTitleText"></span>
@@ -489,7 +563,7 @@ onUnmounted(()=>{
                         <RouterLink v-if="p.HistoryViewable" class="editBtn" :to="jumpToDiffContentHistoryRoute(diffContentTypeFromParaType(p.ParaType),p.UnderlyingId)" target="_blank">历史</RouterLink>
                         <div v-if="p.Editable && displayInfo.CurrentUserAccess" class="editBtn" @click.stop="enterEdit(p.ParaType,p.UnderlyingId)">编辑</div>
                     </h1>
-                    <div class="indent" v-html="sanitizeWikiHtml(p.Content)">
+                    <div class="indent textOrTableContent" v-html="sanitizeWikiHtml(p.Content)">
                     </div>
                 </div>
                 <div v-if="p.ParaType==WikiParaType.File && p.Content">
@@ -544,6 +618,14 @@ onUnmounted(()=>{
     <div class="subTitlesFoldBtn" @click="()=>toggleSubtitlesSidebarFolded()">
         <div></div>
     </div>
+    <div class="aiChatFoldBtn" @click="toggleAiChatSidebar">
+        <div></div>
+    </div>
+    <SideBar ref="aiChatSideBar" @extend="onAiChatSidebarExtend" @fold="onAiChatSidebarFold" :shrink-way="'v-show'">
+        <AiChatPanel :ready="aiChatReady" :current-wiki-item-id="displayInfo?.WikiId"
+            :selected-text="selectedWikiText" :selected-para-indexes="selectedParaIndexes"
+            @clear-selection="clearWikiSelection" />
+    </SideBar>
 
     <ImageFocusView v-if="focusImg" :img-src="focusImg" :desc="focusImgDesc" 
         :close="()=>{focusImg=undefined;focusImgDesc=undefined}">
@@ -608,6 +690,29 @@ onUnmounted(()=>{
         mask-repeat: no-repeat;
         mask-size: contain;
         background-color: black;
+    }
+}
+.aiChatFoldBtn{
+    position: fixed;
+    bottom: 15px;
+    right: 15px;
+    width: 40px;
+    height: 40px;
+    background-color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    text-align: center;
+    box-shadow: 0px 0px 3px 0px black;
+    div{
+        width: 100%;
+        height: 100%;
+        background-image: url('@/assets/aiFunction.svg');
+        background-size: contain;
+        background-position: center center;
+        filter: brightness(0);
+    }
+    &:hover{
+        background-color: #eee;
     }
 }
 .cover{
@@ -701,6 +806,10 @@ onUnmounted(()=>{
         margin-right: 0px;
         padding-right: 10px;
     }
+    .wikiViewFrame{
+        gap: 0px; 
+        // 该元素是横向 flex，sidebarOuter 元素也占一个位置，导致右侧出现异常 padding（其实是 gap），此处清空该 gap
+    }
     .subTitles{
         position: fixed;
         right: 0px;
@@ -720,6 +829,12 @@ onUnmounted(()=>{
     }
     .subTitlesFoldBtn{
         display: block;
+    }
+    .aiChatFoldBtn{
+        width: 30px;
+        height: 30px;
+        //目录按钮正上方：15 + 30(目录按钮高) + 8(间距)
+        bottom: 53px;
     }
 
     .cover{
