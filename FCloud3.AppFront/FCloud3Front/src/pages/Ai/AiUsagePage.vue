@@ -8,6 +8,8 @@ import UsageTrendChart from '@/components/Ai/UsageVisualize/UsageTrendChart.vue'
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import type { AiUsageRecordViewItem, ConfigUsageSummary } from '@/models/ai/aiUsage';
 import { setTitleTo, recoverTitle } from '@/utils/titleSetter';
+import { storeToRefs } from 'pinia';
+import { useAiUsageVisualizationStore } from '@/utils/globalStores/aiUsageVisualization';
 import { useAiRoutesJump } from './routes/routesJump';
 
 const props = defineProps<{
@@ -36,8 +38,7 @@ const instanceId = ref(0);
 const recordsExhausted = ref(false);
 const loadingMore = ref(false);
 const pageSize = 20;
-type VizType = 'none' | '8h' | '24h' | '7d' | '8w';
-const vizType = ref<VizType>('none');
+const { vizType } = storeToRefs(useAiUsageVisualizationStore());
 const chartMode = computed(() => {
     const v = vizType.value;
     return v === 'none' ? null : v;

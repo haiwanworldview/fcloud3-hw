@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
+import { storeToRefs } from 'pinia';
 import type { ConfigUsageSummary } from '@/models/ai/aiUsage';
+import { useAiUsageVisualizationStore } from '@/utils/globalStores/aiUsageVisualization';
 import { Chart, PieController, ArcElement, Tooltip, Legend } from 'chart.js';
 
 Chart.register(PieController, ArcElement, Tooltip, Legend);
@@ -11,7 +13,7 @@ const props = defineProps<{
 
 const pieCanvas = ref<HTMLCanvasElement | null>(null);
 let pieChart: Chart | null = null;
-const showPie = ref(true);
+const { showPie } = storeToRefs(useAiUsageVisualizationStore());
 
 const piePalette = [
     '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
