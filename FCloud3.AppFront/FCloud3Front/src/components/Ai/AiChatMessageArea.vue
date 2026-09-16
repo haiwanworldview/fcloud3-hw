@@ -79,6 +79,14 @@ function abortActiveStream() {
 
 const displayTitle = computed(() => props.conversationTitle || '新对话');
 
+// 窄模式头部信息条：当前实例名 · 默认模型名
+const currentInstanceInfo = computed(() => {
+    const inst = instances.value.find(x => x.Id === props.aiInstanceConfigId);
+    if (!inst) return '';
+    const name = inst.InstanceName || '未命名实例';
+    return inst.DefaultModelName ? `${name} · ${inst.DefaultModelName}` : name;
+});
+
 onMounted(() => {
     document.addEventListener('visibilitychange', resumeOnVisible);
 });
@@ -636,7 +644,10 @@ function markAssistantFailed(errorMessage: string) {
 <template>
     <div :class="['aiChatMessageArea', { narrow }]">
         <div class="chatHeader">
-            <span class="title" @click="rename">{{ conversationId ? displayTitle : '' }}</span>
+            <div class="titleOuter" @click="rename">
+                <div class="title">{{ conversationId ? displayTitle : '' }}</div>
+                <div v-if="narrow && currentInstanceInfo" class="instanceInfoBar">{{ currentInstanceInfo }}</div>
+            </div>
             <slot name="header-left"></slot>
         </div>
         <template v-if="conversationId">
@@ -720,6 +731,12 @@ function markAssistantFailed(errorMessage: string) {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    .titleOuter{
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
     .title {
         font-weight: bold;
         cursor: pointer;
@@ -740,6 +757,13 @@ function markAssistantFailed(errorMessage: string) {
     flex: 1;
     overflow-y: auto;
     padding: 8px;
+}
+.instanceInfoBar {
+    font-size: 12px;
+    color: #999;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .noConversation {
     flex: 1;
