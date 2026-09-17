@@ -191,6 +191,7 @@ function onWikiBindingChanged(wikiItemId: number) {
                 :aiInstanceConfigId="effectiveInstanceId"
                 :conversationId="currentConversation?.Id"
                 :conversationTitle="currentConversation?.Title ?? undefined"
+                :conversation-model-name="currentConversation?.ModelName"
                 :bound-wiki-item-id="currentConversation?.CurrentWikiItemId"
                 :ready="ready"
                 :narrow="narrow"

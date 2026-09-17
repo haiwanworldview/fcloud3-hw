@@ -26,6 +26,8 @@ const props = defineProps<{
     /** 选区覆盖的段落序号（1 开始，与 get_wiki_para_list / get_wiki_paras 一致） */
     selectedParaIndexes?: number[];
     conversationTitle?: string;
+    /** 当前对话指定的模型名（新建对话时选定），优先于实例默认模型显示 */
+    conversationModelName?: string | null;
     ready?: boolean;
     /** 窄布局（对话列表折叠进侧栏）由父组件按容器宽度计算后传入：
      *  无对话时显示“新对话”按钮，消息气泡放宽占宽 */
@@ -79,12 +81,13 @@ function abortActiveStream() {
 
 const displayTitle = computed(() => props.conversationTitle || '新对话');
 
-// 窄模式头部信息条：当前实例名 · 默认模型名
+// 窄模式头部信息条：当前实例名 · 模型名（对话指定模型优先，其次实例默认模型）
 const currentInstanceInfo = computed(() => {
     const inst = instances.value.find(x => x.Id === props.aiInstanceConfigId);
     if (!inst) return '';
     const name = inst.InstanceName || '未命名实例';
-    return inst.DefaultModelName ? `${name} · ${inst.DefaultModelName}` : name;
+    const model = props.conversationModelName || inst.DefaultModelName;
+    return model ? `${name} · ${model}` : name;
 });
 
 onMounted(() => {
@@ -736,6 +739,8 @@ function markAssistantFailed(errorMessage: string) {
         flex-direction: column;
         align-items: flex-start;
         gap: 2px;
+        min-width: 0px;
+        flex-grow: 0;
     }
     .title {
         font-weight: bold;
@@ -761,9 +766,8 @@ function markAssistantFailed(errorMessage: string) {
 .instanceInfoBar {
     font-size: 12px;
     color: #999;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    line-break: normal;
 }
 .noConversation {
     flex: 1;
