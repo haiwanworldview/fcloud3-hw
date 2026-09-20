@@ -1,5 +1,6 @@
 using FCloud3.App.Models.COM;
 using FCloud3.App.Services.Filters;
+using FCloud3.App.Services.Utils;
 using FCloud3.Entities.Ai;
 using FCloud3.Entities.Identities;
 using FCloud3.Services.Ai;
@@ -12,13 +13,14 @@ namespace FCloud3.App.Controllers.Identities
     [Authorize]
     public class AiInstanceConfigController(
         AiInstanceConfigService configService,
-        AiChatService chatService) : Controller, IAuthGrantTypeProvidedController
+        AiChatService chatService,
+        HttpUserInfoService httpUserInfoService) : Controller, IAuthGrantTypeProvidedController
     {
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.UserGroup;
 
         public IActionResult Get(int id)
         {
-            var res = configService.GetConfig(id, out var errmsg);
+            var res = configService.GetConfig(id, httpUserInfoService.IsAdmin, out var errmsg);
             if (res is null)
                 return this.ApiFailedResp(errmsg);
             var ext = AiInstanceExtendedConfig.FromJson(res.ExtendedConfig);
@@ -72,7 +74,7 @@ namespace FCloud3.App.Controllers.Identities
             string apiKey;
             if (request.InstanceId.HasValue)
             {
-                var config = configService.GetConfig(request.InstanceId.Value, out var errmsg);
+                var config = configService.GetConfig(request.InstanceId.Value, httpUserInfoService.IsAdmin, out var errmsg);
                 if (config is null)
                     return this.ApiFailedResp(errmsg);
                 apiBaseUrl = AiInstanceExtendedConfig.FromJson(config.ExtendedConfig).ApiBaseUrl

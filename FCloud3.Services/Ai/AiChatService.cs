@@ -183,7 +183,7 @@ namespace FCloud3.Services.Ai
         public bool StartGeneration(int aiInstanceConfigId, string userPrompt, int conversationId,
             string? selection, List<int>? selectionParaIndexes, out string? errorMessage)
         {
-            var config = configService.GetConfig(aiInstanceConfigId, out var configErr);
+            var config = configService.GetConfig(aiInstanceConfigId, false, out var configErr);
             if (config is null)
             {
                 errorMessage = configErr ?? "无法获取 AI 配置";
@@ -493,7 +493,7 @@ namespace FCloud3.Services.Ai
             int currentWikiItemId, out AiConversation? conversation, out string? errmsg)
         {
             conversation = null;
-            var config = configService.GetConfig(aiInstanceConfigId, out errmsg);
+            var config = configService.GetConfig(aiInstanceConfigId, false, out errmsg);
             if (config is null)
                 return false;
 
@@ -530,7 +530,7 @@ namespace FCloud3.Services.Ai
                     return conversationRepo.GetByUserWithArchived(_userId);
                 return conversationRepo.GetByUser(_userId);
             }
-            var config = configService.GetConfig(aiInstanceConfigId, out errmsg);
+            var config = configService.GetConfig(aiInstanceConfigId, false, out errmsg);
             if (config is null)
                 return null;
             errmsg = null;
@@ -547,7 +547,7 @@ namespace FCloud3.Services.Ai
                 errmsg = null;
                 return conversationRepo.GetArchivedByUser(_userId);
             }
-            var config = configService.GetConfig(aiInstanceConfigId, out errmsg);
+            var config = configService.GetConfig(aiInstanceConfigId, false, out errmsg);
             if (config is null)
                 return null;
             errmsg = null;

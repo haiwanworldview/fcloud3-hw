@@ -182,7 +182,7 @@ onUnmounted(() => {
             <tr>
                 <td>
                     API Key
-                    <div class="small-desc">本系统对其安全加密存储<br/>设置后将无法再获取</div>
+                    <div class="small-desc">本系统对其安全加密存储<br/>为防止泄露，设置后将无法再获取</div>
                 </td>
                 <td><input v-model="config.ApiKey" :placeholder="apiKeyPlaceholder"/></td>
             </tr>

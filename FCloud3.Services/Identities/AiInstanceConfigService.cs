@@ -16,7 +16,7 @@ namespace FCloud3.Services.Identities
     {
         private readonly int _userId = userIdProvider.Get();
 
-        public AiInstanceConfig? GetConfig(int id, out string? errmsg)
+        public AiInstanceConfig? GetConfig(int id, bool bypassGroupMemberCheck, out string? errmsg)
         {
             errmsg = null;
             var config = repo.Existing.AsNoTracking().FirstOrDefault(x => x.Id == id);
@@ -25,11 +25,14 @@ namespace FCloud3.Services.Identities
                 errmsg = "找不到该 AI 实例";
                 return null;
             }
-            var relation = userToGroupRepo.GetRelation(config.GroupId, _userId);
-            if (relation is null || !relation.Type.IsFormalMember())
+            if (!bypassGroupMemberCheck)
             {
-                errmsg = "你不是该团体成员";
-                return null;
+                var relation = userToGroupRepo.GetRelation(config.GroupId, _userId);
+                if (relation is null || !relation.Type.IsFormalMember())
+                {
+                    errmsg = "你不是该团体成员";
+                    return null;
+                }
             }
             if (!string.IsNullOrEmpty(config.ApiKey))
                 config.ApiKey = apiKeyEncryption.Decrypt(config.ApiKey);
