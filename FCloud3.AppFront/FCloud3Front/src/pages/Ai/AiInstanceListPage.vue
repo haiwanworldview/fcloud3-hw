@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { injectApi } from '@/provides';
 import Loading from '@/components/Loading.vue';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
@@ -11,7 +12,7 @@ const props = defineProps<{
 }>();
 
 const api = injectApi();
-const { jumpToAiInstanceCreate, jumpToAiInstanceEdit, jumpToAiUsage, jumpToAiGuide } = useAiRoutesJump();
+const { jumpToAiInstanceCreate, jumpToAiUsage, jumpToAiGuide, jumpToAiUsageRoute, jumpToAiInstanceEditRoute } = useAiRoutesJump();
 const loadComplete = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
 
@@ -63,7 +64,7 @@ onUnmounted(() => {
             <tr v-for="item in instances" :key="item.Id">
                 <td>{{ item.Id }}</td>
                 <td v-if="!groupId">
-                    <button v-if="item.GroupName" class="lite" @click="jumpToAiUsage(item.GroupId)">{{ item.GroupName }}</button>
+                    <RouterLink v-if="item.GroupName" class="lite" :to="jumpToAiUsageRoute(item.GroupId)">{{ item.GroupName }}</RouterLink>
                     <template v-else>-</template>
                 </td>
                 <td>{{ item.InstanceName || '-' }}</td>
@@ -72,8 +73,8 @@ onUnmounted(() => {
                 <td>{{ item.Enabled ? '✅ ' : '-' }}</td>
                 <td>
                     <div class="btns">
-                        <button class="lite" @click="jumpToAiUsage(item.GroupId, item.Id)">用量</button>
-                        <button class="lite" @click="jumpToAiInstanceEdit(item.Id)">编辑</button>
+                        <RouterLink class="lite" :to="jumpToAiUsageRoute(item.GroupId, item.Id)">用量</RouterLink>
+                        <RouterLink class="lite" :to="jumpToAiInstanceEditRoute(item.Id)">编辑</RouterLink>
                     </div>
                 </td>
             </tr>

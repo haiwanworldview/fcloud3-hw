@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import { injectApi, injectPop } from '@/provides';
 import Loading from '@/components/Loading.vue';
 import UsagePieChart from '@/components/Ai/UsageVisualize/UsagePieChart.vue';
@@ -19,7 +19,6 @@ const props = defineProps<{
 
 const api = injectApi();
 const pop = injectPop();
-const router = useRouter();
 const { jumpToAiConversationHistoryRoute } = useAiRoutesJump();
 
 type TimeRangeKey = 'today' | 'week' | 'month' | 'all';
@@ -110,14 +109,6 @@ function toggleSummaryExpand(id: number) {
 }
 function summaryCollapsed(r: AiUsageRecordViewItem) {
     return !!r.PromptSummary && r.PromptSummary.length > summaryMaxLen && !expandedSummaries.value.has(r.Id);
-}
-
-function openConversationHistory(r: AiUsageRecordViewItem) {
-    if (!r.ConversationId) return;
-    const url = router.resolve(
-        jumpToAiConversationHistoryRoute(groupIdNum.value, r.ConversationId)
-    ).href;
-    window.open(url, '_blank');
 }
 
 watch([timeRange], () => {
@@ -251,7 +242,8 @@ onUnmounted(() => {
                     </td>
                     <td :class="r.Success ? 'ok' : 'fail'">{{ r.Success ? '成功' : '失败' }}</td>
                     <td>
-                        <button v-if="r.ConversationId" class="lite" @click="openConversationHistory(r)">详情</button>
+                        <RouterLink v-if="r.ConversationId" class="lite" target="_blank"
+                            :to="jumpToAiConversationHistoryRoute(groupIdNum, r.ConversationId)">详情</RouterLink>
                     </td>
                 </tr>
                 <tr v-if="records.length === 0">
