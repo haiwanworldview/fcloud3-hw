@@ -71,27 +71,55 @@ namespace FCloud3.Services.Identities
         public List<AiInstanceConfigSummary> GetListByGroupId(int groupId)
         {
             var groupName = userGroupRepo.GetById(groupId)?.Name;
-            return repo.Existing
+            var listOfGroup = repo.Existing
+                .OrderByDescending(x => x.Id)
                 .Where(x => x.GroupId == groupId)
-                .ToList()
-                .Select(x =>
-                {
-                    var ext = AiInstanceExtendedConfig.FromJson(x.ExtendedConfig);
-                    return new AiInstanceConfigSummary(
-                        x.Id,
-                        x.GroupId,
-                        groupName,
-                        x.InstanceName,
-                        ext.DefaultModelName,
-                        ext.AvailableModels,
-                        ext.SystemPrompt,
-                        x.Enabled
-                    );
-                })
                 .ToList();
+            return listOfGroup.ConvertAll(x =>
+            {
+                var summary = ConvertToSummary(x);
+                summary.GroupName = groupName;
+                return summary;
+            });
         }
 
-        public record AiInstanceConfigSummary(
+        public List<AiInstanceConfigSummary> GetListOfAll()
+        {
+            var listQuery =
+                from a in repo.Existing
+                join g in userGroupRepo.Existing
+                on a.GroupId equals g.Id
+                orderby a.Id descending
+                select new
+                {
+                    GroupName = g.Name,
+                    Config = a
+                };
+            var list = listQuery.ToList();
+            return list.ConvertAll(x =>
+            {
+                var summary = ConvertToSummary(x.Config);
+                summary.GroupName = x.GroupName;
+                return summary;
+            });
+        }
+
+        private static AiInstanceConfigSummary ConvertToSummary(AiInstanceConfig x)
+        {
+            var ext = AiInstanceExtendedConfig.FromJson(x.ExtendedConfig);
+            return new AiInstanceConfigSummary(
+                x.Id,
+                x.GroupId,
+                GroupName: null,
+                x.InstanceName,
+                ext.DefaultModelName,
+                ext.AvailableModels,
+                ext.SystemPrompt,
+                x.Enabled
+            );
+        }
+
+        public record struct AiInstanceConfigSummary(
             int Id,
             int GroupId,
             string? GroupName,

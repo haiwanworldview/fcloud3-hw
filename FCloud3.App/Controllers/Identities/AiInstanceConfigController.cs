@@ -57,6 +57,13 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp(list);
         }
 
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult GetListOfAll()
+        {
+            var list = configService.GetListOfAll();
+            return this.ApiResp(list);
+        }
+
         /// <summary>获取指定 API 端点下可用的模型列表</summary>
         [HttpPost]
         public async Task<IActionResult> GetAvailableModels([FromBody] AiAvailableModelsRequest request)
