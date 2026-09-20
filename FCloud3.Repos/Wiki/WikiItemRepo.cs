@@ -34,7 +34,7 @@ namespace FCloud3.Repos.Wiki
         /// <summary>把 str 按空格拆成多个搜索词，动态构造“每个词命中标题或路径名”的谓词；vague 为 false 时各词条件 AND，为 true 时 OR</summary>
         private static Expression<Func<WikiItem, bool>> BuildTermsPredicate(string str, bool vague)
         {
-            var terms = str.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var terms = (str ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var param = Expression.Parameter(typeof(WikiItem), "x");
             Expression? predicate = null;
             foreach (var term in terms)
