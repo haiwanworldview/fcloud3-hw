@@ -13,7 +13,8 @@ import { useAiUsageVisualizationStore } from '@/utils/globalStores/aiUsageVisual
 import { useAiRoutesJump } from './routes/routesJump';
 
 const props = defineProps<{
-    groupId: string
+    groupId?: string
+    instanceId?: string
 }>();
 
 const api = injectApi();
@@ -35,6 +36,9 @@ const ranking = ref<ConfigUsageSummary[]>([]);
 const records = ref<AiUsageRecordViewItem[]>([]);
 const timeRange = ref<TimeRangeKey>('today');
 const instanceId = ref(0);
+const groupIdNum = ref(0);
+const instanceName = ref('');
+const isInstanceView = computed(() => !!props.instanceId);
 const page = ref(1);
 const hasNextPage = ref(false);
 const loadingRecords = ref(false);
@@ -54,15 +58,14 @@ function currentSince(): Date {
 }
 
 async function loadRanking() {
-    const gid = parseInt(props.groupId, 10);
-    ranking.value = await api.ai.usage.groupRanking(gid, currentSince());
+    if (isInstanceView.value) return;
+    ranking.value = await api.ai.usage.groupRanking(groupIdNum.value, currentSince());
 }
 
 async function loadRecords() {
     if (loadingRecords.value) return;
     loadingRecords.value = true;
-    const gid = parseInt(props.groupId, 10);
-    const batch = await api.ai.usage.groupRecords(gid, instanceId.value, (page.value - 1) * pageSize);
+    const batch = await api.ai.usage.groupRecords(groupIdNum.value, instanceId.value, (page.value - 1) * pageSize);
     records.value = batch;
     hasNextPage.value = batch.length === pageSize;
     loadingRecords.value = false;
@@ -112,7 +115,7 @@ function summaryCollapsed(r: AiUsageRecordViewItem) {
 function openConversationHistory(r: AiUsageRecordViewItem) {
     if (!r.ConversationId) return;
     const url = router.resolve(
-        jumpToAiConversationHistoryRoute(parseInt(props.groupId, 10), r.ConversationId)
+        jumpToAiConversationHistoryRoute(groupIdNum.value, r.ConversationId)
     ).href;
     window.open(url, '_blank');
 }
@@ -129,11 +132,29 @@ watch([page, instanceId], () => {
 
 onMounted(async () => {
     setTitleTo('AI 用量统计');
-    const gid = parseInt(props.groupId, 10);
+    if (isInstanceView.value) {
+        const iid = parseInt(props.instanceId ?? '', 10);
+        if (!iid) {
+            pop.value.show('实例 ID 无效', 'failed');
+            return;
+        }
+        const config = await api.ai.instanceConfig.get(iid);
+        if (!config) {
+            pop.value.show('实例不存在或无权限', 'failed');
+            return;
+        }
+        groupIdNum.value = config.GroupId;
+        instanceName.value = config.InstanceName || `实例 ${iid}`;
+        instanceId.value = iid;
+        await reloadAll();
+        return;
+    }
+    const gid = parseInt(props.groupId ?? '', 10);
     if (!gid) {
         pop.value.show('团体 ID 无效', 'failed');
         return;
     }
+    groupIdNum.value = gid;
     instances.value = await api.ai.instanceConfig.getList(gid);
     await reloadAll();
 });
@@ -144,7 +165,8 @@ onUnmounted(() => {
 
 <template>
     <div v-if="loadComplete" class="aiUsagePage">
-        <h1>AI 用量统计</h1>
+        <h1>AI 用量统计<span v-if="isInstanceView"> - {{ instanceName }}</span></h1>
+        <template v-if="!isInstanceView">
         <div class="rankingHeader">
             <h2>用户用量排行</h2>
             <button class="pieToggle" :class="{ off: !showPie }"
@@ -175,6 +197,7 @@ onUnmounted(() => {
                 <td colspan="4" class="empty">该时间范围内暂无用量记录</td>
             </tr>
         </tbody></table>
+        </template>
         <div class="detailHeader">
             <h2>调用明细</h2>
             <select v-model="vizType" class="vizSelect">
@@ -185,13 +208,13 @@ onUnmounted(() => {
                 <option value="8w">每周图</option>
             </select>
         </div>
-        <div class="toolbar">
+        <div v-if="!isInstanceView" class="toolbar">
             <select v-model.number="instanceId" class="instanceFilter">
                 <option :value="0">全部实例</option>
                 <option v-for="i in instances" :key="i.Id" :value="i.Id">{{ i.InstanceName || `实例 ${i.Id}` }}</option>
             </select>
         </div>
-        <UsageTrendChart v-if="chartMode" :group-id="parseInt(props.groupId, 10)" :mode="chartMode" :instance-id="instanceId"></UsageTrendChart>
+        <UsageTrendChart v-if="chartMode" :group-id="groupIdNum" :mode="chartMode" :instance-id="instanceId"></UsageTrendChart>
         <div class="recordNote">输入输出 Token 统计口径可能与提供商存在一定偏差，请以供应商处为准</div>
         <div class="recordsWrap">
             <div class="pager">
@@ -246,6 +269,12 @@ onUnmounted(() => {
 </template>
 
 <style lang="scss" scoped>
+h1{
+    span{
+        letter-spacing: normal;
+        font-size: 15px;
+    }
+}
 h2{
     margin: 6px 0px;
     font-size: 20px;

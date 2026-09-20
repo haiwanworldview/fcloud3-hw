@@ -12,7 +12,6 @@ const props = defineProps<{
 
 const api = injectApi();
 const { jumpToAiInstanceCreate, jumpToAiInstanceEdit, jumpToAiUsage, jumpToAiGuide } = useAiRoutesJump();
-
 const loadComplete = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
 
@@ -43,6 +42,9 @@ onUnmounted(() => {
 <template>
     <div v-if="loadComplete" class="aiInstanceListPage">
         <h1>AI 实例管理</h1>
+        <div v-if="!groupId" class="groupClickableNote">
+            提示：点击组名可以查看该组用量和记录
+        </div>
         <div v-if="groupId" class="toolbar">
             <button @click="jumpToAiInstanceCreate(parseInt(groupId))">+ 新增实例</button>
             <button @click="jumpToAiUsage(parseInt(groupId))">用量统计</button>
@@ -50,23 +52,29 @@ onUnmounted(() => {
         </div>
         <table><tbody>
             <tr>
-                <th>ID</th>
+                <th style="min-width: 30px;">ID</th>
                 <th v-if="!groupId">所属组</th>
                 <th>实例名称</th>
                 <th>默认模型名</th>
                 <th>系统提示词</th>
-                <th>启用</th>
+                <th style="min-width: 36px;">启用</th>
                 <th>操作</th>
             </tr>
             <tr v-for="item in instances" :key="item.Id">
                 <td>{{ item.Id }}</td>
-                <td v-if="!groupId">{{ item.GroupName || '-' }}</td>
+                <td v-if="!groupId">
+                    <button v-if="item.GroupName" class="lite" @click="jumpToAiUsage(item.GroupId)">{{ item.GroupName }}</button>
+                    <template v-else>-</template>
+                </td>
                 <td>{{ item.InstanceName || '-' }}</td>
                 <td>{{ item.DefaultModelName || '-' }}</td>
                 <td :title="item.SystemPrompt || ''">{{ truncate(item.SystemPrompt, 40) }}</td>
-                <td>{{ item.Enabled ? '是' : '否' }}</td>
+                <td>{{ item.Enabled ? '✅ ' : '-' }}</td>
                 <td>
-                    <button class="lite" @click="jumpToAiInstanceEdit(item.Id)">编辑</button>
+                    <div class="btns">
+                        <button class="lite" @click="jumpToAiUsage(item.GroupId, item.Id)">用量</button>
+                        <button class="lite" @click="jumpToAiInstanceEdit(item.Id)">编辑</button>
+                    </div>
                 </td>
             </tr>
             <tr v-if="instances.length === 0">
@@ -85,11 +93,24 @@ onUnmounted(() => {
 .toolbar {
     margin-bottom: 12px;
 }
+.groupClickableNote{
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #999;
+}
 table {
     width: 100%;
+    th{
+        min-width: 82px;
+    }
 }
 .empty {
     text-align: center;
     color: #999;
+}
+.btns{
+    display: flex;
+    justify-content: center;
+    gap: 10px;
 }
 </style>

@@ -43,10 +43,16 @@ const routes = [
         name: "aiInstanceEdit"
     },
     {
-        path: "/AiUsage/:groupId(\\d+)",
+        path: "/AiUsage/OfGroup/:groupId(\\d+)",
         component: AiUsagePage,
         props: true,
         name: "aiUsage"
+    },
+    {
+        path: "/AiUsage/OfInstance/:instanceId(\\d+)",
+        component: AiUsagePage,
+        props: true,
+        name: "aiUsageOfInstance"
     },
     {
         path: "/AiConversationHistory/:conversationId(\\d+)",

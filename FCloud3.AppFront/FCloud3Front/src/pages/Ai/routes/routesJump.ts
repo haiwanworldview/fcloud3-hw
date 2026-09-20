@@ -32,11 +32,14 @@ export function useAiRoutesJump() {
     const jumpToAiInstanceEdit = (instanceId: number) => {
         router.push(jumpToAiInstanceEditRoute(instanceId));
     };
-    const jumpToAiUsageRoute = (groupId: number) => {
+    const jumpToAiUsageRoute = (groupId: number, instanceId?: number) => {
+        if (instanceId) {
+            return { name: "aiUsageOfInstance", params: { instanceId: instanceId.toString() } };
+        }
         return { name: "aiUsage", params: { groupId: groupId.toString() } };
     };
-    const jumpToAiUsage = (groupId: number) => {
-        router.push(jumpToAiUsageRoute(groupId));
+    const jumpToAiUsage = (groupId: number, instanceId?: number) => {
+        router.push(jumpToAiUsageRoute(groupId, instanceId));
     };
     const jumpToAiConversationHistoryRoute = (groupId: number, conversationId: number) => {
         return {
