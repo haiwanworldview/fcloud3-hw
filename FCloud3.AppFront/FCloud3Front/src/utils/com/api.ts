@@ -1568,6 +1568,16 @@ export class Api{
                 }
                 return []
             },
+            getListOfAll: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/AiInstanceConfig/GetListOfAll",
+                    "get"
+                )
+                if(resp.success){
+                    return resp.data as AiInstanceConfigSummary[]
+                }
+                return []
+            },
             getMyAvailableInstances: async()=>{
                 const resp = await this.httpClient.request(
                     "/api/AiInstanceConfig/GetMyAvailableInstances",

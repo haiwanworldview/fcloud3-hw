@@ -25,6 +25,12 @@ const routes = [
         name: "aiInstanceList"
     },
     {
+        path: "/AiInstance/All",
+        component: AiInstanceListPage,
+        props: true,
+        name: "aiInstanceAll"
+    },
+    {
         path: "/AiInstance/Create",
         component: AiInstanceEditPage,
         props: true,

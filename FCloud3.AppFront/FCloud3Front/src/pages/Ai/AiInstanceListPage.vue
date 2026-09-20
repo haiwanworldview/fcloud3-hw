@@ -1,29 +1,28 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import { injectApi, injectPop } from '@/provides';
+import { injectApi } from '@/provides';
 import Loading from '@/components/Loading.vue';
 import type { AiInstanceConfigSummary } from '@/models/ai/aiInstanceConfig';
 import { setTitleTo, recoverTitle } from '@/utils/titleSetter';
 import { useAiRoutesJump } from './routes/routesJump';
 
 const props = defineProps<{
-    groupId: string
+    groupId?: string
 }>();
 
 const api = injectApi();
-const pop = injectPop();
 const { jumpToAiInstanceCreate, jumpToAiInstanceEdit, jumpToAiUsage, jumpToAiGuide } = useAiRoutesJump();
 
 const loadComplete = ref(false);
 const instances = ref<AiInstanceConfigSummary[]>([]);
 
 async function load() {
-    const groupId = parseInt(props.groupId, 10);
+    const groupId = parseInt(props.groupId ?? '', 10);
     if (!groupId) {
-        pop.value.show('团体 ID 无效', 'failed');
-        return;
+        instances.value = await api.ai.instanceConfig.getListOfAll();
+    } else {
+        instances.value = await api.ai.instanceConfig.getList(groupId);
     }
-    instances.value = await api.ai.instanceConfig.getList(groupId);
     loadComplete.value = true;
 }
 
@@ -44,7 +43,7 @@ onUnmounted(() => {
 <template>
     <div v-if="loadComplete" class="aiInstanceListPage">
         <h1>AI 实例管理</h1>
-        <div class="toolbar">
+        <div v-if="groupId" class="toolbar">
             <button @click="jumpToAiInstanceCreate(parseInt(groupId))">+ 新增实例</button>
             <button @click="jumpToAiUsage(parseInt(groupId))">用量统计</button>
             <button @click="jumpToAiGuide()">使用指引</button>
@@ -52,6 +51,7 @@ onUnmounted(() => {
         <table><tbody>
             <tr>
                 <th>ID</th>
+                <th v-if="!groupId">所属组</th>
                 <th>实例名称</th>
                 <th>默认模型名</th>
                 <th>系统提示词</th>
@@ -60,6 +60,7 @@ onUnmounted(() => {
             </tr>
             <tr v-for="item in instances" :key="item.Id">
                 <td>{{ item.Id }}</td>
+                <td v-if="!groupId">{{ item.GroupName || '-' }}</td>
                 <td>{{ item.InstanceName || '-' }}</td>
                 <td>{{ item.DefaultModelName || '-' }}</td>
                 <td :title="item.SystemPrompt || ''">{{ truncate(item.SystemPrompt, 40) }}</td>
@@ -69,7 +70,7 @@ onUnmounted(() => {
                 </td>
             </tr>
             <tr v-if="instances.length === 0">
-                <td colspan="6" class="empty">暂无 AI 实例</td>
+                <td :colspan="groupId ? 6 : 7" class="empty">暂无 AI 实例</td>
             </tr>
         </tbody></table>
     </div>
