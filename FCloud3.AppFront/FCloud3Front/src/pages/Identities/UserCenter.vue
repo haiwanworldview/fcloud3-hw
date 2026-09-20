@@ -104,6 +104,14 @@ onUnmounted(()=>{
                 <button @click="jumpToHomelessFiles(user.Name)" class="minor">无归属文件</button>
                 <button v-if="username==iden?.Name" @click="localStylesSidebar?.extend" class="minor">样式设置</button>
             </div>
+            <div class="settings" v-if="idenStore.isAdmin">
+                <RouterLink :to="{name:'wikiSelectedList'}">
+                    <button class="minor">本站精选词条</button>
+                </RouterLink>
+                <RouterLink :to="{name:'aiInstanceAll'}">
+                    <button class="minor">本站AI实例</button>
+                </RouterLink>
+            </div>
         </div>
         <SwitchingTabs style="width: 300px;height: 400px;" :texts="['最新作品','最近动态','自荐']">
             <div><LatestWork :uid="user.Id" :noWrap="true"></LatestWork></div>
