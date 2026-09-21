@@ -8,7 +8,7 @@ using FCloud3.Services.Identities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FCloud3.App.Controllers.Identities
+namespace FCloud3.App.Controllers.Ai
 {
     [Authorize]
     public class AiInstanceConfigController(
