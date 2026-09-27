@@ -21,30 +21,33 @@ namespace FCloud3.Repos
             _ctx = context;
         }
         /// <summary>
-        /// ´æ´¢Cache¶ÔÏóÁĞ±íµÄÏß³Ì°²È«×Öµä£¬keyÎªId
+        /// å­˜å‚¨Cacheå¯¹è±¡åˆ—è¡¨çš„çº¿ç¨‹å®‰å…¨å­—å…¸ï¼Œkeyä¸ºId
         /// </summary>
         private static ConcurrentDictionary<int, TCache> CacheDict = [];
-        private static DateTime LatestUpdatedInDict
+        /// <summary>
+        /// ä¸Šæ¬¡åŒæ­¥æ—¶ä»LastUpdateè¡¨è¯»åˆ°çš„æ—¶é—´ï¼Œä½œä¸ºå¢é‡åŒæ­¥çš„æ°´ä½ã€‚
+        /// ä¸èƒ½ç”¨ç¼“å­˜å†…å®¹çš„æœ€å¤§Updatedåæ¨æ°´ä½ï¼šåŒæ­¥æ‹‰å–æ˜¯æ— ä¸Šç•Œçš„ï¼ˆUpdatedå¤§äºæ—§æ°´ä½çš„æ‰€æœ‰è¡Œï¼‰ï¼Œ
+        /// å¹¶å‘ä¸‹å­—å…¸å¯èƒ½å› æ­¤å«æœ‰æ™šäºä¸Šæ¬¡åŒæ­¥å†³ç­–æ—¶ç‚¹å†™å…¥çš„è¡Œï¼ŒæŠŠæ°´ä½æŠ¬é«˜åˆ°è¶…è¿‡å½“æ—¶çš„LastUpdateè¡¨å€¼ï¼Œ
+        /// å¯¼è‡´æ­¤åçš„å†™å…¥è¢«åŒæ­¥é—¨æ§›è·³è¿‡è€Œæ°¸è¿œæ¼åŒæ­¥
+        /// </summary>
+        private static long LastSyncWatermarkTicks;
+        private static DateTime LastSyncWatermark
         {
-            get
-            {
-                if (CacheDict.IsEmpty)
-                    return DateTime.MinValue;
-                return CacheDict.Values.Select(x => x.Updated).Max();
-            }
+            get => new(Interlocked.Read(ref LastSyncWatermarkTicks));
+            set => Interlocked.Exchange(ref LastSyncWatermarkTicks, value.Ticks);
         }
         /// <summary>
-        /// Repo¶ÔÏóÓ¦¸ÃÊÇScoped·şÎñ£¬Ã¿¸öScopeµÚÒ»´Îµ÷ÓÃÊ±Í¬²½Ò»´Î¼´¿É£¬´Ë´¦¼ÇÂ¼ÊÇ·ñÍ¬²½¹ı
+        /// Repoå¯¹è±¡åº”è¯¥æ˜¯ScopedæœåŠ¡ï¼Œæ¯ä¸ªScopeç¬¬ä¸€æ¬¡è°ƒç”¨æ—¶åŒæ­¥ä¸€æ¬¡å³å¯ï¼Œæ­¤å¤„è®°å½•æ˜¯å¦åŒæ­¥è¿‡
         /// </summary>
         private bool Synchronized { get; set; } = false;
         /// <summary>
-        /// ´ÓÊı¾İ¿âÄ£ĞÍIQueryableÓ³ÉäÎªCacheÄ£ĞÍIQueryable
+        /// ä»æ•°æ®åº“æ¨¡å‹IQueryableæ˜ å°„ä¸ºCacheæ¨¡å‹IQueryable
         /// </summary>
-        /// <param name="q">Êı¾İ¿â²éÑ¯¶ÔÏó</param>
-        /// <returns>Select×ª»»ºóµÄ</returns>
+        /// <param name="q">æ•°æ®åº“æŸ¥è¯¢å¯¹è±¡</param>
+        /// <returns>Selectè½¬æ¢åçš„</returns>
         protected abstract IQueryable<TCache> ConvertToCacheModel(IQueryable<T> q);
         /// <summary>
-        /// »ñÈ¡ËùÓĞCache¶ÔÏó£¨½¨ÒéÖ»±éÀú£¬²»ÒªToList²úÉú´óÁ¿À¬»ø£©
+        /// è·å–æ‰€æœ‰Cacheå¯¹è±¡ï¼ˆå»ºè®®åªéå†ï¼Œä¸è¦ToListäº§ç”Ÿå¤§é‡åƒåœ¾ï¼‰
         /// </summary>
         /// <returns></returns>
         public IEnumerable<TCache> AllCachedItems()
@@ -99,16 +102,16 @@ namespace FCloud3.Repos
         {
             if (!Synchronized)
             {
-                var latestUpdatedInDict = LatestUpdatedInDict;
+                var watermark = LastSyncWatermark;
                 var lastUpdateInDb = GetLastUpdateInLuTable();
-                //ÏÈÅĞ¶ÏÊı¾İ¿âÉÏ´Î¸üĞÂÊ±¼äÊÇ·ñ±ÈDictÖĞ¸üĞÂ
-                if (lastUpdateInDb > latestUpdatedInDict || lastUpdateInDb == default)
+                //å…ˆåˆ¤æ–­æ•°æ®åº“ä¸Šæ¬¡æ›´æ–°æ—¶é—´æ˜¯å¦æ¯”ä¸Šæ¬¡åŒæ­¥æ—¶æ›´æ–°
+                if (lastUpdateInDb > watermark || lastUpdateInDb == default)
                 {    
                     if (!CacheDict.IsEmpty)
                     {
-                        //Èç¹ûÒÑ¾­ÓĞ»º´æ£¬µ«»¹ÊÇĞèÒª½øĞĞÍ¬²½£¬´ËÊ±ĞèÒª×¢ÒâÊÇ·ñÓĞĞÂÉ¾µôµÄ¶«Î÷
-                        //Èç¹ûÃ»ÓĞ»º´æ£¬¾Í²»ĞèÒª×öÕâÒ»²½£¬Ö±½ÓÈ¡ËùÓĞExisting¼´¿É
-                        var delQ = Deleted.Where(x => x.Updated > latestUpdatedInDict);
+                        //å¦‚æœå·²ç»æœ‰ç¼“å­˜ï¼Œä½†è¿˜æ˜¯éœ€è¦è¿›è¡ŒåŒæ­¥ï¼Œæ­¤æ—¶éœ€è¦æ³¨æ„æ˜¯å¦æœ‰æ–°åˆ æ‰çš„ä¸œè¥¿
+                        //å¦‚æœæ²¡æœ‰ç¼“å­˜ï¼Œå°±ä¸éœ€è¦åšè¿™ä¸€æ­¥ï¼Œç›´æ¥å–æ‰€æœ‰Existingå³å¯
+                        var delQ = Deleted.Where(x => x.Updated > watermark);
                         var delIds = delQ.Select(x => x.Id).ToList();
                         delIds.ForEach(delId =>
                         {
@@ -116,15 +119,16 @@ namespace FCloud3.Repos
                         });
                     }
                     IQueryable<T> q;
-                    if (latestUpdatedInDict == default)
-                        q = Existing.Where(x => x.Updated >= latestUpdatedInDict);
+                    if (watermark == default)
+                        q = Existing.Where(x => x.Updated >= watermark);
                     else
-                        q = Existing.Where(x => x.Updated > latestUpdatedInDict);
+                        q = Existing.Where(x => x.Updated > watermark);
                     var fetched = ConvertToCacheModel(q).ToList();
                     fetched.ForEach(item =>
                     {
                         CacheDict.AddOrUpdate(item.Id, item, (id, oldVal) => item);
                     });
+                    LastSyncWatermark = lastUpdateInDb;
                     RepoCacheDictSyncFetchedRows += fetched.Count;
                     RepoCacheDictSyncTimes += 1;
                 }
@@ -152,18 +156,19 @@ namespace FCloud3.Repos
         }
 
         /// <summary>
-        /// Çå³ı»º´æ£¨½öÔÚµ¥Ôª²âÊÔÖĞÊ¹ÓÃ£¨ÖØÖÃÊı¾İÊ±£©£¬Õı³£Çé¿öÏÂ²»Ó¦Ê¹ÓÃ£©
+        /// æ¸…é™¤ç¼“å­˜ï¼ˆä»…åœ¨å•å…ƒæµ‹è¯•ä¸­ä½¿ç”¨ï¼ˆé‡ç½®æ•°æ®æ—¶ï¼‰ï¼Œæ­£å¸¸æƒ…å†µä¸‹ä¸åº”ä½¿ç”¨ï¼‰
         /// </summary>
         public void ClearCache()
         {
             CacheDict.Clear();
+            LastSyncWatermark = default;
         }
 
         public int RepoCacheDictSyncTimes { get; private set; }
         public int RepoCacheDictSyncFetchedRows { get; private set; }
 
         /// <summary>
-        /// Êı¾İ¸ü¸Äºó£¬Í¬Ò»scopeÄÚµÄÄÚ´æ²»ÔÙÓµÓĞÒ»ÖÂĞÔ£¬Èç¹ûĞèÒª¶ÁĞèÒªÔÙ´ÎÍ¬²½
+        /// æ•°æ®æ›´æ”¹åï¼ŒåŒä¸€scopeå†…çš„å†…å­˜ä¸å†æ‹¥æœ‰ä¸€è‡´æ€§ï¼Œå¦‚æœéœ€è¦è¯»éœ€è¦å†æ¬¡åŒæ­¥
         /// </summary>
         protected override void AfterDataChange()
         {
@@ -179,7 +184,7 @@ namespace FCloud3.Repos
     {
         public int Id { get; } = id;
         /// <summary>
-        /// TODO: Êı¾İ¿âµÄUpdated×Ö¶Î±ØĞëÃ¿´Î¸üĞÂÊı¾İ¶¼ÉèÎªµ±Ê±Ê±¼ä£¬²»ÄÜ²»Éè£¬·ñÔò»áÔì³É»º´æ²»Í¬²½
+        /// æ•°æ®åº“çš„Updatedå­—æ®µå¿…é¡»æ¯æ¬¡æ›´æ–°æ•°æ®éƒ½è®¾ä¸ºå½“æ—¶æ—¶é—´ï¼Œä¸èƒ½ä¸è®¾ï¼Œå¦åˆ™ä¼šé€ æˆç¼“å­˜ä¸åŒæ­¥
         /// </summary>
         public DateTime Updated { get; } = updated;
     }

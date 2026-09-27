@@ -1,4 +1,4 @@
-﻿using FCloud3.DbContexts;
+using FCloud3.DbContexts;
 using FCloud3.Entities.Files;
 using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
@@ -381,8 +381,29 @@ namespace FCloud3.Services.Files
                 return null;
             }
 
-            var setDepth = dist is null ? 0 : dist.Depth+1; //如果父目录是0，那么深度设为0，否则设为父目录深度+1
-            int? setRoot = dist is null ? null : dist.RootDir; //如果父目录是0，那么root设为自己的id，否则设为父目录的root
+            int setDepth;
+            int? setRoot;
+            if (dist is null)
+            {
+                //如果移动到根目录，那么深度设为0，root设为自己的id
+                setDepth = 0;
+                setRoot = null;
+            }
+            else
+            {
+                //校验目标目录的Depth/RootDir与实际目录链一致：
+                //若其本身已是异常数据，直接沿用它会把异常传播给被移动的目录及其所有子孙
+                var distChain = _fileDirRepo.GetChainItemsById(distDirId);
+                int actualDepth = distChain is null ? -1 : distChain.Count - 1;
+                int actualRoot = distChain is null || distChain.Count == 0 ? -1 : distChain[0].Id;
+                if (dist.Depth != actualDepth || dist.RootDir != actualRoot)
+                {
+                    errmsg = "目标目录数据异常，请联系管理员修复后重试";
+                    return null;
+                }
+                setDepth = actualDepth + 1;
+                setRoot = actualRoot;
+            }
 
             using var transaction = _dbTransactionService.BeginTransaction();
             try

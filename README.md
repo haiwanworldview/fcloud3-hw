@@ -60,6 +60,7 @@ http://wiki.jowei19.com
     - **必须**更改jwt密钥（Jwt:SecretKey）
 5. 点击`Visual Studio`顶部绿色启动按钮启动调试，检查是否正常
 6. 在浏览器地址栏访问`调试域名/init/<配置文件内的总密码>/initDb`以初始化数据库
+    - 该接口内部通过 EF Core 迁移（`Database.Migrate()`）自动建库并更新表结构，无需手动执行`dotnet ef`
     - 有点蠢...如果不是自己的电脑，记得删除浏览器历史记录，密码会留在里面
 7. 准备服务器环境
     - windows服务器：安装[.net9.0 hosting bundle](https://dotnet.microsoft.com/zh-cn/download/dotnet/9.0) (9.0内尽可能新版)
@@ -78,17 +79,46 @@ http://wiki.jowei19.com
         - `-p 33442:8080`将会把容器内的8080端口映射到宿主机的`33442`端口
         - 如果容器启动后立刻自己关了，检查json配置文件的json语法是否有误
 10. 在浏览器地址栏访问`域名/init/<配置文件内的总密码>/initDb`以初始化数据库（即使调试时做过，这时也必须做）
+    - 此后每次部署包含新迁移的新版本，也应重新访问此接口以应用新的数据库结构变更
 11. 在浏览器地址栏访问`域名/init/<配置文件内的总密码>/initUser`以注册初始用户
     - 用户名为`admin`
     - 密码为`fcloud987123`
     - 权限为超级管理员
     - **立即登录和修改密码，不要保留原始密码**
 
+## 数据库迁移（开发者向）
+
+修改实体类后需要为 sqlite 和 sqlserver 两套上下文分别生成迁移：
+
+1. 确保`dotnet-ef`工具可用：在项目根目录运行`dotnet tool restore`（工具版本见`dotnet-tools.json`）
+2. 生成迁移（无需连接真实数据库）：
+    ```
+    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext
+    dotnet ef migrations add <迁移名称> --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqlServerContext
+    ```
+    - 必须指定`--startup-project FCloud3.App`：`Microsoft.EntityFrameworkCore.Design`包只被`FCloud3.App`引用，缺省会把`FCloud3.DbContexts`当作启动项目而报错
+3. 把迁移应用到数据库（必须显式传入连接字符串）：
+    ```
+    dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqliteContext --connection "Data Source=Data/SqliteFiles/fcloud3.db"
+    dotnet ef database update --project FCloud3.DbContexts --startup-project FCloud3.App --context FCloudSqlServerContext --connection "<sqlserver连接串>"
+    ```
+
+注意：
+- `database update`不会读取`appsettings.json`/`appsettings.Development.json`中的`Db`节配置：自 EF Core 9 起，只要项目中存在`IDesignTimeDbContextFactory`实现（本项目为`FCloud3.DbContexts`中的`FCloudSqliteContextFactory`/`FCloudSqlServerContextFactory`），EF 工具就直接使用工厂，不会构建应用宿主（即使指定`--startup-project`也一样）
+- 这两个工厂中的连接字符串是写死的占位值：SqlServer 会连接本机假实例导致异常，Sqlite 的相对路径基于**启动项目目录**（`dotnet ef`以`--startup-project`指定的项目目录为工作目录，而非命令运行目录），可能把迁移打到错误位置的库文件
+- 因此开发时应用迁移必须通过`--connection`显式传入目标数据库的连接字符串（可从`appsettings.Development.json`的`Db:ConnStr`复制）；Sqlite 连接串中的相对路径基于`--startup-project`目录（即`FCloud3.App`），所以上面示例中的`Data/SqliteFiles/fcloud3.db`在仓库任何目录下执行都会打到同一个库文件
+- `migrations add`不需要连数据库，使用工厂没有问题，无需`--connection`
+- 正常运行/部署时不需手动执行上述命令，访问`init/.../initDb`接口即会自动应用迁移
+
 ## 注意
 - 命令行启动时，请确保命令行工作目录（pwd）和程序文件目录（exe所在的目录）一致，否则可能会出现各种问题
 - **部署或使用遇到问题欢迎提出issue或者PR**  
 - 需要帮助请加qq群：798877093 <a target="_blank" href="https://qm.qq.com/cgi-bin/qm/qr?k=4oMUQMONpSEqiV8up23fZ_vUn5OjD9JI&jump_from=webapi&authKey=dJxZX5kBCr46IASe9YH6V9aBvwHG/CNs13kgTm6k4nKYrVcsWI+zndBiypF5H4lW"><img src="//pub.idqqimg.com/wpa/images/group.png" alt="Au的软件开发交流群" title="Au的软件开发交流群"></a>
 - `robots.txt`位于`/FCloud3.AppFront/FCloud3Front/public`中，默认情况下不允许任何爬虫，请按需自行修改
+
+## 关于 transportpaint 模块的提醒
+
+`FCloud3.AppFront\tp-assets` 内的所有素材包和 `FCloud3.AppFront/FCloud3Front` 内的 `@fickit/transportpaint`包是**可选模块**，如果不使用的话，请勿执行相关脚本进行文件复制工作，避免将它们打包到生产环境。特别注意 transportpaint 的原作者**保留所有权利**（参考包内 LICENSE 等文件），原作者有权要求任何人停止使用该模块。
 
 ## 主要缺陷
 - 只能单实例部署（内部的“编辑互斥锁”为sqlite实现，不能跨实例互斥）

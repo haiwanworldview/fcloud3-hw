@@ -14,6 +14,7 @@ export interface Wiki
 export interface WikiWithAvt extends Wiki
 {
     Avt:string
+    CoverUrl?:string|null
 }
 export interface FileDir
 {

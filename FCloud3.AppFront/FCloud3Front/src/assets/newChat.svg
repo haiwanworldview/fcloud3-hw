@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" viewBox="0 0 50 50" xml:space="preserve">
+<style type="text/css">
+	.st0{fill:#999999;}
+	.st1{fill:none;stroke:#f5f5f5;stroke-width:5;stroke-linecap:round;stroke-miterlimit:10;}
+</style>
+<path class="st0" d="M13,7h24c4.42,0,8,3.58,8,8v12c0,4.42-3.58,8-8,8H23l-10,8v-8c-4.42,0-8-3.58-8-8V15C5,10.58,8.58,7,13,7z"/>
+<line class="st1" x1="19" y1="21" x2="31" y2="21"/>
+<line class="st1" x1="25" y1="15" x2="25" y2="27"/>
+</svg>

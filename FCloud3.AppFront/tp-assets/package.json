@@ -1,0 +1,15 @@
+{
+  "name": "fcloud3-tp-assets",
+  "private": true,
+  "description": "TransportPaint 素材同步宿主：声明所需 @fickit/tp-* 素材包并物化到 FCloud3.App 素材目录",
+  "scripts": {
+    "sync:tp": "tp-sync"
+  },
+  "fickitTransportPaint": {
+    "dataPath": "../../FCloud3.App/Assets/FicKit/TransportPaint"
+  },
+  "dependencies": {
+    "@fickit/tp-sync": "^1.0.2",
+    "@fickit/tp-all": "^1.0.0"
+  }
+}

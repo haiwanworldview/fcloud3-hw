@@ -1,4 +1,4 @@
-﻿using FCloud3.Entities.Wiki;
+using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Table;
@@ -22,12 +22,13 @@ namespace FCloud3.Services.Etc
         IOperatingUserIdProvider userIdProvider,
         IStorage storage)
     {
-        private const int maxCount = 8;
+        private const int defaultMaxCount = 8;
 
-        public QuickSearchResult SearchWikiItem(string str, int excludeDir, bool isAdmin)
+        public QuickSearchResult SearchWikiItem(string str, int excludeDir, bool isAdmin, int maxCount = 0, bool vague = false)
         {
+            var takeCount = maxCount > 0 ? maxCount : defaultMaxCount;
             var uid = userIdProvider.Get();
-            var q = wikiItemRepo.QuickSearch(str, isAdmin, uid);
+            var q = wikiItemRepo.QuickSearch(str, isAdmin, uid, vague);
             if(excludeDir > 0)
             {
                 var excludeWikis = wikiToDirRepo.Existing
@@ -35,7 +36,7 @@ namespace FCloud3.Services.Etc
                     .Select(x => x.WikiId);
                 q = q.Where(w => !excludeWikis.Contains(w.Id));
             }
-            var items = q.Select(x => new { x.Title, x.UrlPathName, x.Id }).Take(maxCount).ToList();
+            var items = q.Select(x => new { x.Title, x.UrlPathName, x.Id }).Take(takeCount).ToList();
             QuickSearchResult res = new();
             items.ForEach(x =>
             {
@@ -46,7 +47,7 @@ namespace FCloud3.Services.Etc
         public QuickSearchResult SearchUser(string str)
         {
             var q = userRepo.QuickSearch(str);
-            var items = q.Select(x => new { x.Name, x.Id }).Take(maxCount).ToList();
+            var items = q.Select(x => new { x.Name, x.Id }).Take(defaultMaxCount).ToList();
             QuickSearchResult res = new();
             items.ForEach(x =>
             {
@@ -57,7 +58,7 @@ namespace FCloud3.Services.Etc
         public QuickSearchResult SearchUserGroup(string str)
         {
             var q = userGroupRepo.QuickSearch(str);
-            var items = q.Select(x => new { x.Name, x.Id }).Take(maxCount).ToList();
+            var items = q.Select(x => new { x.Name, x.Id }).Take(defaultMaxCount).ToList();
             QuickSearchResult res = new();
             items.ForEach(x =>
             {
@@ -68,7 +69,7 @@ namespace FCloud3.Services.Etc
         public QuickSearchResult SearchFileItem(string str)
         {
             var q = fileItemRepo.QuickSearch(str);
-            var items = q.Select(x => new { x.Id, x.DisplayName, x.StorePathName }).Take(maxCount).ToList();
+            var items = q.Select(x => new { x.Id, x.DisplayName, x.StorePathName }).Take(defaultMaxCount).ToList();
             QuickSearchResult res = new();
             items.ForEach(x =>
             {
@@ -79,7 +80,7 @@ namespace FCloud3.Services.Etc
         public QuickSearchResult SearchMaterial(string str)
         {
             var q = materialRepo.QuickSearch(str);
-            var items = q.Select(x => new { x.Id, x.Name, x.StorePathName }).Take(maxCount).ToList();
+            var items = q.Select(x => new { x.Id, x.Name, x.StorePathName }).Take(defaultMaxCount).ToList();
             QuickSearchResult res = new(true);
             items.ForEach(x =>
             {
@@ -89,7 +90,7 @@ namespace FCloud3.Services.Etc
         }
         public QuickSearchResult SearchFileDir(string str)
         {
-            var dirs = fileDirRepo.QuickSearch(str).Select(x => new { x.Id, x.Name }).Take(maxCount).ToList();
+            var dirs = fileDirRepo.QuickSearch(str).Select(x => new { x.Id, x.Name }).Take(defaultMaxCount).ToList();
             var nameChains = fileDirRepo.GetNameChainsByIds(dirs.ConvertAll(x => x.Id));
             QuickSearchResult res = new();
             nameChains.ForEach(x =>
@@ -114,7 +115,7 @@ namespace FCloud3.Services.Etc
                 select t)
                 .OrderBy(x => x.Title)
                 .Select(x => new {x.Id, x.Title})
-                .Take(maxCount)
+                .Take(defaultMaxCount)
                 .ToList();
             HashSet<int> addedIds = [];
             QuickSearchResult res = new();
@@ -138,7 +139,7 @@ namespace FCloud3.Services.Etc
                 select t)
                 .OrderBy(x => x.Name)
                 .Select(x => new { x.Id, x.Name })
-                .Take(maxCount)
+                .Take(defaultMaxCount)
                 .ToList();
             HashSet<int> addedIds = [];
             QuickSearchResult res = new();

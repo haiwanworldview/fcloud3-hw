@@ -1,0 +1,242 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@fickit/tp-all':
+        specifier: ^1.0.0
+        version: 1.0.0
+      '@fickit/tp-sync':
+        specifier: ^1.0.2
+        version: 1.0.2
+
+packages:
+
+  '@fickit/tp-all@1.0.0':
+    resolution: {integrity: sha512-smFXwhe1UExrLq374Wb6Wpw3Q7wJVhN9KCjcyd+fVhd7um9qcj/VyJex4TTqmsEGY9VY9rtOeawQMngYnAqvjg==}
+
+  '@fickit/tp-core@1.0.0':
+    resolution: {integrity: sha512-ybfNW4u/SbEg3ILJSCzyPjNT2jhzdZcLcA2XbuCt1WKtn9S3T7plARU2MZnCDmAO8FM/3BtOx5hLxAba1IHDpQ==}
+
+  '@fickit/tp-parts-airplane@1.0.0':
+    resolution: {integrity: sha512-ehd0qpUisZuo6HYsmlMn7LH701wGY5iLLxkngL9EDn/ghcsLipI+6eZuINsvWtblqna/DjSrNBXfJrMr2Jd3Kg==}
+
+  '@fickit/tp-parts-bus@1.0.0':
+    resolution: {integrity: sha512-dmmdbXZfxMSGcGQJ0pkPrqauaTwqExF5QeF5e6d681YeNJZOlk6tflQTu5ZE2vUAZiZOgOKBclttRR3ww+d3pA==}
+
+  '@fickit/tp-parts-train@1.0.0':
+    resolution: {integrity: sha512-tdNnluplLZy4QP6P5y6xHL8WgIhjqv2EX7AJ3kCSNO+qzhJOW8UjC1hd1H7LtYuo9VdSuG0kcRiezzIJo0jq9A==}
+
+  '@fickit/tp-sync@1.0.2':
+    resolution: {integrity: sha512-nVlEGlZCyw5LIVcue6ezZwT59j825j3jR0J3R9Gl73K1OG+wvnrsJMnCysSnYTy8rgldpt13BqL8Nmpgaia49A==}
+    hasBin: true
+
+  '@fickit/tp-template-25t@1.0.0':
+    resolution: {integrity: sha512-QK8Y1dX8IUzfyC06QioZRS/LdO75RnGPjkamtPSawip1Wm02LbOdWwWK/LUQYwdcbY82mTMA5MD/ebpVcq9tmA==}
+
+  '@fickit/tp-template-a318@1.0.0':
+    resolution: {integrity: sha512-qnVmaA8o4C6Us0EcLZ9YZdQpA5umTzsNTckPO2QEX8M2LOHgNsyny3ajTO6KAI/DFo5+CbJ7WZy+LBKfw49haA==}
+
+  '@fickit/tp-template-a319@1.0.0':
+    resolution: {integrity: sha512-XjZMkWkw58zbF9CkcKIE9qK1QA8beNq0Nbpz1ew/zyiT55CxYAzknTp4D/hdM3peyfXDE3p+SRhMgZYIiqNnBA==}
+
+  '@fickit/tp-template-a320@1.0.0':
+    resolution: {integrity: sha512-OWwDDVDNgPUr/W+RtiJMW3vFg1kOLm5YIxzj6JX+YCOD1uiW18iVuHTmyFga3O8Pxe98a01JfsbE5ywjdR3zBw==}
+
+  '@fickit/tp-template-a321@1.0.0':
+    resolution: {integrity: sha512-bBiaMDpZlYYlMefsPMJrXk8xWW/N0iwoj+q3Hlvf2EBnVAeW9n6h7OI5oXgrCIgk8pctZ3EHe5M3hfkLECUTdA==}
+
+  '@fickit/tp-template-a330-200-800@1.0.0':
+    resolution: {integrity: sha512-U3z62t/xh0QSgeYZ9Y5zcLYV67hBI8FRJ7u1goWtr0IrFfxueiTzcP3xIPjuNn7+JgTpEKxe3dnGxRuFDkC04Q==}
+
+  '@fickit/tp-template-a330-300-900@1.0.0':
+    resolution: {integrity: sha512-iZT/5C1InNMGeszrGKVjsz0Xyar2OiLCtfoqrpvykXrqxCizR/WnHSTQUJiJJ70EjhVkeDq1XTITu//soyCAsQ==}
+
+  '@fickit/tp-template-a340-300@1.0.0':
+    resolution: {integrity: sha512-xc291zlj6EsXx7YBfx0GlIr1WWygiENs3ZgIRMim4rak/lK4aSq/CFz8iv/JErp88vQP1JJtQn2quzv6QI5rQg==}
+
+  '@fickit/tp-template-a340-600@1.0.0':
+    resolution: {integrity: sha512-VxPWqu/NOXBg9zZJhBo6+3HaCmiBXC3u49Aso72szBvLFttA7AhzGn+drrcBeLbVS6ZreRiOHXEVlODkrHACBA==}
+
+  '@fickit/tp-template-a350-1000@1.0.0':
+    resolution: {integrity: sha512-AWY0hjeY0q1FPSepkOtxl8wvL9KTAqtq7XQE6VM+EtXs7VHXbVPrGN4+GphqnAiyLiJAogkfAUSecIO6wXU5Yg==}
+
+  '@fickit/tp-template-a350-900@1.0.0':
+    resolution: {integrity: sha512-i3wnaMmXLIKr8VeCuAxW7dMubXtz6TjFYp8SI99LndqFR4jDlJBUpo0LR2TT5nNopg6EPePBiAvBa3prcARniA==}
+
+  '@fickit/tp-template-a380-1000@1.0.0':
+    resolution: {integrity: sha512-ttDQ2h1orQn52m6MYvN1pgwMODI6lrQwqNG7ilJSAiXCYjR3S7JgAEl4w+WEvol2tD09rO5fD8GOkzVeCtpMeA==}
+
+  '@fickit/tp-template-a380-700@1.0.0':
+    resolution: {integrity: sha512-BULFWdtpdT9OSXr4fDFsFNPUktT0uBb4Y//cz7Bqv2gWioSG0Yk8ozU8uFRPv9E8CJhh2O6yQP8JKCFmuSxyNQ==}
+
+  '@fickit/tp-template-a380-800@1.0.0':
+    resolution: {integrity: sha512-8jEV4tj+bnS5g1esvNt9G8TE4CAvvkjMh3Owfv/TcGXI9sbj42jFGL6/MlExREqfuFeFugAA04hAK9pUPb+o3g==}
+
+  '@fickit/tp-template-a380-900@1.0.0':
+    resolution: {integrity: sha512-H3SkUsgHGHHN5ndyayc26a6JRB/9go6eiFImQwer+pWAZ8ZZq3xQtDVXCcGh+Ze+MShTPziG7XQuR0l7G2mIfw==}
+
+  '@fickit/tp-template-an24@1.0.0':
+    resolution: {integrity: sha512-dD+HjeCDyIYQy9vQyDwd1KTw9jddJA116UAMBUmCpovk/vV8hG+XUI3CtclCcz28O/G8ElfVTtYcmF0rVbRP5g==}
+
+  '@fickit/tp-template-b737-800@1.0.0':
+    resolution: {integrity: sha512-IxgtjNs6+ivsMy8ZHR62/I2DnsMjfFbu226k9DMkoEL/dg1B7/SSIAhO1mT12oI71KyaW2r/JZMQ6ds9QwXqRw==}
+
+  '@fickit/tp-template-b737-8@1.0.0':
+    resolution: {integrity: sha512-PVDPYbvL8oWhQigq8kvYhqp5whdoO9nZj28omP4du5HA3RKgxz7Er2/sgDw9JJOgNygHYEAtVS/5tLSsbYJzFQ==}
+
+  '@fickit/tp-template-b747-8@1.0.0':
+    resolution: {integrity: sha512-h9a1e3OJPbxKiqPe4X/Hqf+i/xuWsMPhqhdp082+uIP4HFkqwPHfzb+a00XdpCa+LfTSyfPQq3As5TzkqmzHjw==}
+
+  '@fickit/tp-template-b777-300er@1.0.0':
+    resolution: {integrity: sha512-gD30jQ+CVeOXL+bnyuJQQDxfh+7zkzaBhUQiClw10rfXk8Xai6zfPXR9F5ldPZuzGyyCD8P3nBl56yh450JQeA==}
+
+  '@fickit/tp-template-b787-10@1.0.0':
+    resolution: {integrity: sha512-5JT9Js1yqXe5YlCJidNUzBClm3Hw+b9t/acGvGd5IiGoVK6ou++Cy6K5R0EBHe/TbiXenhzedGwWW47u/aWUwQ==}
+
+  '@fickit/tp-template-b787-8@1.0.0':
+    resolution: {integrity: sha512-Tmbc/fxdfkXsw4gIic3DCplAG4q7CttKiQVc0Sw25SrJzLOqlVC2yodSTp6I/kFIP3qTznN12cJd0DF8DazX5Q==}
+
+  '@fickit/tp-template-b787-9@1.0.0':
+    resolution: {integrity: sha512-7mOgOAfQ1TOcqcd3R3vONIsBc0XSXkWw/4FQJy+vyJY5IrrhXWuBf0ft7KTvrcMrfQPKyl1iCKuP2lMpJuREtQ==}
+
+  '@fickit/tp-template-dc8@1.0.0':
+    resolution: {integrity: sha512-O+gTNTtC6Sy/O6kpPF6k5iGDLQL8i8il2utJohkdb2zG2bxkMhSpQZYH46XCIKz0DKvZkfp86Wf3wJq6Ohch6w==}
+
+  '@fickit/tp-template-e195-e2@1.0.0':
+    resolution: {integrity: sha512-/7Knq17FUUgSznkM9o9vdwlEvyjSQo4gR0v0WLQ+StP/f8mx6J6JETSz/ZVLt+iCB+LegtUNqCQ0L7dDJ/VceQ==}
+
+  '@fickit/tp-template-e195@1.0.0':
+    resolution: {integrity: sha512-lxET6UFYSfJd382MJe/3sJPBviT5MEfg9WN0HiAY7oXWj36mlwFt8YXCtClSyRQVz+ogu8PhRe8O7984yBJdQQ==}
+
+  '@fickit/tp-template-hxd3c@1.0.0':
+    resolution: {integrity: sha512-cBuLQLj9W0dXNpv1IdMDVyCUQ7Ei/BhzBHKBaz3IR/IpOO4Zk9aY/f1D3aCSFB4iPqMTiBVV575FyPbed3ZKBg==}
+
+  '@fickit/tp-template-md11@1.0.0':
+    resolution: {integrity: sha512-bWzjX7f+dSjOw9vqqzFnPIeGOgj1OPCYu+O4G9naT8GKTygzja6K1Kv8qgTZutr3fU7HdkVdeA91WHxDXwkK+g==}
+
+  '@fickit/tp-template-tlk-10m@1.0.0':
+    resolution: {integrity: sha512-7qgEboWJxL4jMRXok0tVc3nDf5G9jHi+/SOdsHlcQMQI9wqUCoeEmHRd7hgrj/7QAyIRNBzCV6cauk9VwCGtxg==}
+
+  '@fickit/tp-template-tlk-12m@1.0.0':
+    resolution: {integrity: sha512-xDTF7oHKxTBmceYAbcOXqVrVuTj79JqoN0NMbiKjtL62K7mgPSaQT4jveNZwoxmnDW0zRP+DUF9IPHUy/z1E4g==}
+
+  '@fickit/tp-template-tlk-18m@1.0.0':
+    resolution: {integrity: sha512-uWWs/vs7o+NRvPuZ19vnkeoOVC6Rc9A7i1IS/kqpORpi1bKqiSrnuqNnq+WbTfw6qrohA2Wu5W9AcupOhRMDGQ==}
+
+snapshots:
+
+  '@fickit/tp-all@1.0.0':
+    dependencies:
+      '@fickit/tp-core': 1.0.0
+      '@fickit/tp-parts-airplane': 1.0.0
+      '@fickit/tp-parts-bus': 1.0.0
+      '@fickit/tp-parts-train': 1.0.0
+      '@fickit/tp-template-25t': 1.0.0
+      '@fickit/tp-template-a318': 1.0.0
+      '@fickit/tp-template-a319': 1.0.0
+      '@fickit/tp-template-a320': 1.0.0
+      '@fickit/tp-template-a321': 1.0.0
+      '@fickit/tp-template-a330-200-800': 1.0.0
+      '@fickit/tp-template-a330-300-900': 1.0.0
+      '@fickit/tp-template-a340-300': 1.0.0
+      '@fickit/tp-template-a340-600': 1.0.0
+      '@fickit/tp-template-a350-1000': 1.0.0
+      '@fickit/tp-template-a350-900': 1.0.0
+      '@fickit/tp-template-a380-1000': 1.0.0
+      '@fickit/tp-template-a380-700': 1.0.0
+      '@fickit/tp-template-a380-800': 1.0.0
+      '@fickit/tp-template-a380-900': 1.0.0
+      '@fickit/tp-template-an24': 1.0.0
+      '@fickit/tp-template-b737-8': 1.0.0
+      '@fickit/tp-template-b737-800': 1.0.0
+      '@fickit/tp-template-b747-8': 1.0.0
+      '@fickit/tp-template-b777-300er': 1.0.0
+      '@fickit/tp-template-b787-10': 1.0.0
+      '@fickit/tp-template-b787-8': 1.0.0
+      '@fickit/tp-template-b787-9': 1.0.0
+      '@fickit/tp-template-dc8': 1.0.0
+      '@fickit/tp-template-e195': 1.0.0
+      '@fickit/tp-template-e195-e2': 1.0.0
+      '@fickit/tp-template-hxd3c': 1.0.0
+      '@fickit/tp-template-md11': 1.0.0
+      '@fickit/tp-template-tlk-10m': 1.0.0
+      '@fickit/tp-template-tlk-12m': 1.0.0
+      '@fickit/tp-template-tlk-18m': 1.0.0
+
+  '@fickit/tp-core@1.0.0': {}
+
+  '@fickit/tp-parts-airplane@1.0.0': {}
+
+  '@fickit/tp-parts-bus@1.0.0': {}
+
+  '@fickit/tp-parts-train@1.0.0': {}
+
+  '@fickit/tp-sync@1.0.2': {}
+
+  '@fickit/tp-template-25t@1.0.0': {}
+
+  '@fickit/tp-template-a318@1.0.0': {}
+
+  '@fickit/tp-template-a319@1.0.0': {}
+
+  '@fickit/tp-template-a320@1.0.0': {}
+
+  '@fickit/tp-template-a321@1.0.0': {}
+
+  '@fickit/tp-template-a330-200-800@1.0.0': {}
+
+  '@fickit/tp-template-a330-300-900@1.0.0': {}
+
+  '@fickit/tp-template-a340-300@1.0.0': {}
+
+  '@fickit/tp-template-a340-600@1.0.0': {}
+
+  '@fickit/tp-template-a350-1000@1.0.0': {}
+
+  '@fickit/tp-template-a350-900@1.0.0': {}
+
+  '@fickit/tp-template-a380-1000@1.0.0': {}
+
+  '@fickit/tp-template-a380-700@1.0.0': {}
+
+  '@fickit/tp-template-a380-800@1.0.0': {}
+
+  '@fickit/tp-template-a380-900@1.0.0': {}
+
+  '@fickit/tp-template-an24@1.0.0': {}
+
+  '@fickit/tp-template-b737-800@1.0.0': {}
+
+  '@fickit/tp-template-b737-8@1.0.0': {}
+
+  '@fickit/tp-template-b747-8@1.0.0': {}
+
+  '@fickit/tp-template-b777-300er@1.0.0': {}
+
+  '@fickit/tp-template-b787-10@1.0.0': {}
+
+  '@fickit/tp-template-b787-8@1.0.0': {}
+
+  '@fickit/tp-template-b787-9@1.0.0': {}
+
+  '@fickit/tp-template-dc8@1.0.0': {}
+
+  '@fickit/tp-template-e195-e2@1.0.0': {}
+
+  '@fickit/tp-template-e195@1.0.0': {}
+
+  '@fickit/tp-template-hxd3c@1.0.0': {}
+
+  '@fickit/tp-template-md11@1.0.0': {}
+
+  '@fickit/tp-template-tlk-10m@1.0.0': {}
+
+  '@fickit/tp-template-tlk-12m@1.0.0': {}
+
+  '@fickit/tp-template-tlk-18m@1.0.0': {}

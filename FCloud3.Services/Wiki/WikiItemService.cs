@@ -1,4 +1,4 @@
-﻿using FCloud3.DbContexts;
+using FCloud3.DbContexts;
 using FCloud3.Entities;
 using FCloud3.Entities.Files;
 using FCloud3.Entities.Messages;
@@ -465,7 +465,7 @@ namespace FCloud3.Services.Wiki
         }
         public bool EditInfo(
             int id, string? title, string? description,
-            string? urlPathName, byte allowCopy,
+            string? urlPathName, byte allowCopy, int? coverFileId,
             out string? errmsg)
         {
             var target = _wikiRepo.GetById(id);
@@ -484,10 +484,26 @@ namespace FCloud3.Services.Wiki
             if (originalUrlPathName != urlPathName)
                 record += $"将路径名 {originalUrlPathName} 改为 {urlPathName}";
 
+            if (coverFileId is not null && coverFileId > 0)
+            {
+                var coverFile = _fileItemRepo.GetById(coverFileId.Value);
+                if (coverFile is null)
+                {
+                    errmsg = "指定的封面文件不存在";
+                    return false;
+                }
+                if (!IsImage(coverFile.DisplayName ?? coverFile.StorePathName ?? ""))
+                {
+                    errmsg = "封面文件必须是图片";
+                    return false;
+                }
+            }
+
             target.Title = title;
             target.Description = description;
             target.UrlPathName = urlPathName;
             target.AllowCopy = allowCopy;
+            target.CoverFileId = coverFileId is > 0 ? coverFileId : null;
 
             if (vitalChanged)
             {
@@ -539,6 +555,13 @@ namespace FCloud3.Services.Wiki
             }
             return false;
         }
+        private static bool IsImage(string fileName)
+        {
+            string[] coverExts = [".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".bmp"];
+            string ext = Path.GetExtension(fileName);
+            return coverExts.Any(e => ext.Equals(e, StringComparison.OrdinalIgnoreCase));
+        }
+
         public bool SetSealed(int id, bool @sealed, out string? errmsg)
         {
             var w = _wikiRepo.GetById(id);

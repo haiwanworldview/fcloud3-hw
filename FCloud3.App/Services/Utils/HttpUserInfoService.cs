@@ -1,4 +1,4 @@
-﻿using FCloud3.Entities.Identities;
+using FCloud3.Entities.Identities;
 using FCloud3.Repos.Etc;
 using FCloud3.Repos.Identities;
 using FCloud3.Services;
@@ -56,7 +56,11 @@ namespace FCloud3.App.Services.Utils
             //TODO: 可按需加载
             var ctx = httpContextAccessor.HttpContext;
             if (ctx is null)
+            {
+                // 无 HttpContext（fire-and-forget 后台任务的独立作用域）时回退到环境用户 Id
+                Id = AmbientUserIdContext.Current;
                 return;
+            }
             var idClaim = ctx.User.Claims.FirstOrDefault(x => x.Type.Contains(JwtRegisteredClaimNames.NameId));
             if (idClaim is null)
                 return;

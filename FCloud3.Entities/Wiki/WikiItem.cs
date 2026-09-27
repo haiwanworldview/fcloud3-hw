@@ -1,8 +1,12 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace FCloud3.Entities.Wiki
 {
+    [Index(nameof(UrlPathName))]
+    [Index(nameof(OwnerUserId))]
+    [Index(nameof(LastActive))]
     public class WikiItem : IDbModel
     {
         public int Id { get; set; }
@@ -27,6 +31,7 @@ namespace FCloud3.Entities.Wiki
         public byte CCLicense { get; set; }
         public byte AllowCopy { get; set; }
         public byte AllowComment { get; set; }
+        public int? CoverFileId { get; set; }
 
         public int CreatorUserId { get; set; }
         public DateTime Created { get; set; }

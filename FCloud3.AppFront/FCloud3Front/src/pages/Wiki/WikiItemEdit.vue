@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef} from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef} from 'vue'
 import { WikiParaDisplay, WikiParaRendered, wikiParaDisplayPlaceholder} from '@/models/wiki/wikiPara'
 import { WikiParaType} from '@/models/wiki/wikiParaType'
 import { MouseDragListener } from '@/utils/eventListeners/mouseDrag';
@@ -17,7 +17,7 @@ import WikiFileParaEdit from './WikiFileParaEdit.vue';
 import TextParaListItem from './ParaListItem/TextParaListItem.vue';
 import FileParaListItem from './ParaListItem/FileParaListItem.vue';
 import { useUrlPathNameConverter } from '@/utils/urlPathName';
-import { injectApi } from '@/provides';
+import { injectApi, injectPop } from '@/provides';
 import TableParaListItem from './ParaListItem/TableParaListItem.vue';
 import AuthGrants from '@/components/AuthGrants.vue';
 import WikiParaInfo from './WikiParaInfo.vue';
@@ -30,15 +30,18 @@ import { useTextSectionRoutesJump } from '../TextSection/routes/routesJump';
 import LongPress from '@/components/LongPress.vue';
 import { useWikiRoutesJump } from './routes/routesJump';
 import Search from '@/components/Search.vue';
+import FileUpload from '@/components/FileUpload.vue';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo'
 import { paraType2ContainType, WikiTitleContainType } from '@/models/wiki/wikiTitleContain';
 import CopyWikiPara from './CopyWikiPara.vue';
+import { FileItemDetail } from '@/models/files/fileItem';
 
 const paras = ref<Array<WikiParaRendered>>([])
 const spaces = ref<Array<number>>([]);
 const idenStore = useIdentityInfoStore();
 const paraYSpace = 130;
 var api = injectApi();
+const pop = injectPop();
 const router = useRouter();
 const { jumpToViewWiki } = useWikiParsingRoutesJump();
 const { jumpToWikiLocations, jumpToWikiContentEdit } = useWikiRoutesJump();
@@ -232,6 +235,8 @@ async function Load(loadInfo:boolean=true, loadParas:boolean=true){
         editingDesc.value = info.value.Description;
         editingUrlPathName.value = info.value.UrlPathName;
         editingAllowCopy.value = info.value.AllowCopy ?? 0;
+        editingCoverFileId.value = info.value.CoverFileId ?? null;
+        await loadCoverDetail();
         setTitleTo("词条编辑 - " + editingWikiTitle.value)
     }
     if(loadParas){
@@ -258,6 +263,42 @@ const {name:editingWikiTitle, converted:editingUrlPathName, run:autoUrlName} = u
 const editingDesc = ref<string|null>()
 const descGuide = ref(false)
 const editingAllowCopy = ref(0)
+const editingCoverFileId = ref<number|null>(null)
+const editingCoverDetail = ref<FileItemDetail>()
+const coverEditMode = ref<'none'|'upload'|'select'>('none')
+const showCoverEdit = computed<boolean>(()=>{
+    const mode = import.meta.env.VITE_WikiCoverEdit
+    if(mode == 'hide'){ return false }
+    if(mode == 'admin'){ return idenStore.isAdmin }
+    return true
+})
+
+async function loadCoverDetail(){
+    if(!editingCoverFileId.value){
+        editingCoverDetail.value = undefined;
+        return;
+    }
+    const detail = await api.files.fileItem.getDetail(editingCoverFileId.value);
+    if(detail){
+        editingCoverDetail.value = detail;
+    }
+}
+async function setCoverFileId(fileId:number){
+    editingCoverFileId.value = fileId;
+    await loadCoverDetail();
+    coverEditMode.value = 'none';
+}
+function clearCover(){
+    editingCoverFileId.value = null;
+    editingCoverDetail.value = undefined;
+    coverEditMode.value = 'none';
+}
+const imageExts = ['.png','.jpg','.jpeg','.svg','.webp','.gif','.bmp']
+function isImageFile(name?:string){
+    if(!name)return false;
+    const lower = name.toLowerCase();
+    return imageExts.some(e=>lower.endsWith(e));
+}
 
 async function saveInfoEdit(){
     if(!info.value){return;}
@@ -268,6 +309,7 @@ async function saveInfoEdit(){
     info.value.Description = editingDesc.value || undefined;
     info.value.UrlPathName = editingUrlPathName.value;
     info.value.AllowCopy = editingAllowCopy.value;
+    info.value.CoverFileId = editingCoverFileId.value;
     const resp = await api.wiki.wikiItem.editExe(info.value);
     if(resp){
         if(props.urlPathName != info.value.UrlPathName){
@@ -440,6 +482,27 @@ onUnmounted(()=>{
                         </select>
                     </td>
                 </tr>
+                <tr v-if="showCoverEdit">
+                    <td>封面图</td>
+                    <td>
+                        <div class="coverPreview" v-if="editingCoverDetail">
+                            <img :src="editingCoverDetail.FullUrl" :alt="editingCoverDetail.ItemInfo.DisplayName"/>
+                        </div>
+                        <div class="coverActions">
+                            <button class="minor" @click="coverEditMode='upload'">上传新封面</button>
+                            <button class="minor" @click="coverEditMode='select'">选择已有</button>
+                            <button v-if="editingCoverFileId" class="cancel" @click="clearCover">清除</button>
+                        </div>
+                        <div v-if="coverEditMode==='upload'" class="coverUploader">
+                            <FileUpload dist="wikiFile" :single="true" accept="image/*" @uploaded="setCoverFileId"></FileUpload>
+                        </div>
+                        <div v-if="coverEditMode==='select'" class="coverSelector">
+                            <Search :source="api.etc.quickSearch.fileItem"
+                                @done="(_val,id,desc)=>{if(isImageFile(desc || _val)){setCoverFileId(id)}else{pop.show('请选择图片文件','warning')}}"
+                                placeholder="搜索图片文件"></Search>
+                        </div>
+                    </td>
+                </tr>
                 <tr>
                     <td colspan="2">
                         <button class="confirm" @click="saveInfoEdit">确认</button>
@@ -538,6 +601,25 @@ h1{
 }
 .transfer{
     padding-bottom: 270px;
+}
+
+.coverPreview{
+    margin-bottom: 8px;
+    img{
+        max-width: 200px;
+        max-height: 120px;
+        border-radius: 5px;
+        border: 2px solid #ddd;
+        display: block;
+    }
+}
+.coverActions{
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.coverUploader,.coverSelector{
+    margin-top: 8px;
 }
 
 .fileLink{

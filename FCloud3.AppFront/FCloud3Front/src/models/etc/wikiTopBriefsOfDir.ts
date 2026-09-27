@@ -20,4 +20,5 @@ export interface WikiTopBriefOfDirItem {
     OwnerName?: string;
     Brief?: string;
     KvPairs?: { [key: string]: string }
+    CoverUrl?: string
 }
