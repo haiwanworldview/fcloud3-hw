@@ -113,8 +113,8 @@ onMounted(async()=>{
 
     <div class="contentCard">
         <div class="cardHeader">
-            <span class="cardTitle">根文件夹</span>
-            <span class="cardSubtitle">其最新更新</span>
+            <span class="cardTitle">根文件夹(单最小单位)</span>
+            <span class="cardSubtitle">该文件夹最新更新</span>
         </div>
         <div v-for="p in model.TopDirs" class="cardItem dirItem">
             <div class="cardItemText dirLeft">
