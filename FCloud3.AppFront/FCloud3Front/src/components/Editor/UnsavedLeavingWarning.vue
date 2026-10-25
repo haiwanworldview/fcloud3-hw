@@ -20,12 +20,12 @@ const emits = defineEmits<{
     <div class="unsavedWarning fixFill">
         <div class="background fixFill"></div>
         <div class="panel">
-            <h2>警告</h2>
+            <h2>海岏架空设计团队提醒您:</h2>
             <div>
-                有未保存的更改，离开前应先保存
+                有未保存的更改，离开前应先保存！否则内容将会丢失！
             </div>
             <div class="noSave">
-                <input v-model="noSave" type="checkbox"> 我要不保存直接离开
+                <input v-model="noSave" type="checkbox"> 我选择废弃我的编辑
             </div>
             <div>
                 <button :class="noSave?'danger':'ok'" @click="ok">OK</button>
@@ -43,7 +43,7 @@ const emits = defineEmits<{
     align-items: center;
 }
 .background{
-    background-color: black;
+    background-color: red;
     opacity: 0.2;
 }
 input{
@@ -55,7 +55,7 @@ input{
     box-shadow: 0 0 10px 0 black;
     height: 200px;
     width: 300px;
-    background-color: white;
+    background-color: red;
     z-index: 20001;
     display: flex;
     flex-direction: column;
