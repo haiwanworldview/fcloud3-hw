@@ -86,9 +86,9 @@ onBeforeUnmount(()=>{
     margin: auto;
     padding: 0px;
     height: 5px;
-    background-color: orange;
+    background-color: red;
 }
 .resting{
-    background-color: yellowgreen;
+    background-color: yellow;
 }
 </style>
