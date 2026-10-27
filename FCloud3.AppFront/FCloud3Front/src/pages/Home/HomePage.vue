@@ -45,12 +45,10 @@ const searchCategories = [
             </div>
             <div class="heroContent">
                 <div class="sloganBlock">
-                    <div class="sloganMain">架空世界</div>
+                    <div class="sloganMain">海岏架空世界</div>
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">探索虚构的国度、语言与文明</div>
                     <div class="sloganLinks">
-                        <RouterLink v-if="introPathName" :to="jumpToViewWikiRoute(introPathName)" class="sloganLinkItem">平台介绍</RouterLink>
-                        <a href="/#/Fork" class="sloganLinkItem sloganLinkHighlight">搭建自有私服</a>
                     </div>
                 </div>
 
@@ -63,7 +61,7 @@ const searchCategories = [
                             <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'" :categories="searchCategories"></Search>
                         </div>
                         <div class="heroActions">
-                            <button @click="toggleSidebar" class="createBtn">创建新词条</button>
+                            <button @click="toggleSidebar" class="createBtn">创建新词条(请先登录)</button>
                         </div>
                     </div>
                 </div>
