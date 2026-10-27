@@ -107,7 +107,7 @@ onMounted(async()=>{
             </div>
         </td>
         <td>
-            <img :src="w.CoverUrl||'/fcloud.svg'">
+            <img :src="w.CoverUrl||'/hw.png'">
         </td>
         <td>
             <div class="setter">
