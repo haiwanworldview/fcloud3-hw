@@ -209,13 +209,15 @@ onUnmounted(()=>{
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/globalValues' as gv;
+
 *{
     user-select: none;
 }
 .swiper{
     box-sizing: border-box;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: gv.$radius-md;
     position: relative;
 }
 .swiperInner{
@@ -243,7 +245,7 @@ onUnmounted(()=>{
     bottom: 0px;
     background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0,0,0,0.5) 50%, rgba(0, 0, 0, 0.7) 100%);
     padding: 50px 10px 20px 10px;
-    color:white;
+    color: gv.$white;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -258,7 +260,7 @@ onUnmounted(()=>{
         font-size: 20px;
     }
     a{
-        color: white;
+        color: gv.$white;
     }
 }
 .swiperDots{
@@ -277,9 +279,10 @@ onUnmounted(()=>{
         border-radius: 1000px;
         border: 1px solid white;
         cursor: pointer;
+        transition: 0.2s;
     }
     div.activeDot{
-        background-color: white;
+        background-color: gv.$white;
     }
 }
 </style>

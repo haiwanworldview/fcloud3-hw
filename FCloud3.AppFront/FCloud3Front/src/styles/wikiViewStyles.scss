@@ -1,3 +1,5 @@
+@use './globalValues' as gv;
+
 .wikiView{
     * {
         word-break: break-all;
@@ -35,7 +37,7 @@
         margin-top: 0.3rem;
         display: flex;
         align-items: center;
-        color:#333;
+        color: gv.$slate-800;
         letter-spacing: normal;
     }
     .foldImg{
@@ -46,7 +48,7 @@
         margin-right: 5px;
     }
     .hFolded {
-        color: #aaa;
+        color: gv.$slate-400;
         border: none;
         .foldImg{
             transform: rotate(-90deg);
@@ -59,12 +61,12 @@
         margin-bottom: 5px;
         .paraTitleSep{
             height: 0.5px;
-            background-color: #ccc;
+            background-color: gv.$slate-200;
             flex-grow: 2;
         }
         .editBtn{
             font-size:14px;
-            color:#666;
+            color: gv.$slate-500;
             font-weight: normal;
             margin: 0px 5px;
             white-space: nowrap;
@@ -73,7 +75,7 @@
             }
         }
         .editBtn:hover{
-            color:cornflowerblue;
+            color: gv.$blue-500;
             text-decoration: underline;
         }
         .linkIcon{
@@ -103,7 +105,7 @@
     }
 
     i {
-        color: gray
+        color: gv.$slate-500;
     }
 
     p {
@@ -115,11 +117,11 @@
     }
 
     a {
-        color: cornflowerblue;
+        color: gv.$blue-500;
         text-decoration: none;
     }
     a:hover {
-        color: rgb(64, 114, 206);
+        color: gv.$blue-600;
         text-decoration: underline;
     }
 
@@ -142,7 +144,7 @@
     h4+div.indent,
     h3+div.indent,
     h2+div.indent {
-        border-left: 1px solid #aaa;
+        border-left: 1px solid gv.$slate-300;
     }
 
 
@@ -157,23 +159,23 @@
     li {
         margin-bottom: 5px;
         padding-bottom: 5px;
-        border-bottom: 1px #ddd solid;
+        border-bottom: 1px gv.$slate-200 solid;
     }
 
     .titledList{
-        background-color: #eee;
+        background-color: gv.$slate-100;
         width: fit-content;
         padding: 5px;
         margin: 5px;
         border-radius: 10px;
-        border: 2px solid cornflowerblue;
+        border: 2px solid gv.$blue-400;
         ul{
             margin-top: 8px;
             margin-bottom: 0px;
             margin-right: 5px;
         }
         li{
-            border-color: #ccc;
+            border-color: gv.$slate-200;
         }
         .titledListTitle{
             font-size: 110%;
@@ -207,7 +209,7 @@
             cursor: pointer;
         }
         div{
-            color:#aaa;
+            color: gv.$slate-400;
             text-align: center;
         }
     }
@@ -225,11 +227,11 @@
         text-align: center;
         margin: 15px;
         .fileHint{
-            color:#aaa;
+            color: gv.$slate-400;
             font-size: 16px;
         }
         a{
-            color: cornflowerblue;
+            color: gv.$blue-500;
             font-size: 20px;
             &:hover{
                 text-decoration: underline;
@@ -239,7 +241,7 @@
 
 
     div.imgAnno {
-        color: #aaa;
+        color: gv.$slate-400;
         text-align: center;
         margin-top: 5px;
         margin-bottom: 5px;
@@ -250,13 +252,13 @@
         margin-left: 1em;
         padding: 5px;
         padding-right: 15px;
-        border-left: 5px solid #999;
-        color: #666;
-        background-color: #eee;
+        border-left: 5px solid gv.$slate-400;
+        color: gv.$slate-500;
+        background-color: gv.$slate-100;
     }
 
     .sep {
-        background-color: #aaa;
+        background-color: gv.$slate-300;
         height: 0.7px;
         margin: 10px 10px 10px 10px
     }
@@ -271,7 +273,7 @@
     }
 
     .refbodies {
-        color: #666;
+        color: gv.$slate-500;
         font-size: small;
         display: flex;
         flex-direction: column;
@@ -312,7 +314,6 @@
             text-indent: 0px;
         }
         
-        /* au-table-editor 以及某些插件会把 sticky 设置写入特定的属性中，此处用它们来设置样式 */
         *[data-autb-sticky-top]{
             position: sticky;
             top: 0px;
@@ -343,16 +344,16 @@
     }
 
     a.redLink{
-        color: red;
+        color: #ef4444;
         text-decoration: underline;
     }
 
     code.inline-code{
         font-family: consolas, menlo, mono !important;
-        background-color: #eee;
+        background-color: gv.$slate-100;
         margin: 1px;
         padding: 1px;
         border-radius: 5px;
-        color: #333;
+        color: gv.$slate-700;
     }
 }

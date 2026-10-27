@@ -9,7 +9,8 @@ const props = defineProps<{
     source:(s:string)=>Promise<QuickSearchResult|undefined>,
     dontClearAfterDone?:boolean,
     compact?:boolean,
-    doneWhenClickCand?:boolean
+    doneWhenClickCand?:boolean,
+    categories?: {label:string, value:string}[]
 }>()
 
 const doneBtnStatus = ref<boolean>(false);
@@ -17,6 +18,7 @@ const isFreeInput = ref<boolean>(false);
 const searching = ref<string>("");
 const selectedId = ref<number>(0);
 const selectedDesc = ref<string>();
+const selectedCategory = ref<string>('');
 const cands = ref<QuickSearchResult>();
 const isSearching = ref<boolean>(false);
 const inputing = ref<boolean>(false);
@@ -125,8 +127,12 @@ onUnmounted(()=>{
 
 <template>
     <div class="searchOuter">
-        <div class="search" :class="{compact}">
+        <div class="search" :class="{compact, hasCategories: !!categories}">
             <div class="write">
+                <select v-if="categories && categories.length>0" v-model="selectedCategory" class="categorySelect">
+                    <option value="">全部分类</option>
+                    <option v-for="cat in categories" :key="cat.value" :value="cat.value">{{ cat.label }}</option>
+                </select>
                 <input v-model="searching" @input="refreshCand" :placeholder="props.placeholder" />
                 <button class="confirm" :class="{ disabled: !doneBtnStatus }" @click="done">确认</button>
             </div>
@@ -154,13 +160,15 @@ onUnmounted(()=>{
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/globalValues' as gv;
+
 .desc{
-    font-size: 10px;
-    color:#888;
+    font-size: 12px;
+    color: gv.$slate-400;
     white-space: wrap;
 }
 .candItem:hover{
-    background-color: #ccc;
+    background-color: gv.$blue-50;
 }
 .candItemImage{
     display: flex;
@@ -174,66 +182,128 @@ onUnmounted(()=>{
     object-fit: contain;
 }
 .candItem,.noResult{
-    border-bottom: 1px solid #aaa;
-    padding: 5px;
-    transition: 0.5s;
+    border-bottom: 1px solid gv.$slate-100;
+    padding: 10px 14px;
+    transition: 0.1s;
     cursor: pointer;
     user-select: none;
-    transition: 0.1s;
 }
 .candItem.selected{
-    background-color: cornflowerblue;
-    color:white;
+    background-color: gv.$blue-50;
+    color: gv.$blue-700;
     .desc{
-        color: white;
+        color: gv.$blue-400;
     }
 }
 .noResult{
-    color:#999;
-    background-color: white;
+    color: gv.$slate-400;
+    background-color: gv.$white;
     cursor:default;
 }
 .cand{
     position: absolute;
-    top:32px;
-    width: 220px;
-    left: 10px;
-    box-shadow: 0px 2px 6px 0px black;
-    background-color: white;
+    top: 50px;
+    width: 100%;
+    left: 0;
+    box-shadow: gv.$shadow-lg;
+    background-color: gv.$white;
     z-index: 200;
+    border-radius: 0 0 gv.$radius-lg gv.$radius-lg;
+    overflow: hidden;
+    border: 1px solid gv.$slate-100;
+    border-top: none;
 }
 .write button.disabled{
-    background-color: #aaa;
+    background-color: gv.$slate-300;
+    cursor: default;
+    &:hover{
+        transform: none;
+        box-shadow: none;
+    }
 }
 .write button{
     white-space: nowrap;
-    border-radius: 0px 5px 5px 0px;
-    padding: 5px;
+    border-radius: 0 gv.$radius-xl gv.$radius-xl 0;
+    padding: 0 24px;
     margin: 0px;
     height: 100%;
-    transition: 0.5s;
+    transition: 0.25s ease;
+    background-color: gv.$slate-400;
+    font-size: 15px;
+    font-weight: 500;
+    &:hover{
+        background-color: gv.$slate-500;
+        box-shadow: none;
+        transform: none;
+    }
 }
 .write input{
-    border:2px solid cornflowerblue;
-    border-radius: 5px 0px 0px 5px;
-    padding: 4px;
-    margin:0px;
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    padding: 0 16px;
+    margin: 0px;
     height: 100%;
     display: block;
-    font-size: 18px;
+    font-size: 15px;
+    flex: 1;
+    min-width: 0;
+    color: gv.$slate-700;
+    outline: none;
+    &::placeholder{
+        color: gv.$slate-400;
+    }
+}
+.categorySelect{
+    font-size: 14px;
+    padding: 0 12px;
+    margin: 0;
+    height: 100%;
+    border: none;
+    border-right: 1px solid gv.$slate-200;
+    border-radius: 0;
+    background: transparent;
+    color: gv.$slate-500;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 30px;
+    white-space: nowrap;
+    &:focus{
+        outline: none;
+    }
+    &:hover{
+        background-color: gv.$slate-50;
+    }
 }
 .write{
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: center;
-    gap:0px;
+    gap: 0px;
     position: relative;
     z-index: 50;
-    height: 32px;
+    height: 48px;
+    background: rgba(255,255,255,0.95);
+    border: 1px solid gv.$slate-200;
+    border-radius: gv.$radius-xl;
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 2px 16px rgba(30,64,175,0.06);
+    transition: 0.25s ease;
+    &:focus-within{
+        border-color: gv.$blue-400;
+        box-shadow: 0 4px 20px rgba(59,130,246,0.12);
+    }
 }
 .search{
     position: relative;
+    width: 560px;
+    max-width: 90vw;
 }
 .search.compact{
     width: 210px;
@@ -242,6 +312,11 @@ onUnmounted(()=>{
     }
     .cand{
         width: 150px;
+    }
+}
+.search.hasCategories{
+    .cand{
+        width: 100%;
     }
 }
 

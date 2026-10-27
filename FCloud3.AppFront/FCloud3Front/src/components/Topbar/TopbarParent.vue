@@ -13,8 +13,8 @@ import { useRouter } from 'vue-router';
 
 const topbarModel = ref<TopbarModel>();
 const { unreadNotifCount } = storeToRefs(useNotifCountStore())
-const { iden } = storeToRefs(useIdentityInfoStore())
-const { jumpToSelfUserCenter } = useIdentityRoutesJump();
+const { iden, isLoginValid } = storeToRefs(useIdentityInfoStore())
+const { jumpToSelfUserCenter, jumpToLogin, jumpToRegister } = useIdentityRoutesJump();
 const router = useRouter();
 onMounted(async()=>{
     topbarModel.value = await getTopbarModel();
@@ -43,12 +43,23 @@ function toggleFold(){
         <TopbarBodyHorizontal :data="topbarModel"></TopbarBodyHorizontal>
     </div>
     <div class="right">
-        <div v-if="iden?.Id>0" class="avt">
-            <img :src="iden?.AvtSrc" @click="jumpToSelfUserCenter"/>
-        </div>
+        <template v-if="isLoginValid && iden">
+            <div class="notifIcon" @click="router.push('/notifs')">
+                <div class="bellIcon"></div>
+                <div v-show="unreadNotifCount>0" class="notifDot"></div>
+            </div>
+            <div class="avt" @click="jumpToSelfUserCenter">
+                <img :src="iden.AvtSrc"/>
+                <span class="avtName">{{ iden.Name }}</span>
+            </div>
+        </template>
+        <template v-else>
+            <button class="authBtn loginBtn" @click="jumpToRegister()">注册</button>
+            <button class="authBtn registerBtn" @click="jumpToLogin()">登录</button>
+        </template>
         <div class="foldBtn">
             <img :src="itemsImg" @click="toggleFold"/>
-            <div v-show="unreadNotifCount>0" class="notifExists"></div>
+            <div v-show="unreadNotifCount>0" class="notifDot"></div>
         </div>
     </div>
 </div>
@@ -59,25 +70,30 @@ function toggleFold(){
 </template>
 
 <style scoped lang="scss">
-@use '@/styles/globalValues';
+@use '@/styles/globalValues' as gv;
 
-.notifExists{
+.notifDot{
     position: absolute;
-    top:-1px;right: -1px;
+    top: -2px; right: -2px;
+    background-color: #ef4444;
+    height: 8px;
+    width: 8px;
+    border-radius: 1000px;
+    border: 2px solid gv.$white;
 }
 .logo{
     width: 140px;
     height: 42px;
     position: absolute;
-    left: 10px;
+    left: 16px;
     display: flex;
     align-items: center;
-    gap:5px;
+    gap: 8px;
     cursor: pointer;
     img{
         object-fit: contain;
-        height: 40px;
-        width: 40px;
+        height: 36px;
+        width: 36px;
     }
     .logoText{
         display: flex;
@@ -85,12 +101,16 @@ function toggleFold(){
         justify-content: center;
         text-align: center;
         gap: 0px;
-        color: #333;
+        color: gv.$slate-800;
         .logoText1{
-            font-size: 18px;
+            font-size: 17px;
+            font-weight: 600;
         }
         .logoText2{
             font-size: 10px;
+            letter-spacing: 4px;
+            padding-left: 4px;
+            color: gv.$slate-500;
         }
     }
 }
@@ -100,54 +120,119 @@ function toggleFold(){
     top: 0px;
     left: 0px;
     right: 0px;
-    height: globalValues.$topbar-height;;
+    height: gv.$topbar-height;
     z-index: 1000;
     display: flex;
     justify-content: left;
     align-items: center;
-    background-color: white;
+    background-color: rgba(255,255,255,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid gv.$slate-200;
 }
 .topbarParentShadow{
-    position: fixed;
-    top: 0px;
-    left: 0px;
-    right: 0px;
-    height: globalValues.$topbar-height;;
-    z-index: 900;
-    box-shadow: 0px 0px 10px 0px rgba(0,0,0,0.7);
+    display: none;
 }
 
 .right{
     position: absolute;
-    right: 10px;
+    right: 16px;
     display: flex;
     justify-content: right;
-    gap: 7px;
+    gap: 10px;
     align-items: center;
+    .notifIcon{
+        position: relative;
+        cursor: pointer;
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: gv.$radius-md;
+        transition: 0.2s;
+        &:hover{
+            background-color: gv.$blue-50;
+        }
+        .bellIcon{
+            width: 20px;
+            height: 20px;
+            mask-image: url('@/assets/items.svg');
+            mask-repeat: no-repeat;
+            mask-size: contain;
+            mask-position: center;
+            background-color: gv.$slate-500;
+        }
+    }
     .avt{
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        padding: 4px 10px 4px 6px;
+        border-radius: gv.$radius-xl;
+        transition: 0.2s;
+        &:hover{
+            background-color: gv.$blue-50;
+        }
         img{
-            width: 35px;
-            height: 35px;
+            width: 32px;
+            height: 32px;
             border-radius: 1000px;
             object-fit: contain;
         }
-    }
-    .foldBtn{
-        height: 25px;
-        width: 25px;
-        padding: 5px;
-        border-radius: 1000px;
-        background-color: #eee;
-        cursor: pointer;
-        position: relative;
-        img{
-            width: 25px;
-            height: 25px;
-            object-fit: contain;
+        .avtName{
+            font-size: 14px;
+            color: gv.$slate-700;
+            max-width: 100px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
     }
-    img{
+    .authBtn{
+        font-size: 14px;
+        padding: 7px 20px;
+        border-radius: gv.$radius-xl;
         cursor: pointer;
+        transition: 0.25s ease;
+        line-height: 1.4;
+        font-weight: 500;
+    }
+    .loginBtn{
+        background-color: gv.$blue-500;
+        color: gv.$white;
+        &:hover{
+            background-color: gv.$blue-600;
+            box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+        }
+    }
+    .registerBtn{
+        background-color: transparent;
+        color: gv.$blue-500;
+        border: 1.5px solid gv.$blue-300;
+        &:hover{
+            background-color: gv.$blue-50;
+            border-color: gv.$blue-400;
+        }
+    }
+    .foldBtn{
+        height: 36px;
+        width: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: gv.$radius-md;
+        cursor: pointer;
+        position: relative;
+        transition: 0.2s;
+        &:hover{
+            background-color: gv.$slate-100;
+        }
+        img{
+            width: 22px;
+            height: 22px;
+            object-fit: contain;
+        }
     }
 }
 

@@ -82,14 +82,16 @@ const emit = defineEmits<{
 </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/styles/globalValues' as gv;
+
 .sideBar button{
     margin-bottom: 10px;
 }
 .body{
     padding: 10px;
     overflow-y: auto;
-    height: calc(100vh - 50px);
+    height: calc(100vh - gv.$topbar-height);
     position: relative;
 }
 .sideBar{
@@ -99,7 +101,7 @@ const emit = defineEmits<{
     display: flex;
     flex-direction: column;
     transition: 0.5s;
-    background-color: white;
+    background-color: gv.$white;
     box-shadow: none;
     z-index: 1001;
 }

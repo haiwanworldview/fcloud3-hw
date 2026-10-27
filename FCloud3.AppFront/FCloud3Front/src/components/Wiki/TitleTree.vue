@@ -92,7 +92,7 @@ defineExpose({
 }
 .titleTreeNodeText.master{
     font-weight: 600;
-    font-size: 18px;
+    font-size: 13px;
     color: #333;
 }
 </style>

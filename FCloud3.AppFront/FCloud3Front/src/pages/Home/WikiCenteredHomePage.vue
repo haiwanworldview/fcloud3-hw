@@ -36,7 +36,7 @@ function getLoadCount(): number{
     return loadCount
 }
 function setLoadCount(){
-    const res = window.prompt('请设置当前浏览器的“最近更新”条数') ?? ''
+    const res = window.prompt('请设置当前浏览器的"最近更新"条数') ?? ''
     const num = parseInt(res)
     if(!isNaN(num)){
         const cfg = readLocalConfig('wikiCenteredHomePage') ?? wikiCenteredHomePageLocalConfigDefault()
@@ -55,9 +55,9 @@ async function handleRefresh(){
     if(isRefreshing.value)
         return
     isRefreshing.value = true
-    const sleepProm = sleep(800) // 与旋转动画的时长保持一致
+    const sleepProm = sleep(800)
     const initProm = init()
-    await Promise.all([sleepProm, initProm]) // 至少拖住sleep的时长，避免用户点击过频繁
+    await Promise.all([sleepProm, initProm])
     isRefreshing.value = false
 }
 
@@ -72,51 +72,56 @@ onMounted(async()=>{
 
 <template>
 <div class="wchp" v-if="model">
-    <div class="upper">
-        <div class="list">
-            <div class="listTitle">
-                最近更新
-                <div class="menuIcon" @click="setLoadCount"></div>
+    <div class="cardRow">
+        <div class="contentCard">
+            <div class="cardHeader">
+                <span class="cardTitle">最近更新</span>
+                <span class="cardBadge" @click="setLoadCount">设置</span>
             </div>
-            <div v-for="w in model.LatestWikis" :key="w.Path" class="listItem">
+            <div v-for="w in model.LatestWikis" :key="w.Path" class="cardItem">
                 <img :src="w.Avt" class="avt">
-                <a v-if="isExternal(w.Path)" :href="w.Path" target="_blank">
-                    {{ w.Title }}
-                    <img class="externalLinkIcon" :src="externalLinkIcon"/>
-                </a>
-                <RouterLink v-else :to="jumpToViewWikiRoute(w.Path)">{{ w.Title }}</RouterLink>
-                <span class="tInfo" v-if="w.TimeInfo">{{ w.TimeInfo }}</span>
+                <div class="cardItemText">
+                    <a v-if="isExternal(w.Path)" :href="w.Path" target="_blank" class="cardItemLink">
+                        {{ w.Title }}
+                        <img class="externalLinkIcon" :src="externalLinkIcon"/>
+                    </a>
+                    <RouterLink v-else :to="jumpToViewWikiRoute(w.Path)" class="cardItemLink">{{ w.Title }}</RouterLink>
+                    <span class="tInfo" v-if="w.TimeInfo">{{ w.TimeInfo }}</span>
+                </div>
             </div>
         </div>
-        <div class="list">
-            <div class="listTitle">
-                随机看看
-                <div class="refreshIcon" :class="{isRefreshing}" @click="handleRefresh"></div>
+        <div class="contentCard">
+            <div class="cardHeader">
+                <span class="cardTitle">随机看看</span>
+                <span class="cardBadge refreshBadge" :class="{isRefreshing}" @click="handleRefresh">换一批</span>
             </div>
-            <div v-for="w in model.RandomWikis" :key="w.Path" class="listItem">
+            <div v-for="w in model.RandomWikis" :key="w.Path" class="cardItem">
                 <img :src="w.Avt" class="avt">
-                <RouterLink :to="jumpToViewWikiRoute(w.Path)">{{ w.Title }}</RouterLink>
+                <div class="cardItemText">
+                    <RouterLink :to="jumpToViewWikiRoute(w.Path)" class="cardItemLink">{{ w.Title }}</RouterLink>
+                </div>
             </div>
         </div>
     </div>
-    <WikiSelectedSwiperContainer></WikiSelectedSwiperContainer>
-    <div class="lower">
-        <div class="list">
-            <div class="twinListRow">
-                <div class="listTitle">
-                    根文件夹
-                </div>
-                <div class="listTitle">
-                    其最新更新
-                </div>
+
+    <div class="swiperCard">
+        <div class="cardHeader">
+            <span class="cardTitle">精选推荐</span>
+        </div>
+        <WikiSelectedSwiperContainer class="swiperInner"></WikiSelectedSwiperContainer>
+    </div>
+
+    <div class="contentCard">
+        <div class="cardHeader">
+            <span class="cardTitle">根文件夹(单最小单位)</span>
+            <span class="cardSubtitle">该文件夹最新更新</span>
+        </div>
+        <div v-for="p in model.TopDirs" class="cardItem dirItem">
+            <div class="cardItemText dirLeft">
+                <RouterLink :to="jumpToRootDirRoute(p.DPath)" class="cardItemLink">{{ p.DName }}</RouterLink>
             </div>
-            <div v-for="p in model.TopDirs" class="twinListRow">
-                <div class="listItem">
-                    <RouterLink :to="jumpToRootDirRoute(p.DPath)">{{ p.DName }}</RouterLink>
-                </div>
-                <div class="listItem">
-                    <RouterLink :to="jumpToViewWikiRoute(p.WPath)">{{ p.WTitle }}</RouterLink>
-                </div>
+            <div class="cardItemText">
+                <RouterLink :to="jumpToViewWikiRoute(p.WPath)" class="cardItemLink">{{ p.WTitle }}</RouterLink>
             </div>
         </div>
     </div>
@@ -125,96 +130,153 @@ onMounted(async()=>{
 </template>
 
 <style scoped lang="scss">
-.upper{
-    display: flex;
-    justify-content: space-between;
-    .list{
-        width: 50%
-    }
-}
-.twinListRow{
-    display: flex;
-    div{
-        width: 50%;
-        padding: 7px;
-    }
-}
-.list{
-    display: flex;
-    flex-direction: column;
-    .listItem, .listTitle{
-        height: 37.5px;
-        box-sizing: border-box;
-        font-weight: bold;
-        border-bottom: 1px solid #ccc;
-        transition: 0.5s;
-        padding: 7px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        &:hover{
-            font-weight: bold;
-            background-color: #eee;
-        }
-        img.avt{
-            vertical-align: middle;
-            display: inline-block;
-            height: 20px;
-            width: 20px;
-            margin-right: 3px;
-            border-radius: 200px;
-        }
-        a{
-            color: #000;
-            vertical-align: middle;
-        }
-        .tInfo{
-            color: gray;
-            margin-left: 6px;
-            font-size: 13px;
-            font-weight: normal;
-            vertical-align: bottom;
-        }
-    }
-    .listTitle{
-        color: #aaa;
-        font-size: 18px;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        user-select: none;
-        .menuIcon, .refreshIcon{
-            width: 18px;
-            height: 18px;
-            mask-repeat: no-repeat;
-            mask-size: contain;
-            mask-position: center center;
-            background-color: #aaa;
-            cursor: pointer;
-        }
-        .menuIcon{
-            mask-image: url('@/assets/menu.svg');
-        }
-        .refreshIcon {
-            mask-image: url('@/assets/refresh.svg');
-            mask-size: 80% 80%;
-            will-change: transform;
-            &.isRefreshing{
-                animation: spin-once 800ms linear forwards; // 时长与sleep时长保持一致
-                @keyframes spin-once {
-                    to { transform: rotate(360deg); }
-                }
-            }
-        }
-        &:hover{
-            text-decoration: none;
-            background-color: transparent;
-        }
-    }
-}
+@use '@/styles/globalValues' as gv;
+
 .wchp{
     display: flex;
     flex-direction: column;
     gap: 20px;
+}
+
+.cardRow{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.contentCard{
+    background: gv.$white;
+    border-radius: gv.$radius-md;
+    box-shadow: gv.$shadow-card;
+    border: 1px solid gv.$slate-100;
+    overflow: hidden;
+    transition: 0.25s ease;
+    &:hover{
+        box-shadow: gv.$shadow-md;
+    }
+}
+
+.cardHeader{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid gv.$slate-100;
+    .cardTitle{
+        font-size: 16px;
+        font-weight: 600;
+        color: gv.$slate-800;
+    }
+    .cardSubtitle{
+        font-size: 13px;
+        color: gv.$slate-400;
+    }
+    .cardBadge{
+        font-size: 12px;
+        color: gv.$blue-500;
+        cursor: pointer;
+        padding: 4px 12px;
+        border-radius: gv.$radius-sm;
+        background: gv.$blue-50;
+        transition: 0.2s;
+        user-select: none;
+        &:hover{
+            background: gv.$blue-100;
+            color: gv.$blue-600;
+        }
+    }
+    .refreshBadge{
+        transition: 0.2s;
+        &.isRefreshing{
+            animation: spin-once 800ms linear forwards;
+        }
+        @keyframes spin-once {
+            to { transform: rotate(360deg); }
+        }
+    }
+}
+
+.cardItem{
+    display: flex;
+    align-items: center;
+    padding: 12px 20px;
+    border-bottom: 1px solid gv.$slate-50;
+    transition: 0.15s;
+    &:last-child{
+        border-bottom: none;
+    }
+    &:hover{
+        background-color: gv.$blue-50;
+    }
+    img.avt{
+        flex-shrink: 0;
+        height: 24px;
+        width: 24px;
+        margin-right: 10px;
+        border-radius: 1000px;
+        object-fit: contain;
+    }
+    .cardItemText{
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        .cardItemLink{
+            font-size: 14px;
+            color: gv.$slate-700;
+            text-decoration: none;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            &:hover{
+                color: gv.$blue-600;
+                text-decoration: none;
+            }
+        }
+        .tInfo{
+            color: gv.$slate-400;
+            font-size: 12px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .externalLinkIcon{
+            width: 12px;
+            height: 12px;
+            vertical-align: middle;
+        }
+    }
+}
+
+.dirItem{
+    .dirLeft{
+        flex: 1;
+        .cardItemLink{
+            color: gv.$slate-500;
+        }
+    }
+    .cardItemText:last-child{
+        flex: 1;
+        text-align: right;
+    }
+}
+
+.swiperCard{
+    background: gv.$white;
+    border-radius: gv.$radius-md;
+    box-shadow: gv.$shadow-card;
+    border: 1px solid gv.$slate-100;
+    overflow: hidden;
+    .swiperInner{
+        padding: 0;
+    }
+}
+
+@media screen and (max-width: 640px){
+    .cardRow{
+        grid-template-columns: 1fr;
+    }
 }
 </style>
