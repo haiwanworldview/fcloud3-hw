@@ -86,16 +86,16 @@ onBeforeUnmount(()=>{
 }
 .progress{
     margin: 0px;
-    height: 5px;
+    height: 7.5px;
     width:100%;
 }
 .progressInner{
     margin: auto;
     padding: 0px;
-    height: 5px;
+    height: 7.5px;
     background-color: red;
 }
 .resting{
-    background-color: yellow;
+    background-color: orange;
 }
 </style>
