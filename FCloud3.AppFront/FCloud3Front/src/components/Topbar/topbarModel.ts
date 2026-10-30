@@ -83,6 +83,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
             {
                 Title: "关于本私服",
                 Link: "/About"
+            },
+            {
+                Title: "用户登录",
+                Link: "Login"
             }
         ]
     }
