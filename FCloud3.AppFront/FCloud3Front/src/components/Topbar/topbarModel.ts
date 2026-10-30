@@ -19,7 +19,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
         Items: [
             {
                 Title: "主页",
-                Link: "/HomePage",
+                Link: "/HomePage"
             },
             {
                 Title: "作品",
@@ -68,7 +68,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 ]
             },
             {
-                Title: "身份",
+                Title: "用户",
                 SubItems:[
                     {
                         Title: "用户组",
@@ -77,29 +77,13 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "用户列表",
                         Link: "/UserList"
-                    },
-                    {
-                        Title: "关于",
-                        Link: "/About"
                     }
                 ]
+            },
+            {
+                Title: "关于本私服",
+                Link: "/About"
             }
         ]
     }
-    if(import.meta.env.VITE_ShowTopbarTools === 'true'){
-        model.Items.push({
-            Title: "更多+",
-            SubItems: [
-                {
-                    Title: "工具",
-                    Link: "/Tools"
-                },
-                {
-                    Title: "私服",
-                    Link: "/Fork"
-                }
-            ]
-        })
-    }
-    return model;
 }
