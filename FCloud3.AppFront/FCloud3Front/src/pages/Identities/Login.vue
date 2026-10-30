@@ -131,13 +131,19 @@ onUnmounted(()=>{
         <div class="needExpire">
             <div @click="setExpire=!setExpire" style="cursor: pointer;">登录状态保持</div>
             <select v-show="setExpire" v-model="needExpire">
+                <option :value="0.5">30分钟</option>
+                <option :value="1">1小时</option>
+                <option :value="2">2小时</option>
                 <option :value="3">3小时</option>
-                <option :value="24">24小时</option>
+                <option :value="6">6小时</option>
+                <option :value="12">12小时</option>
+                <option :value="24">1天</option>
                 <option :value="72">3天</option>
-                <option :value="720">30天</option>
-                <option :value="8760">365天</option>
+                <option :value="168">7天</option>
+                <option :value="720">1月</option>
+                <option :value="8760">1年</option>
             </select>
-            <div v-show="setExpire" style="color:red">仅在自己的设备上选择较长时间</div>
+            <div v-show="setExpire" style="color:red">选择特定登录时间</div>
         </div>
         <div class="register" @click="jumpToRegister">
             注册账号
