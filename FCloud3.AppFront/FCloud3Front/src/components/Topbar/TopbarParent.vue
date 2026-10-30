@@ -29,13 +29,13 @@ function toggleFold(){
 <template>
 <div class="topbarParent">
     <div class="logo" @click="router.push('/')">
-        <img src="/hw.png" alt="fcloudLogo" />
+        <img src="/fcloud.svg" alt="fcloudLogo" />
         <div class="logoText">
             <div class="logoText1">
-                海岏世界观
+                FicCloud
             </div>
             <div class="logoText2">
-                Haiwan WorldView
+                架空世界云
             </div>
         </div>
     </div>
@@ -56,6 +56,7 @@ function toggleFold(){
         <template v-else>
             <button class="authBtn loginBtn" @click="jumpToRegister()">注册</button>
             <button class="authBtn registerBtn" @click="jumpToLogin()">登录</button>
+            <button @click="Logout" class="logout">退出登录</button>
         </template>
         <div class="foldBtn">
             <img :src="itemsImg" @click="toggleFold"/>
@@ -82,7 +83,7 @@ function toggleFold(){
     border: 2px solid gv.$white;
 }
 .logo{
-    width: 140px;
+    width: 130px;
     height: 42px;
     position: absolute;
     left: 16px;
@@ -238,7 +239,7 @@ function toggleFold(){
 
 .topbarHori{
     display: none;
-    margin-left: 155px;
+    margin-left: 140px;
 }
 @media screen and (min-width: 600px){
     .foldBtn{
