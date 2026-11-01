@@ -48,7 +48,7 @@ const searchCategories = [
                     <div class="sloganMain">海岏架空世界</div>
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">探索虚构的国度、语言与文明</div>
-                    <div class="sloganLinks">
+                    <div class="sloganDesc" @click="router.push('/w/notice-20261025')">私服修改最新通知(所有人必须知悉)</div>
                     </div>
                 </div>
 
