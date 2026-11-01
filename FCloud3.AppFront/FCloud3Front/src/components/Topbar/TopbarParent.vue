@@ -29,13 +29,13 @@ function toggleFold(){
 <template>
 <div class="topbarParent">
     <div class="logo" @click="router.push('/')">
-        <img src="/fcloud.svg" alt="fcloudLogo" />
+        <img src="/hw.png" alt="fcloudLogo" />
         <div class="logoText">
             <div class="logoText1">
-                FicCloud
+                海岏世界观
             </div>
             <div class="logoText2">
-                架空世界云
+                Haiwan Worldview
             </div>
         </div>
     </div>
@@ -44,7 +44,7 @@ function toggleFold(){
     </div>
     <div class="right">
         <template v-if="isLoginValid && iden">
-            <div class="notifIcon" @click="router.push('/notifs')">
+            <div class="notifIcon" @click="router.push('/notifications')">
                 <div class="bellIcon"></div>
                 <div v-show="unreadNotifCount>0" class="notifDot"></div>
             </div>
@@ -52,11 +52,13 @@ function toggleFold(){
                 <img :src="iden.AvtSrc"/>
                 <span class="avtName">{{ iden.Name }}</span>
             </div>
+            <div>
+                <button @click="Logout" class="logout">退出登录</button>
+            </div>
         </template>
         <template v-else>
             <button class="authBtn loginBtn" @click="jumpToRegister()">注册</button>
             <button class="authBtn registerBtn" @click="jumpToLogin()">登录</button>
-            <button @click="Logout" class="logout">退出登录</button>
         </template>
         <div class="foldBtn">
             <img :src="itemsImg" @click="toggleFold"/>
