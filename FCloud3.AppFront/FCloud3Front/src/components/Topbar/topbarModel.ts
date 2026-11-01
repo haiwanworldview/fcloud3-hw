@@ -86,7 +86,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
             },
             {
                 Title: "用户登录",
-                Link: "Login"
+                Link: "/Login"
             }
         ]
     }
