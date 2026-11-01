@@ -73,7 +73,7 @@ let swl: SwipeListener|undefined
         </div>
     </div>
     <div class="topbarItem">
-        <div class="topbarText" @click="jumpToNotifs">消息</div>
+        <div class="topbarText" @click="jumpToNotifications">消息</div>
         <div v-show="unreadNotifCount>0" class="notifExists"></div>
     </div>
 </div>
