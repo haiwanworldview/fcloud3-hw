@@ -29,7 +29,7 @@ function toggleFold(){
 <template>
 <div class="topbarParent">
     <div class="logo" @click="router.push('/')">
-        <img src="/hw.png" alt="fcloudLogo" />
+        <img src="/hw.svg" alt="fcloudLogo" />
         <div class="logoText">
             <div class="logoText1">
                 海岏世界观
