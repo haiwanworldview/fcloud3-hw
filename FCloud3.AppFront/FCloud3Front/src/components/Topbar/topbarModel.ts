@@ -90,4 +90,5 @@ export async function getTopbarModel(): Promise<TopbarModel> {
             }
         ]
     }
+    return Promise.resolve(model)
 }

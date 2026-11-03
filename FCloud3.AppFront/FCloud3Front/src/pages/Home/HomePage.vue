@@ -8,10 +8,11 @@ import SideBar from '@/components/SideBar.vue';
 import CreateWiki from '@/components/Wiki/CreateWiki.vue';
 import { onMounted, ref, useTemplateRef } from 'vue';
 import { guideInfo } from '@/utils/guideInfo';
-import { RouterLink } from 'vue-router';
+import { useRouter } from 'vue-router';
 
 const api = injectApi();
-const { jumpToViewWiki, jumpToViewWikiRoute } = useWikiParsingRoutesJump();
+const { jumpToViewWiki } = useWikiParsingRoutesJump();
+const router = useRouter();
 const creatingWiki = ref(false);
 const createWikiSidebar = useTemplateRef('createWikiSidebar')
 function toggleSidebar(){
@@ -49,7 +50,6 @@ const searchCategories = [
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">以铿锵的步伐，迈向全新征程，探索光辉海岏</div>
                     <div class="sloganDesc" @click="router.push('/w/notice-20261025')">私服修改最新通知(所有人必须知悉)</div>
-                    </div>
                 </div>
 
                 <div class="heroCard">
