@@ -49,7 +49,7 @@ const searchCategories = [
                     <div class="sloganMain">海岏架空世界</div>
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">以铿锵的步伐，迈向全新征程，探索光辉海岏</div>
-                    <div class="sloganDesc" @click="router.push('/w/notice-20261025')">私服修改最新通知(所有人必须知悉)</div>
+                    <div class="sloganDesc" @click="router.push('/w/notice-20261025')">点我查看私服修改最新通知(所有人必须知悉)</div>
                 </div>
 
                 <div class="heroCard">
@@ -80,23 +80,23 @@ const searchCategories = [
             <div class="overviewGrid">
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconWiki"></div>
-                    <div class="overviewCardNum">--</div>
+                    <div class="overviewCardNum">100+</div>
                     <div class="overviewCardLabel">收录词条</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconUser"></div>
-                    <div class="overviewCardNum">--</div>
+                    <div class="overviewCardNum">100+</div>
                     <div class="overviewCardLabel">注册用户</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconEdit"></div>
-                    <div class="overviewCardNum">--</div>
-                    <div class="overviewCardLabel">编辑次数</div>
+                    <div class="overviewCardNum">14</div>
+                    <div class="overviewCardLabel">素材资源</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconFile"></div>
-                    <div class="overviewCardNum">--</div>
-                    <div class="overviewCardLabel">素材资源</div>
+                    <div class="overviewCardNum">17</div>
+                    <div class="overviewCardLabel">用户组织</div>
                 </div>
             </div>
         </div>
