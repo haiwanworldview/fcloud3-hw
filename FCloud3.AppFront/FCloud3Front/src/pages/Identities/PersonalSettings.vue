@@ -234,7 +234,7 @@ onMounted(async()=>{
             <button @click="jumpToWikiImport" class="wikiExportBtn">前往词条导入页面</button>
         </div>
         <div class="section" v-else>
-            <Notice type="info">导入请联系本站超级管理员</Notice>
+            <Notice type="info">导入词条尚未对全体成员开放，如有需要请联系本站超管</Notice>
         </div>
     </div>
 </template>
