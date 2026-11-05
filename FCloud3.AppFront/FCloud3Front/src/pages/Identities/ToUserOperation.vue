@@ -43,7 +43,7 @@ const emits = defineEmits<{
         <div>
             <img class="bigAvatar" :src="user?.Avatar"/>
             <div class="username">{{ user.Name }}</div>
-            <button @click="jumpToUserCenter(user.Name)">查看个人页面</button>
+            <button @click="jumpToUserCenter(user.Name)">查看其个人页面</button>
         </div>
         <div v-if="iden.Type>=UserType.Admin" style="text-align: center;">
             <select v-model="selectedType">
@@ -56,7 +56,7 @@ const emits = defineEmits<{
         </div>
         <div v-if="iden.Type==UserType.SuperAdmin">
             <input v-model="resetPwdTo" placeholder="新密码" type="password" autocomplete="new-password"/><br/>
-            <button @click="resetPwd">重置密码</button>
+            <button @click="resetPwd">确认重置密码</button>
         </div>
         <div>
             私聊功能暂未开发，若有需要请在其任意作品评论区留下qq号等联系方式
