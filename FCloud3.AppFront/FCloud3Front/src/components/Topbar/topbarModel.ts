@@ -39,12 +39,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "正文搜索",
                         Link: "/WikiContentSearch"
-                    }
-                ]
-            },
-            {
-                Title: "创作",
-                SubItems: [
+                    },
                     {
                         Title: "AI 助手",
                         Link: "/AiChat"
@@ -77,16 +72,20 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "用户列表",
                         Link: "/UserList"
+                    },
+                    {
+                        Title: "用户登录",
+                        Link: "/Login"
                     }
                 ]
             },
             {
-                Title: "关于本私服",
+                Title: "关于",
                 Link: "/About"
             },
             {
-                Title: "用户登录",
-                Link: "/Login"
+                Title: "工具",
+                Link: "/Tools"
             }
         ]
     }
