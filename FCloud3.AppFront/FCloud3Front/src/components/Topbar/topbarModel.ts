@@ -78,6 +78,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/UserList"
                     },
                     {
+                        Title: "消息通知",
+                        Link: "/notifications"
+                    },
+                    {
                         Title: "用户登录",
                         Link: "/Login"
                     }
