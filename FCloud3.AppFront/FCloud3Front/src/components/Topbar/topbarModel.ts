@@ -22,7 +22,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Link: "/HomePage"
             },
             {
-                Title: "作品",
+                Title: "创作与作品",
                 SubItems: [
                     {
                         Title: "所有作品",
@@ -59,6 +59,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "问题反馈",
                         Link: "/wikiBugHelp"
+                    },
+                    {
+                        Title: "使用帮助",
+                        Link: "/help"
                     }
                 ]
             },
