@@ -105,6 +105,18 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "线路绘图",
                         Link: "http://aarc.hwr.jowei19.com/"
+                    },
+                    {
+                        Title: "货币换算",
+                        Link: "/FicKit/Currency"
+                    },
+                    {
+                        Title: "文库",
+                        Link: "/FicKit/Article"
+                    },
+                    {
+                        Title: "涂装设计",
+                        Link: "/FicKit/TransportPaint"
                     }
                 ]
             }
