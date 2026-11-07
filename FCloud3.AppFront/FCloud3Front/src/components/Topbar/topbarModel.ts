@@ -22,7 +22,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Link: "/HomePage"
             },
             {
-                Title: "创作与作品",
+                Title: "创作",
                 SubItems: [
                     {
                         Title: "所有作品",
@@ -72,7 +72,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "我的",
                         Link: "/u",
-                    }
+                    },
                     {
                         Title: "用户组",
                         Link: "/UserGroup"
@@ -96,8 +96,17 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Link: "/About"
             },
             {
-                Title: "工具",
-                Link: "/Tools"
+                Title: "更多",
+                SubItems: [
+                    {
+                        Title: "其他工具",
+                        Link: "/Tools"
+                    },
+                    {
+                        Title: "线路绘图",
+                        Link: "http://aarc.hwr.jowei19.com/"
+                    }
+                ]
             }
         ]
     }
