@@ -70,6 +70,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Title: "用户",
                 SubItems:[
                     {
+                        Title: "我的",
+                        Link: "/u",
+                    }
+                    {
                         Title: "用户组",
                         Link: "/UserGroup"
                     },
