@@ -111,10 +111,6 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/FicKit/Currency"
                     },
                     {
-                        Title: "文库",
-                        Link: "/FicKit/Article"
-                    },
-                    {
                         Title: "涂装设计",
                         Link: "/FicKit/TransportPaint"
                     }
