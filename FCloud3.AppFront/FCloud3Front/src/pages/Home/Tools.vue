@@ -23,7 +23,27 @@ onUnmounted(()=>{
             <a href="https://gitee.com/au114514/aarc-hwr" target="_blank">项目源码</a>
         </div>
         <div class="note">账户与本站不互通，需要单独注册</div>
-        <img src="http://static.wiki.jowei19.com/wikiFile/4kkbjxh5.png"/>
+    </div>
+    <div class="toolItem">
+        <h2>东璨wiki私服</h2>
+        <div class="author">代码贡献 Au 安静</div>
+        <div class="intro">挥洒青春的汗水，书写东璨华章</div>
+        <div class="links">
+            <a href="http://dontsan.whjmctshb.com" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://gitee.com/lhc45/fcloud3-dontsan" target="_blank">项目源码</a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
+    <div class="toolItem">
+        <h2>地形图生成器</h2>
+        <div class="author">代码贡献 Au</div>
+        <div class="intro">使用随机算法生成富有轮廓细节的地形图，可用于获取灵感或直接作为创作底图</div>
+        <div class="links">
+            <a href="http://mapgen.jowei19.com" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://gitee.com/au114514/mapgen" target="_blank">项目源码</a>
+        </div>
     </div>
     <div class="toolItem">
         <h2>图片转换器</h2>
