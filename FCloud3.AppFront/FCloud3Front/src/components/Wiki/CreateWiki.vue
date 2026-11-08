@@ -48,14 +48,14 @@ onMounted(async()=>{
             <td>链接<br />名称</td>
             <td>
                 <div>
-                    <button class="minor" @click="runForWiki">由标题自动生成</button>
+                    <button class="minor" @click="runForWiki">由标题自动生成(懒人)(不推荐)</button>
                 </div>
                 <input v-model="creatingWikiUrlPathName" placeholder="必填" spellcheck="false" />
             </td>
         </tr>
         <tr class="noneBackground">
             <td colspan="2">
-                <button class="confirm" @click="createWiki">确认</button>
+                <button class="confirm" @click="createWiki">确认新建词条</button>
             </td>
         </tr>
     </tbody></table>
