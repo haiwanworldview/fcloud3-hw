@@ -22,6 +22,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Link: "/HomePage"
             },
             {
+                Title: "更新通知",
+                Link: "/w/notice-20261025"
+            },
+            {
                 Title: "创作",
                 SubItems: [
                     {
@@ -99,7 +103,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Title: "更多",
                 SubItems: [
                     {
-                        Title: "其他工具",
+                        Title: "站外工具",
                         Link: "/Tools"
                     },
                     {
@@ -113,6 +117,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "涂装设计",
                         Link: "/FicKit/TransportPaint"
+                    },
+                    {
+                        Title: "庭堂文库",
+                        Link: "/FicKit/Article"
                     }
                 ]
             }
