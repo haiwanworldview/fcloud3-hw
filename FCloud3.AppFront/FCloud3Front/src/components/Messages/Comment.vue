@@ -85,7 +85,7 @@ onMounted(async ()=>{
             </div>
         </div>
         <div class="write">
-            <input v-model="writing" placeholder="评论该词条(200字以内)" @keydown="inputKeyDown">
+            <input v-model="writing" placeholder="评论该词条(256字以内)" @keydown="inputKeyDown">
             <button class="ok" @click="send">发送</button>
         </div>
     </div>
