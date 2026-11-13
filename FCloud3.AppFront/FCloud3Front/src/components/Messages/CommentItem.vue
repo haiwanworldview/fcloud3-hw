@@ -8,6 +8,7 @@ import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { UserType } from '@/models/identities/user';
+import LongPress from '@/components/LongPress.vue';
 
 const props = defineProps<{
     c:CommentViewResult,
@@ -107,7 +108,7 @@ async function inputKeyDown(e:KeyboardEvent){
         <div class="ops">
             <div class="btn" v-if="needFold" @click="foldOpened = !foldOpened">查看{{c.Replies.length}}条回复</div>
             <div class="btn" @click="wantWrite=!wantWrite">回复ta</div>
-            <div class="btn" v-if="canDelete && !c.Hidden" @click="hide">删除</div>
+            <div class="btn del" v-if="canDelete && !c.Hidden" @click="hide">删除</div>
             <div v-if="wantWrite" class="replyWrite">
                 <input v-model="writingContent" spellcheck="false" @keydown="inputKeyDown" :placeholder="'回复 '+c.UserName"/>
                 <div>
@@ -176,6 +177,9 @@ async function inputKeyDown(e:KeyboardEvent){
         &:hover{
             color:#000
         }
+    }
+    .del{
+        margin-left: auto;
     }
 }
 .replyWrite{
