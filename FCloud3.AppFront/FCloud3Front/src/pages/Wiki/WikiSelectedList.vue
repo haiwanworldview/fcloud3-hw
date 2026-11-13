@@ -79,9 +79,9 @@ onMounted(async()=>{
 
 <template>
 <h1>
-    精选词条管理
+    精选轮播词条管理
     <div class="h1Btns">
-        <button @click="startCreating">添加</button>
+        <button @click="startCreating">添加词条</button>
     </div>
 </h1>
 <table>
@@ -127,7 +127,7 @@ onMounted(async()=>{
     <h1>编辑</h1>
     <table v-if="editing"><tbody>
         <tr>
-            <td>词条</td>
+            <td>词条(注:词条内无图片则默认海岏参设logo)</td>
             <td v-if="isCreating">
                 <div v-show="editing.WikiItemId" class="editingWikiTitle">已选择：{{ editing?.WikiTitle }}</div>
                 <Search :source="api.etc.quickSearch.wikiItem" :compact="true"
