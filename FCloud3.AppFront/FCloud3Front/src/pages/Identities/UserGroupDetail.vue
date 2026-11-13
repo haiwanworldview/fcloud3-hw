@@ -106,7 +106,7 @@ watch(props,async ()=>{
                 <div>组长: <RouterLink :to="`/u/${data.Owner}`">{{ data.Owner }}</RouterLink></div>
                 <div>人数: {{ data.FormalMembers.length }}</div>
                 <div v-if="data.IsMember" class="showLabel">
-                    <input type="checkbox" v-model="meShowItsLabel" @click="setShowLabel"> 显示本组名称为头衔
+                    <input type="checkbox" v-model="meShowItsLabel" @click="setShowLabel"> 词条中显示本组名称为头衔(词条拥有者小绿标)
                 </div>
             </div>
             <div v-if="data.CanInvite" class="search">
