@@ -32,8 +32,6 @@ onMounted(async()=>{
 
 const searchCategories = [
     { label: '词条', value: 'wiki' },
-    { label: '素材', value: 'material' },
-    { label: '用户', value: 'user' },
 ]
 </script>
 
@@ -90,13 +88,13 @@ const searchCategories = [
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconEdit"></div>
-                    <div class="overviewCardNum">14</div>
-                    <div class="overviewCardLabel">素材资源</div>
+                    <div class="overviewCardNum">10+</div>
+                    <div class="overviewCardLabel">入驻友站</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconFile"></div>
-                    <div class="overviewCardNum">17</div>
-                    <div class="overviewCardLabel">用户组织</div>
+                    <div class="overviewCardNum">10+</div>
+                    <div class="overviewCardLabel">下辖世界</div>
                 </div>
             </div>
         </div>
