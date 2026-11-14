@@ -23,7 +23,16 @@ onUnmounted(()=>{
             <a href="https://gitee.com/au114514/aarc-hwr" target="_blank">项目源码</a>
         </div>
         <div class="note">账户与本站不互通，需要单独注册</div>
-    </
+    </div>
+        <div class="toolItem">
+        <h2>海岏wiki私服支站</h2>
+        <div class="author">代码贡献 chip127 Miraheze团队</div>
+        <div class="intro">作为海岏私服主站(wiki)施工以至于无法访问时的平替站点。</div>
+        <div class="links">
+            <a href="https://haiwan.miraheze.org/" target="_blank">
+                <button class="ok">进入使用</button></a>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+        </div>
     <div class="toolItem">
         <h2>东璨wiki私服</h2>
         <div class="author">代码贡献 Au 安静</div>
