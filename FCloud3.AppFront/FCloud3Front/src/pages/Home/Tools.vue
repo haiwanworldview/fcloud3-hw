@@ -44,6 +44,16 @@ onUnmounted(()=>{
         </div>
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
+            <h2>自制报站及走字屏模拟器</h2>
+        <div class="author">代码贡献 380AM-0204</div>
+        <div class="intro">使用该程序设计地铁报站及走字屏</div>
+        <div class="links">
+            <a href="https://gbh.zhengxian.top/zdy.php" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://gitee.com/zhuangzhengxian/gj/" target="_blank">项目源码</a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
     <div class="toolItem">
         <h2>地形图生成器</h2>
         <div class="author">代码贡献 Au</div>
