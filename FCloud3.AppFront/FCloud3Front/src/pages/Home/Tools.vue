@@ -24,7 +24,7 @@ onUnmounted(()=>{
         </div>
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
-        <div class="toolItem">
+    <div class="toolItem">
         <h2>海岏wiki私服支站</h2>
         <div class="author">代码贡献 chip127 Miraheze团队</div>
         <div class="intro">作为海岏私服主站(wiki)施工以至于无法访问时的平替站点。</div>
@@ -45,6 +45,7 @@ onUnmounted(()=>{
         </div>
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
+    <div class="toolItem">
         <h2>自制报站及走字屏模拟器</h2>
         <div class="author">代码贡献 380AM-0204</div>
         <div class="intro">使用该程序设计地铁报站及走字屏</div>
@@ -84,6 +85,16 @@ onUnmounted(()=>{
             <a href="http://static.wiki.jowei19.com/upload/kjmneu1a.py" target="_blank">项目源码</a>
         </div>
     </div>
+    <div class="toolItem">
+            <h2>地形图生成器</h2>
+                    <div class="author">代码贡献 Au</div>
+                            <div class="intro">使用随机算法生成富有轮廓细节的地形图，可用于获取灵感或直接作为创作底图</div>
+                                    <div class="links">
+                                                <a href="http://mapgen.jowei19.com" target="_blank">
+                                                                <button class="ok">进入使用</button></a>
+                                                                            <a href="https://gitee.com/au114514/mapgen" target="_blank">项目源码</a>
+                                                                                    </div>
+                                                                                        </
 </div>
 </template>
 
