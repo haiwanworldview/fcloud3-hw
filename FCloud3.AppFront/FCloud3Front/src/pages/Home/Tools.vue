@@ -31,8 +31,9 @@ onUnmounted(()=>{
         <div class="links">
             <a href="https://haiwan.miraheze.org/" target="_blank">
                 <button class="ok">进入使用</button></a>
-        <div class="note">账户与本站不互通，需要单独注册</div>
         </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
     <div class="toolItem">
         <h2>东璨wiki私服</h2>
         <div class="author">代码贡献 Au 安静</div>
@@ -44,7 +45,7 @@ onUnmounted(()=>{
         </div>
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
-            <h2>自制报站及走字屏模拟器</h2>
+        <h2>自制报站及走字屏模拟器</h2>
         <div class="author">代码贡献 380AM-0204</div>
         <div class="intro">使用该程序设计地铁报站及走字屏</div>
         <div class="links">
@@ -71,9 +72,9 @@ onUnmounted(()=>{
         <div class="links">
             <a href="https://imageresizer.com/" target="_blank">
                 <button class="ok">进入使用</button>
-            </a>
         </div>
-        <div class="toolItem">
+    </div>
+    <div class="toolItem">
         <h2>地名生成器</h2>
         <div class="author">代码贡献 南京精灵的灵芝</div>
         <div class="intro">在线生成地名</div>
@@ -81,7 +82,6 @@ onUnmounted(()=>{
             <a href="http://static.wiki.jowei19.com/upload/ea21ixqc.html" target="_blank">
                 <button class="ok">进入使用</button>
             <a href="http://static.wiki.jowei19.com/upload/kjmneu1a.py" target="_blank">项目源码</a>
-            </a>
         </div>
     </div>
 </div>
