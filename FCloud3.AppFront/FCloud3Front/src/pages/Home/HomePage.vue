@@ -47,7 +47,7 @@ const searchCategories = [
                     <div class="sloganMain">海岏架空世界</div>
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">以铿锵的步伐，迈向全新征程，探索光辉海岏</div>
-                    <div class="sloganDesc" @click="router.push('/w/notice-20261025')"><p style="text-decoration: underline;">点我查看私服重要通知(所有人必须知悉)</p></div>
+                    <div class="sloganDesc">@click="router.push('/w/notice-20261025')"><p style="text-decoration: underline;">点我查看私服重要通知(所有人必须知悉)</p></div>
                 </div>
 
                 <div class="heroCard">
