@@ -29,8 +29,10 @@ import Footer from '@/components/Footer.vue'
         ④该页面丢失或与您建立链接失败，请刷新重试。
     </div>
     <div>
-        <a href="https://hw" target="_blank">点我退回至主页</a>
-        @click="router.push('/w/notice-20261025')"><p style="text-decoration: underline;">点我查询私服重要通知，了解更改部分页面</p><br/>
+        <a href="http://hwr.whjmctshb.com/#/HomePage/" target="_blank">点我退回至主页</a>
+    </div>
+    <div>
+        <a href="http://hwr.whjmctshb.com/#/w/notice-20261025/" target="_blank">点我查看私服修改通知查询相关事宜</a>
     </div>
 </div>
 <div class="footer">
