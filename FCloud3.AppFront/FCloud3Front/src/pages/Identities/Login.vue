@@ -125,6 +125,9 @@ onUnmounted(()=>{
                 </td>
             </tr>
         </tbody></table>
+        <a href="http://hwr.whjmctshb.com/#/qqlogin/">
+          <img src="login_230X48.png">
+        </a>
         <div class="login">
             <button @click="Login" class="confirm">登&nbsp;录</button>
         </div>
