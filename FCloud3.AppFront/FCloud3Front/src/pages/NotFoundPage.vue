@@ -14,12 +14,22 @@ import Footer from '@/components/Footer.vue'
         </div>
     </div>
     <div>
-        您看到这个页面，有几个可能原因：<br/>
-        ①该页面正在施工，导致用户端无法访问。<br/>
-        ②该页面已搬迁至其他页面。<br/>
-        ③该页面链接有误，请核实。<br/>
-        ④该页面丢失或与您建立链接失败，请刷新重试。<br/>
-        @click="router.push('/HomePage')"><p style="text-decoration: underline;">点我返回主页</p><br/>
+        您看到这个页面，有几个可能原因：
+    </div>
+    <div>
+        ①该页面正在施工，导致用户端无法访问。
+    </div>
+    <div>
+        ②该页面已搬迁至其他页面。
+    </div>
+    <div>
+        ③该页面链接有误，请核实。
+    </div>
+    <div>
+        ④该页面丢失或与您建立链接失败，请刷新重试。
+    </div>
+    <div>
+        <a href="https://hw" target="_blank">点我退回至主页</a>
         @click="router.push('/w/notice-20261025')"><p style="text-decoration: underline;">点我查询私服重要通知，了解更改部分页面</p><br/>
     </div>
 </div>
