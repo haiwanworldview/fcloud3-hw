@@ -1,9 +1,10 @@
 <script setup lang="ts">
-
+import Footer from '@/components/Footer.vue'
 </script>
 
+
 <template>
-    <h1>这个页面丢失了，请您重新确认链接地址</h1>
+<h1>404 Not Found</h1>
 </template>
 
 <style>
