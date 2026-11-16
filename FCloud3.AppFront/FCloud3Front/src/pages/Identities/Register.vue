@@ -73,13 +73,16 @@ onUnmounted(()=>{recoverTitle()})
         <div class="reg">
             <button @click="register" class="confirm">注&nbsp;册</button>
         </div>
+        <a href="http://hwr.whjmctshb.com/#/qqregister/">
+            <img src="login_white_76X24.png">
+        </a>
         <div class="notice">
             <Notice :type="'info'" :max-width="'300px'">
                 首次使用？注册前请先查看<RouterLink :to="'/Help'" target="_blank">平台使用帮助</RouterLink>
             </Notice>
             <Notice :type="'warn'" :max-width="'300px'">
-                为了确保内容合法合规，本平台为邀请制，新注册的账号为“游客”，不能进行编辑性质操作。
-                编辑内容需要“正式成员”身份。<br/><br/>
+                为了确保内容合规与团队安全，新注册的账号为“游客”，无权限进行编辑等操作。
+                编辑内容需要申请“正式成员（会员）”身份。<br/><br/>
                 {{ applyWay }}
             </Notice>
         </div>
