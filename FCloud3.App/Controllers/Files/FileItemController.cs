@@ -1,4 +1,4 @@
-﻿using FCloud3.App.Services.Filters;
+using FCloud3.App.Services.Filters;
 using FCloud3.App.Utils;
 using FCloud3.Entities.Identities;
 using FCloud3.Services.Files;
@@ -11,7 +11,7 @@ namespace FCloud3.App.Controllers.Files
     public class FileItemController : Controller, IAuthGrantTypeProvidedController
     {
         private readonly FileItemService _fileService;
-        private const int maxUploadLength = 15 * 1024 * 1024;
+        private const int maxUploadLength = 10 * 1024 * 1024 * 1024;
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.FileItem;
 
         public FileItemController(FileItemService fileService)
