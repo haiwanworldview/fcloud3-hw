@@ -25,6 +25,17 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
+        <h2>第三代海岏私服APP--海岏之庭</h2>
+        <div class="author">代码贡献 chip127 web-to-app团队</div>
+        <div class="intro">海岏私服的集成式安卓APP，更方便快捷地在您的安卓手机上使用海岏私服，<i>目前已经不再支持最新更新，欢迎期待第四代海岏私服APP</i></div>
+        <div class="links">
+            <a href="https://github.com/haiwanworldview/Courtyard-Of-Haiwan/releases/">
+                <img src="/get-it-on-github.png">
+            </a>
+        <a href="https://github.com/haiwanworldview/Courtyard-Of-Haiwan/" target="_blank">项目仓库（空壳）</a>
+        </div>
+    </div>
+    <div class="toolItem">
         <h2>海岏wiki私服支站</h2>
         <div class="author">代码贡献 chip127 Miraheze团队</div>
         <div class="intro">作为海岏私服主站(wiki)施工以至于无法访问时的平替站点。</div>
