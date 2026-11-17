@@ -74,7 +74,7 @@ onUnmounted(()=>{recoverTitle()})
             <button @click="register" class="confirm">注&nbsp;册</button>
         </div>
         <a href="http://hwr.whjmctshb.com/#/qqregister/">
-            <img src="login_white_76X24.png">
+            <img src="/login_white_76X24.png">
         </a>
         <div class="notice">
             <Notice :type="'info'" :max-width="'300px'">
