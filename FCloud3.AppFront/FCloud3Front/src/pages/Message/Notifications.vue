@@ -69,7 +69,7 @@ onUnmounted(()=>{
 <template>
     <h1>
         通知消息
-        <button v-if="notifs.some(x=>!x.Read)" @click="markRead('all')">全部已读</button>
+        <button v-if="notifs.some(x=>!x.Read)" @click="markRead('all')">全部设为已读</button>
     </h1>
     <div v-if="loaded" class="notifs">
         <div v-for="n in notifs" class="n">
@@ -81,15 +81,17 @@ onUnmounted(()=>{
             </div>
             <div v-else-if="n.Type == NotifType.CommentWikiReply">
                 <span class="s">{{ n.SName }}</span>
-                回复了你在
+                回复了你在“
                 <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>
-                下的评论
+                ”下的评论“
                 <span class="cmt">"{{ n.P2T }}"</span>
+                ”
             </div>
             <div v-else-if="n.Type == NotifType.UserGroupInvite">
                 <span class="s">{{ n.SName }}</span>
-                邀请你加入用户组
+                邀请你加入“
                 <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
+                ”用户组
             </div>
             <div class="right">
                 {{ n.Time }}
