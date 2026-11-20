@@ -60,6 +60,7 @@ namespace FCloud3.Services
             services.AddScoped<LatestWorkService>();
             services.AddScoped<WikiCenteredHomePageService>();
             services.AddScoped<WikiContentSearchService>();
+            services.AddScoped<FicKitArticleService>();
             services.AddScoped<MyWikisService>();
             services.AddScoped<LatestWikiExchangeService>();
             services.AddScoped<SplitService>();
