@@ -32,4 +32,4 @@ export interface FileUploadRequest
     Hash:string
 }
 
-export const fileUploadMaxSize = 1.5*1024*1024*1024
+export const fileUploadMaxSize = 1*1024*1024*1024
