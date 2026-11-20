@@ -68,6 +68,15 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
+        <h2>Terraflight 模块化地形飞行模拟器</h2>
+        <div class="author">代码贡献 TraeAI</div>
+        <div class="intro">模块化地形飞行模拟器第一版，为使用AI生成的先行初步试验版，仅为测试可行性，未来后续版本将代入海岏地形预设及东璨地形预设</div>
+        <div class="links">
+            <a href="https://terraflight.traesite.cn/" target="_blank">
+                <button class="ok">进入使用</button>
+        </div>
+    </div>
+    <div class="toolItem">
         <h2>开放地图编辑器CGoMap</h2>
         <div class="author">代码贡献 CentralGo</div>
         <div class="intro">创作独属于自己的交互式架空/现实地图</div>
