@@ -11,7 +11,7 @@ namespace FCloud3.App.Controllers.Files
     public class FileItemController : Controller, IAuthGrantTypeProvidedController
     {
         private readonly FileItemService _fileService;
-        private const int maxUploadLength = 1.5 * 1024 * 1024 * 1024;
+        private const int maxUploadLength = 1 * 1024 * 1024 * 1024;
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.FileItem;
 
         public FileItemController(FileItemService fileService)
