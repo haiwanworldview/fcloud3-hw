@@ -85,6 +85,7 @@ const searchCategories = [
                 <div class="heroGradient"></div>
                 <div class="heroPattern"></div>
             </div>
+            <div class="heroStack">
             <div class="heroContent">
                 <div class="sloganBlock">
                     <div class="sloganMain">海岏团队</div>
@@ -107,6 +108,32 @@ const searchCategories = [
                     </div>
                 </div>
             </div>
+
+            <div class="overviewSection">
+                <div class="overviewGrid">
+                    <div class="overviewCard">
+                        <div class="overviewCardIcon overviewIconWiki"></div>
+                        <div class="overviewCardNum">{{ fmtCount(siteStats?.wikiCount) }}</div>
+                        <div class="overviewCardLabel">收录词条</div>
+                    </div>
+                    <div class="overviewCard">
+                        <div class="overviewCardIcon overviewIconUser"></div>
+                        <div class="overviewCardNum">{{ fmtCount(siteStats?.userCount) }}</div>
+                        <div class="overviewCardLabel">注册用户</div>
+                    </div>
+                    <div class="overviewCard">
+                        <div class="overviewCardIcon overviewIconEdit"></div>
+                        <div class="overviewCardNum">{{ fmtCount(toolCount) }}</div>
+                        <div class="overviewCardLabel">入驻友站</div>
+                    </div>
+                    <div class="overviewCard">
+                        <div class="overviewCardIcon overviewIconFile"></div>
+                        <div class="overviewCardNum">{{ fmtCount(siteStats?.groupCount) }}</div>
+                        <div class="overviewCardLabel">下辖组别</div>
+                    </div>
+                </div>
+            </div>
+            </div>
         </div>
 
         <SideBar ref="createWikiSidebar">
@@ -115,31 +142,6 @@ const searchCategories = [
 
         <div class="contentSection">
             <WikiCenteredHomePage></WikiCenteredHomePage>
-        </div>
-
-        <div class="overviewSection">
-            <div class="overviewGrid">
-                <div class="overviewCard">
-                    <div class="overviewCardIcon overviewIconWiki"></div>
-                    <div class="overviewCardNum">{{ fmtCount(siteStats?.wikiCount) }}</div>
-                    <div class="overviewCardLabel">收录词条</div>
-                </div>
-                <div class="overviewCard">
-                    <div class="overviewCardIcon overviewIconUser"></div>
-                    <div class="overviewCardNum">{{ fmtCount(siteStats?.userCount) }}</div>
-                    <div class="overviewCardLabel">注册用户</div>
-                </div>
-                <div class="overviewCard">
-                    <div class="overviewCardIcon overviewIconEdit"></div>
-                    <div class="overviewCardNum">{{ fmtCount(toolCount) }}</div>
-                    <div class="overviewCardLabel">入驻友站</div>
-                </div>
-                <div class="overviewCard">
-                    <div class="overviewCardIcon overviewIconFile"></div>
-                    <div class="overviewCardNum">{{ fmtCount(siteStats?.groupCount) }}</div>
-                    <div class="overviewCardLabel">下辖组别</div>
-                </div>
-            </div>
         </div>
 
         <Footer></Footer>
@@ -160,9 +162,19 @@ const searchCategories = [
     position: relative;
     min-height: 500px;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    padding: 40px 20px 60px;
+    padding: 40px 20px 24px;
+}
+/* hero 内容与统计卡片上下排列，共用一个层叠上下文 */
+.heroStack{
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
 }
 .heroBg{
     position: fixed;
@@ -303,9 +315,8 @@ const searchCategories = [
 }
 
 .overviewSection{
-    max-width: 1100px;
-    margin: 40px auto 20px;
-    padding: 0 20px;
+    /* 位于 hero 区内、创建新词条卡片下方 */
+    margin-top: 28px;
 }
 .overviewGrid{
     display: grid;
