@@ -8,11 +8,9 @@ import SideBar from '@/components/SideBar.vue';
 import CreateWiki from '@/components/Wiki/CreateWiki.vue';
 import { onMounted, ref, useTemplateRef } from 'vue';
 import { guideInfo } from '@/utils/guideInfo';
-import { useRouter } from 'vue-router';
 
 const api = injectApi();
 const { jumpToViewWiki } = useWikiParsingRoutesJump();
-const router = useRouter();
 const creatingWiki = ref(false);
 const createWikiSidebar = useTemplateRef('createWikiSidebar')
 function toggleSidebar(){

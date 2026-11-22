@@ -8,7 +8,6 @@ import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { UserType } from '@/models/identities/user';
-import LongPress from '@/components/LongPress.vue';
 
 const props = defineProps<{
     c:CommentViewResult,
