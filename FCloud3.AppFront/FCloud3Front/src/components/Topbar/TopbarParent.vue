@@ -52,12 +52,12 @@ function toggleFold(){
                 <img :src="iden.AvtSrc"/>
                 <span class="avtName">{{ iden.Name }}</span>
             </div>
-            <div style="text-align:center;margin:20px 0;"><a href="http://hwr.whjmctshb.com/#/w/notice-20261025" style="display:inline-block;padding:13px 34px;background:rgba(28,63,109,0.72);border:2px solid rgba(90,130,220,0.65);border-radius:20px;font-size:15px;color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,0.25);text-decoration:none;font-weight:700;transition:0.3s cubic-bezier(0.25,0.46,0.45,0.94);box-shadow:0 5px 16px rgba(35,60,120,0.4);backdrop-filter:blur(6px);" onmouseover="this.style.background='rgba(42,88,148,0.85)';this.style.transform='translateY(-3px) scale(1.04)';this.style.boxShadow='0 8px 26px rgba(70,110,210,0.65)';this.style.border='2px solid rgba(120,160,255,0.8)';" onmouseout="this.style.background='rgba(28,63,109,0.72)';this.style.transform='translateY(0) scale(1)';this.style.boxShadow='0 5px 16px rgba(35,60,120,0.4)';this.style.border='2px solid rgba(90,130,220,0.65)';">重要通知</a></div>
         </template>
         <template v-else>
             <button class="authBtn loginBtn" @click="jumpToRegister()">注册</button>
             <button class="authBtn registerBtn" @click="jumpToLogin()">登录</button>
         </template>
+        <a class="noticeBtn" href="http://hwr.whjmctshb.com/#/w/notice-20261025" target="_blank" rel="noopener noreferrer">重要通知</a>
         <div class="foldBtn">
             <img :src="itemsImg" @click="toggleFold"/>
             <div v-show="unreadNotifCount>0" class="notifDot"></div>
@@ -141,6 +141,28 @@ function toggleFold(){
     justify-content: right;
     gap: 10px;
     align-items: center;
+    .noticeBtn{
+        display: inline-block;
+        padding: 13px 34px;
+        background: rgba(28,63,109,0.72);
+        border: 2px solid rgba(90,130,220,0.65);
+        border-radius: 20px;
+        font-size: 15px;
+        color: #ffffff;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.25);
+        text-decoration: none;
+        font-weight: 700;
+        white-space: nowrap;
+        transition: 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
+        box-shadow: 0 5px 16px rgba(35,60,120,0.4);
+        backdrop-filter: blur(6px);
+        &:hover{
+            background: rgba(42,88,148,0.85);
+            transform: translateY(-3px) scale(1.04);
+            box-shadow: 0 8px 26px rgba(70,110,210,0.65);
+            border-color: rgba(120,160,255,0.8);
+        }
+    }
     .notifIcon{
         position: relative;
         cursor: pointer;
@@ -250,6 +272,17 @@ function toggleFold(){
     }
     .topbarVert{
         display: none;
+    }
+}
+
+@media screen and (max-width: 599px){
+    .right{
+        gap: 6px;
+        .noticeBtn{
+            padding: 8px 14px;
+            font-size: 13px;
+            border-radius: 14px;
+        }
     }
 }
 </style>
