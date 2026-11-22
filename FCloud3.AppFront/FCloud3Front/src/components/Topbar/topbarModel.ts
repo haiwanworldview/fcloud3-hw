@@ -23,7 +23,16 @@ export async function getTopbarModel(): Promise<TopbarModel> {
             },
             {
                 Title: "通知",
-                Link: "/w/notice-20261025"
+                SubItems: [
+                    {
+                        Title: "本平台使用规定的补充",
+                        Link: "/rules"
+                    },
+                    {
+                        Title: "私服修改通知",
+                        Link: "/w/notice-20261025"
+                    }
+                ]
             },
             {
                 Title: "创作",
