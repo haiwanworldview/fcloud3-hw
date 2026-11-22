@@ -151,7 +151,8 @@ const searchCategories = [
 
 .homePage{
     min-height: 100vh;
-    background-color: gv.$slate-50;
+    /* 透明：让 fixed 的 heroBg 渐变（z-index:-1）能透出来，同时所有内容都在它之上绘制 */
+    background-color: transparent;
 }
 
 .heroSection{
@@ -168,7 +169,7 @@ const searchCategories = [
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 0;
+    z-index: -1;
     pointer-events: none;
 }
 .heroGradient{
