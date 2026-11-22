@@ -72,7 +72,7 @@ onUnmounted(()=>{
         <div class="author">代码贡献 chip127 TraeAI</div>
         <div class="intro">模块化地形飞行模拟器第一版，为使用AI生成、由chip127修改的先行初步试验版，仅为测试可行性，未来后续版本将代入海岏地形预设及东璨地形预设</div>
         <div class="links">
-            <a href="https://terraflight.traesite.cn/" target="_blank">
+            <a href="https://terraflight.traesite.cn/" target="_blank"></a>
                 <button class="ok">进入使用</button>
         </div>
     </div>
@@ -102,7 +102,7 @@ onUnmounted(()=>{
         <div class="intro">在线对各种图片进行格式转换、裁剪、尺寸调整、压缩等操作</div>
         <div class="links">
             <a href="https://imageresizer.com/" target="_blank">
-                <button class="ok">进入使用</button>
+                <button class="ok">进入使用</button></a>
         </div>
     </div>
     <div class="toolItem">
@@ -111,7 +111,7 @@ onUnmounted(()=>{
         <div class="intro">在线生成地名</div>
         <div class="links">
             <a href="http://static.wiki.jowei19.com/upload/ea21ixqc.html" target="_blank">
-                <button class="ok">进入使用</button>
+                <button class="ok">进入使用</button></a>
             <a href="http://static.wiki.jowei19.com/upload/kjmneu1a.py" target="_blank">项目源码</a>
         </div>
     </div>
