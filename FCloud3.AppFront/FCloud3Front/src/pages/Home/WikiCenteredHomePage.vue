@@ -228,16 +228,14 @@ onMounted(async()=>{
         gap: 8px;
         .cardItemLink{
             font-size: 14px;
-            /* 首页链接要求醒目：红色加粗 */
-            color: #dc2626;
-            font-weight: 700;
+            color: gv.$slate-700;
             text-decoration: none;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
             &:hover{
-                color: #b91c1c;
-                text-decoration: underline;
+                color: gv.$blue-600;
+                text-decoration: none;
             }
         }
         .tInfo{
@@ -258,11 +256,7 @@ onMounted(async()=>{
     .dirLeft{
         flex: 1;
         .cardItemLink{
-            color: #dc2626;
-            font-weight: 700;
-            &:hover{
-                color: #b91c1c;
-            }
+            color: gv.$slate-500;
         }
     }
     .cardItemText:last-child{

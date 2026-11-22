@@ -91,7 +91,7 @@ const searchCategories = [
                     <div class="sloganMain">海岏团队</div>
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">以铿锵的步伐，迈向全新征程，探索光辉海岏</div>
-                    <div class="sloganDesc"><a href="http://hwr.whjmctshb.com/#/w/notice-20261025/" target="_blank">点我查看重要通知（所有人必须知悉）</a></div>
+                    <div class="sloganDesc"><a class="noticeLink" href="http://hwr.whjmctshb.com/#/w/notice-20261025/" target="_blank">点我查看重要通知（所有人必须知悉）</a></div>
                 </div>
 
                 <div class="heroCard">
@@ -233,6 +233,22 @@ const searchCategories = [
         color: rgba(255,255,255,0.55);
         letter-spacing: 0.08em;
         line-height: 1.8;
+    }
+    /* 首屏重要通知链接：红色加粗，在蓝色渐变上提高对比 */
+    .noticeLink{
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 4px;
+        background: rgba(255,255,255,0.92);
+        color: #e02424;
+        font-size: 16px;
+        font-weight: 800;
+        text-decoration: none;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+        &:hover{
+            background: #ffffff;
+            color: #b91c1c;
+        }
     }
     .sloganLinks{
         margin-top: 24px;
