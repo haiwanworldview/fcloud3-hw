@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted } from 'vue';
 import { setTitleTo, recoverTitle } from '@/utils/titleSetter';
 
-onMounted(()=>{setTitleTo('平台使用指引与规定(新)'})
+onMounted(()=>{setTitleTo('平台使用指引与规定(新)')})
 onUnmounted(()=>{recoverTitle()})
 </script>
 
