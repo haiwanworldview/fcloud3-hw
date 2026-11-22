@@ -128,7 +128,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/FicKit/TransportPaint"
                     },
                     {
-                        Title: "庭堂文库",
+                        Title: "海岏文库",
                         Link: "/FicKit/Article"
                     }
                 ]
