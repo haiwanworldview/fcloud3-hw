@@ -232,7 +232,8 @@ onUnmounted(()=>{
         width: 100%;
         height: 100%;
         inset: 0px;
-        z-index: -1;
+        /* 原来是 -1，会被卡片白底盖住，图片整块看不见 */
+        z-index: 0;
         object-fit: cover;
     }
 }

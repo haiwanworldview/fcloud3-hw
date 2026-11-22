@@ -108,7 +108,9 @@ onMounted(async()=>{
         <div class="cardHeader">
             <span class="cardTitle">精选推荐</span>
         </div>
-        <WikiSelectedSwiperContainer class="swiperInner"></WikiSelectedSwiperContainer>
+        <!-- 注意：这里不能再用 swiperInner 之类与 Swiper 组件内部类重名的 class，
+             否则 Swiper 的 .swiperInner{position:absolute} 会作用到外层框架，导致轮播脱离卡片 -->
+        <WikiSelectedSwiperContainer class="selectedSwiper"></WikiSelectedSwiperContainer>
     </div>
 
     <div class="contentCard">
@@ -269,7 +271,7 @@ onMounted(async()=>{
     box-shadow: gv.$shadow-card;
     border: 1px solid gv.$slate-100;
     overflow: hidden;
-    .swiperInner{
+    .selectedSwiper{
         padding: 0;
     }
 }
