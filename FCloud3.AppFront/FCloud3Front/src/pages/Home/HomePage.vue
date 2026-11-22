@@ -14,6 +14,7 @@ import { UserType } from '@/models/identities/user';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { injectPop } from '@/provides';
 import { SiteStatistics } from '@/models/etc/siteStatistics';
+import { toolCount } from './toolsCount';
 
 const api = injectApi();
 const { jumpToViewWiki } = useWikiParsingRoutesJump();
@@ -130,13 +131,13 @@ const searchCategories = [
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconEdit"></div>
-                    <div class="overviewCardNum">{{ guideInfo.friendSiteCount }}</div>
+                    <div class="overviewCardNum">{{ fmtCount(toolCount) }}</div>
                     <div class="overviewCardLabel">入驻友站</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconFile"></div>
-                    <div class="overviewCardNum">{{ guideInfo.worldCount }}</div>
-                    <div class="overviewCardLabel">下辖世界</div>
+                    <div class="overviewCardNum">{{ fmtCount(siteStats?.groupCount) }}</div>
+                    <div class="overviewCardLabel">下辖组别</div>
                 </div>
             </div>
         </div>
