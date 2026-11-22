@@ -6,11 +6,46 @@ import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import Footer from '@/components/Footer.vue'
 import SideBar from '@/components/SideBar.vue';
 import CreateWiki from '@/components/Wiki/CreateWiki.vue';
-import { onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { guideInfo } from '@/utils/guideInfo';
+import { storeToRefs } from 'pinia';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { UserType } from '@/models/identities/user';
+import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
+import { injectPop } from '@/provides';
 
 const api = injectApi();
 const { jumpToViewWiki } = useWikiParsingRoutesJump();
+const { jumpToLogin } = useIdentityRoutesJump();
+const { iden } = storeToRefs(useIdentityInfoStore());
+const pop = injectPop();
+
+//创建按钮随身份变化：未登录 / 游客 / 正式成员及以上
+const createBtnMode = computed<'notLoggedIn'|'tourist'|'member'>(()=>{
+    if(!iden.value.Id || !iden.value.LeftSeconds)
+        return 'notLoggedIn';
+    if(iden.value.Type === UserType.Tourist)
+        return 'tourist';
+    return 'member';
+});
+const createBtnText = computed(()=>{
+    if(createBtnMode.value === 'notLoggedIn')
+        return '创建新词条(请先登录)';
+    if(createBtnMode.value === 'tourist')
+        return '创建新词条(需正式成员)';
+    return '创建新词条';
+});
+function onCreateWikiClick(){
+    if(createBtnMode.value === 'notLoggedIn'){
+        jumpToLogin();
+        return;
+    }
+    if(createBtnMode.value === 'tourist'){
+        pop.value?.show('游客无编辑权限，需申请“正式成员”身份后才能创建词条', 'warning');
+        return;
+    }
+    toggleSidebar();
+}
 const creatingWiki = ref(false);
 const createWikiSidebar = useTemplateRef('createWikiSidebar')
 function toggleSidebar(){
@@ -57,7 +92,7 @@ const searchCategories = [
                             <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'" :categories="searchCategories"></Search>
                         </div>
                         <div class="heroActions">
-                            <button @click="toggleSidebar" class="createBtn">创建新词条(请先登录)</button>
+                            <button @click="onCreateWikiClick" class="createBtn">{{ createBtnText }}</button>
                         </div>
                     </div>
                 </div>
