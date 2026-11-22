@@ -29,7 +29,7 @@ async function load(){
             return{
                 title:ws.WikiTitle||' ',
                 link:link,
-                imgUrl:ws.CoverUrl||'/hw.png',
+                imgUrl:ws.CoverUrl||'/hw-banner.png',
                 desc:ws.Intro||' '
             }
         })
