@@ -22,7 +22,7 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 Link: "/HomePage"
             },
             {
-                Title: "更新通知",
+                Title: "通知",
                 Link: "/w/notice-20261025"
             },
             {
