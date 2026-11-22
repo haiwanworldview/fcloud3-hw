@@ -135,6 +135,7 @@ namespace FCloud3.Services.Identities
                 Id = id,
                 Name = group.Name,
                 Owner = owner?.Name,
+                OwnerId = group.OwnerUserId,
                 CanEdit = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
                 CanInvite = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
                 IsMember = formalMembers.Any(x => x.Id == _userId),
@@ -186,6 +187,39 @@ namespace FCloud3.Services.Identities
             }
             return _userToGroupRepo.RemoveUserFromGroup(userId, groupId, out errmsg);
         }
+        public bool TransferOwner(int groupId, int newOwnerId, out string? errmsg)
+        {
+            errmsg = null;
+            var g = _userGroupRepo.GetById(groupId);
+            if (g is null)
+            {
+                errmsg = "找不到指定群组";
+                return false;
+            }
+            if (g.OwnerUserId != _userId)
+            {
+                errmsg = "只有组长可以转让组长";
+                return false;
+            }
+            if (newOwnerId == g.OwnerUserId)
+            {
+                errmsg = "该用户已经是组长";
+                return false;
+            }
+            if (_userRepo.GetById(newOwnerId) is null)
+            {
+                errmsg = "找不到指定的用户";
+                return false;
+            }
+            var relation = _userToGroupRepo.GetRelation(groupId, newOwnerId);
+            if (relation is null || !relation.Type.IsFormalMember())
+            {
+                errmsg = "只能转让给本组的正式成员";
+                return false;
+            }
+            g.OwnerUserId = newOwnerId;
+            return _userGroupRepo.TryUpdate(g, out errmsg);
+        }
         public bool Leave(int groupId, out string? errmsg)
         {
             var owner = _userGroupRepo.GetOwnerIdById(groupId);
@@ -226,6 +260,7 @@ namespace FCloud3.Services.Identities
             public int Id { get; set; }
             public string? Name { get; set; }
             public string? Owner { get; set; }
+            public int OwnerId { get; set; }
             public bool CanEdit { get; set; }
             public bool CanInvite { get; set; }
             public bool IsMember { get; set; }

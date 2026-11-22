@@ -247,6 +247,16 @@ export class Api{
                 )
                 return resp.success
             },
+            transferOwner:async(groupId:number, newOwnerId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/UserGroup/TransferOwner",
+                    "get",
+                    {groupId, newOwnerId},
+                    "已转让组长",
+                    true
+                )
+                return resp.success
+            },
             leave:async(groupId:number)=>{
                 const resp = await this.httpClient.request(
                     "/api/UserGroup/Leave",

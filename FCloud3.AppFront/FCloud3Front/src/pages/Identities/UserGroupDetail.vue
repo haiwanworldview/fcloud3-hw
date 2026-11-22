@@ -64,6 +64,20 @@ async function editInfo() {
         emit('needRefresh');
     }
 }
+// 两步确认，避免误点直接交出组长
+const pendingTransferId = ref<number|null>(null);
+async function transferOwner(member:{Id:number, Name:string}) {
+    if(pendingTransferId.value !== member.Id){
+        pendingTransferId.value = member.Id;
+        return;
+    }
+    const res = await api.identites.userGroup.transferOwner(props.id, member.Id);
+    pendingTransferId.value = null;
+    if(res){
+        await loadData();
+        emit('needRefresh');
+    }
+}
 async function removeUser(userId:number) {
     const res = await api.identites.userGroup.removeUserFromGroup(userId, props.id);
     if(res){
@@ -125,9 +139,15 @@ watch(props,async ()=>{
                     <td class="typeHead" :colspan="data.CanEdit?2:1">成员列表</td>
                 </tr>
                 <tr v-for="m in data.FormalMembers">
-                    <td class="memberName" @click="jumpToUserCenter(m.Name)">{{ m.Name }}</td>
+                    <td class="memberName" @click="jumpToUserCenter(m.Name)">
+                        {{ m.Name }}
+                        <span v-if="m.Id===data.OwnerId" class="ownerTag">组长</span>
+                    </td>
                     <td v-if="data.CanEdit" class="toMemberOpTd">
-                        <button class="lite" @click="removeUser(m.Id)">移出</button>
+                        <button v-if="m.Id!==data.OwnerId" class="lite" :class="{danger: pendingTransferId===m.Id}" @click="transferOwner(m)">
+                            {{ pendingTransferId===m.Id ? '确认转让' : '设为组长' }}
+                        </button>
+                        <button v-if="m.Id!==data.OwnerId" class="lite" @click="removeUser(m.Id)">移出</button>
                     </td> 
                 </tr>
             </tbody></table>
@@ -166,6 +186,20 @@ watch(props,async ()=>{
 }
 .toMemberOpTd{
     width: 50px;
+    white-space: nowrap;
+}
+.toMemberOpTd button{
+    margin: 1px 0;
+}
+.ownerTag{
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 3px;
+    background-color: #f0b429;
+    color: #fff;
+    font-size: 12px;
+    vertical-align: middle;
 }
 .showLabel{
     color: #666;

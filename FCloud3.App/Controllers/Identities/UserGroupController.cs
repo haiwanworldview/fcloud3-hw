@@ -90,6 +90,15 @@ namespace FCloud3.App.Controllers.Identities
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp();
         }
+        /// <summary>转让组长：仅组长可操作，目标须为本组正式成员</summary>
+        [UserTypeRestricted]
+        public IActionResult TransferOwner(int groupId, int newOwnerId)
+        {
+            var res = _userGroupService.TransferOwner(groupId, newOwnerId, out string? errmsg);
+            if (!res)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
         public IActionResult Leave(int groupId)
         {
             var res = _userGroupService.Leave(groupId, out string? errmsg);

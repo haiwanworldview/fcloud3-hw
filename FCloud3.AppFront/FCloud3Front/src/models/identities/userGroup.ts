@@ -19,6 +19,7 @@ export interface UserGroupDetailResult{
     Id:number,
     Name:string,
     Owner?:string,
+    OwnerId:number,
     CanEdit:boolean,
     CanInvite:boolean,
     IsMember:boolean,
