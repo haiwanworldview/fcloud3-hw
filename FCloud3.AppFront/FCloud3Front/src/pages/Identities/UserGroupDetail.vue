@@ -147,7 +147,7 @@ watch(props,async ()=>{
                         <button v-if="m.Id!==data.OwnerId" class="lite" :class="{danger: pendingTransferId===m.Id}" @click="transferOwner(m)">
                             {{ pendingTransferId===m.Id ? '确认转让' : '设为组长' }}
                         </button>
-                        <button v-if="m.Id!==data.OwnerId" class="lite" @click="removeUser(m.Id)">移出</button>
+                        <button v-if="m.Id!==data.OwnerId" class="lite" @click="removeUser(m.Id)">    移出本组</button>
                     </td> 
                 </tr>
             </tbody></table>
