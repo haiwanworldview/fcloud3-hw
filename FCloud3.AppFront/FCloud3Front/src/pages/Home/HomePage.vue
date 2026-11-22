@@ -13,6 +13,7 @@ import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { injectPop } from '@/provides';
+import { SiteStatistics } from '@/models/etc/siteStatistics';
 
 const api = injectApi();
 const { jumpToViewWiki } = useWikiParsingRoutesJump();
@@ -56,11 +57,19 @@ function toggleSidebar(){
     }
 }
 
+const siteStats = ref<SiteStatistics|null>(null);
+const fmtCount = (n:number|null|undefined)=>{
+    if(n === undefined || n === null)
+        return '—';
+    return n.toLocaleString('zh-CN');
+}
+
 const introPathName = ref<string|null|undefined>();
 const mainRepoOnly = ref<boolean>(false)
 onMounted(async()=>{
     introPathName.value = guideInfo.siteIntro
     mainRepoOnly.value = guideInfo.mainRepoOnly
+    siteStats.value = (await api.etc.siteStatistics.get()) ?? null
 })
 
 const searchCategories = [
@@ -111,22 +120,22 @@ const searchCategories = [
             <div class="overviewGrid">
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconWiki"></div>
-                    <div class="overviewCardNum">100+</div>
+                    <div class="overviewCardNum">{{ fmtCount(siteStats?.wikiCount) }}</div>
                     <div class="overviewCardLabel">收录词条</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconUser"></div>
-                    <div class="overviewCardNum">100+</div>
+                    <div class="overviewCardNum">{{ fmtCount(siteStats?.userCount) }}</div>
                     <div class="overviewCardLabel">注册用户</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconEdit"></div>
-                    <div class="overviewCardNum">10+</div>
+                    <div class="overviewCardNum">{{ guideInfo.friendSiteCount }}</div>
                     <div class="overviewCardLabel">入驻友站</div>
                 </div>
                 <div class="overviewCard">
                     <div class="overviewCardIcon overviewIconFile"></div>
-                    <div class="overviewCardNum">10+</div>
+                    <div class="overviewCardNum">{{ guideInfo.worldCount }}</div>
                     <div class="overviewCardLabel">下辖世界</div>
                 </div>
             </div>

@@ -28,6 +28,7 @@ import { OpRecordGetRequest, OpRecordViewModel } from '@/models/messages/opRecor
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
+import { SiteStatistics } from '@/models/etc/siteStatistics';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1179,6 +1180,17 @@ export class Api{
         }
     }
     etc = {
+        siteStatistics:{
+            get: async()=>{
+                const res = await this.httpClient.request(
+                    "/api/SiteStatistics/Get",
+                    "get",
+                    {})
+                if(res.success){
+                    return res.data as SiteStatistics;
+                }
+            },
+        },
         quickSearch:{
             wikiItem:async(s:string, excludeDir?:number)=>{
                 const res = await this.httpClient.request(

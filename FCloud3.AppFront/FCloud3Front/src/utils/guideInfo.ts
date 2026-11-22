@@ -7,4 +7,6 @@ export const guideInfo = {
     siteRegulations: import.meta.env.VITE_SiteRegulations,
     footerLinks: import.meta.env.VITE_FooterLinks,
     mainRepoOnly: import.meta.env.VITE_MainRepoOnly != "false"
+    ,friendSiteCount: import.meta.env.VITE_FriendSiteCount ?? "10+"
+    ,worldCount: import.meta.env.VITE_WorldCount ?? "10+"
 }
