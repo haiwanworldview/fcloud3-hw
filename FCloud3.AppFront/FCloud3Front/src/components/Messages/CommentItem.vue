@@ -108,7 +108,7 @@ async function inputKeyDown(e:KeyboardEvent){
         <div class="ops">
             <div class="btn" v-if="needFold" @click="foldOpened = !foldOpened">查看{{c.Replies.length}}条回复</div>
             <div class="btn" @click="wantWrite=!wantWrite">回复ta</div>
-            <LongPress class="del" v-if="canDelete && !c.Hidden" :reached="hide">删除</LongPress>
+            <LongPress class="del" v-if="canDelete && !c.Hidden" :reached="hide">长按删除评论</LongPress>
             <div v-if="wantWrite" class="replyWrite">
                 <input v-model="writingContent" spellcheck="false" @keydown="inputKeyDown" :placeholder="'回复 '+c.UserName"/>
                 <div>
