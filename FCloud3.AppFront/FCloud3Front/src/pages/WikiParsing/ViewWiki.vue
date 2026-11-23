@@ -539,6 +539,8 @@ onUnmounted(()=>{
                     <button v-if="displayInfo.CurrentUserAccess" @click="jumpToWikiEdit(wikiPathName)">设置</button>
                     <button v-if="displayInfo.CurrentUserAccess" @click="jumpToWikiContentEdit(wikiPathName)">编辑</button>
                 </div>
+                <!-- 词条编号：仅管理员/超管可见 -->
+                <div class="wikiId" v-if="currentUser.Type >= UserType.Admin">词条ID：{{ displayInfo.WikiId }}</div>
                 
                 <LongPress v-if="currentUser.Type >= UserType.Admin" :reached="toggleSealed">
                     {{ displayInfo.Sealed ? '解除隐藏': '隐藏词条'}}
@@ -784,6 +786,13 @@ onUnmounted(()=>{
     flex-shrink: 0;
     .btns-main{
         display: flex;
+    }
+    .wikiId{
+        font-size: 12px;
+        line-height: 1.3;
+        color: #94a3b8;
+        text-align: right;
+        user-select: text;
     }
 }
 .sealed{
