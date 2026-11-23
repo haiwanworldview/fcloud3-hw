@@ -124,11 +124,12 @@ onUnmounted(()=>{
                 </td>
             </tr>
         </tbody></table>
-        <a href="http://hwr.whjmctshb.com/#/qqlogin/">
-          <img src="/login_230X48.png">
-        </a>
         <div class="login">
             <button @click="Login" class="confirm">登&nbsp;录</button>
+            <span class="sep">|</span>
+            <a class="qqLogin" href="http://hwr.whjmctshb.com/#/qqlogin/" target="_blank">
+                <img src="/login_230X48.png" alt="QQ登录">
+            </a>
         </div>
         <div class="needExpire">
             <div @click="setExpire=!setExpire" style="cursor: pointer;">记住我的登录状态时间</div>
@@ -201,6 +202,18 @@ input{
 .login{
     display: flex;
     justify-content: center;
+    align-items: center;
+    gap: 12px;
+}
+.login .sep{
+    color: #cfcfcf;
+    font-size: 16px;
+    line-height: 1;
+}
+.login .qqLogin img{
+    display: block;
+    height: 36px;
+    width: auto;
 }
 button.logout{
     background-color: gray;
