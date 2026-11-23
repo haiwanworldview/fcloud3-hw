@@ -28,7 +28,7 @@ import { OpRecordGetRequest, OpRecordViewModel } from '@/models/messages/opRecor
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
-import { SiteStatistics } from '@/models/etc/siteStatistics';
+import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1201,6 +1201,14 @@ export class Api{
     }
     etc = {
         siteStatistics:{
+            visit: async()=>{
+                const resp = await this.httpClient.request("/api/SiteStatistics/Visit", "get")
+                return resp.data as SiteVisitCount | undefined
+            },
+            today: async()=>{
+                const resp = await this.httpClient.request("/api/SiteStatistics/Today", "get")
+                return resp.data as SiteVisitCount | undefined
+            },
             get: async()=>{
                 const res = await this.httpClient.request(
                     "/api/SiteStatistics/Get",

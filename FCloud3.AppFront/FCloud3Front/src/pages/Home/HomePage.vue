@@ -5,7 +5,7 @@ import { injectApi } from '@/provides';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import SideBar from '@/components/SideBar.vue';
 import CreateWiki from '@/components/Wiki/CreateWiki.vue';
-import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { guideInfo } from '@/utils/guideInfo';
 import { storeToRefs } from 'pinia';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
@@ -58,6 +58,17 @@ function toggleSidebar(){
 }
 
 const siteStats = ref<SiteStatistics|null>(null);
+// 今日访问量：仅会员及以上可见
+const canSeeVisit = computed(()=> iden.value.Id > 0 && iden.value.Type >= UserType.Member);
+const visitCount = ref<number|null>(null);
+async function loadVisitCount(){
+    if(visitCount.value !== null)
+        return;
+    const visit = await api.etc.siteStatistics.today();
+    visitCount.value = visit?.Count ?? null;
+}
+// 身份是异步获取的，等确定能看到时再拉一次访问量
+watch(canSeeVisit, (v)=>{ if(v) loadVisitCount(); })
 const fmtCount = (n:number|null|undefined)=>{
     if(n === undefined || n === null)
         return '—';
@@ -70,6 +81,8 @@ onMounted(async()=>{
     introPathName.value = guideInfo.siteIntro
     mainRepoOnly.value = guideInfo.mainRepoOnly
     siteStats.value = (await api.etc.siteStatistics.get()) ?? null
+    if(canSeeVisit.value)
+        await loadVisitCount();
 })
 
 const searchCategories = [
@@ -129,6 +142,11 @@ const searchCategories = [
                         <div class="overviewCardIcon overviewIconFile"></div>
                         <div class="overviewCardNum">{{ fmtCount(siteStats?.groupCount) }}</div>
                         <div class="overviewCardLabel">下辖组别</div>
+                    </div>
+                    <div class="overviewCard" v-if="canSeeVisit">
+                        <div class="overviewCardIcon overviewIconVisit"></div>
+                        <div class="overviewCardNum">{{ fmtCount(visitCount) }}</div>
+                        <div class="overviewCardLabel">本网站今日访问量</div>
                     </div>
                 </div>
             </div>
@@ -334,7 +352,8 @@ const searchCategories = [
 }
 .overviewGrid{
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* 会员多看到一张「今日访问量」卡片，用 auto-fit 自适应列数 */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 16px;
 }
 .overviewCard{
@@ -367,6 +386,9 @@ const searchCategories = [
     }
     .overviewIconFile{
         background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    }
+    .overviewIconVisit{
+        background: linear-gradient(135deg, #22c55e, #14b8a6);
     }
     .overviewCardNum{
         font-size: 26px;

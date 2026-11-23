@@ -65,7 +65,7 @@ export function useProvidesSetup(
     const wikiViewScrollMemory = new WikiViewScrollMemory();
     provide(wikiViewScrollMemoryKey, wikiViewScrollMemory);
 
-    return { pop, displayTopbar, needMemberWarning, wait }
+    return { pop, displayTopbar, needMemberWarning, wait, api }
 }
 
 export function injectPop(){

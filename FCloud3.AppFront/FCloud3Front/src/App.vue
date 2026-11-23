@@ -14,10 +14,21 @@ const pop = useTemplateRef('pop')
 const wait = useTemplateRef('wait')
 const needMemberWarning = useTemplateRef('needMemberWarning')
 
-const { displayTopbar } = useProvidesSetup(pop, wait, needMemberWarning);
+const { displayTopbar, api } = useProvidesSetup(pop, wait, needMemberWarning);
 const { restrictContentMaxWidth, displayMarginTop, enforceScrollY } = storeToRefs(useMainDivDisplayStore())
 const { applyStyles } = useLocalStylesStore()
-onMounted(()=>{ applyStyles() })
+// 网站访问量：每天每个浏览器只上报一次，避免刷新刷量
+const visitDateKey = 'siteVisitReportedDate'
+async function reportVisit(){
+    const today = new Date().toLocaleDateString('sv-SE')// yyyy-MM-dd
+    if(localStorage.getItem(visitDateKey) === today)
+        return
+    const res = await api.etc.siteStatistics.visit()
+    if(res)
+        localStorage.setItem(visitDateKey, today)
+    localStorage.setItem('siteVisitCountCache', JSON.stringify(res ?? {}))
+}
+onMounted(()=>{ applyStyles(); reportVisit() })
 </script>
 
 <template>

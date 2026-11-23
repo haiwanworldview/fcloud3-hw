@@ -4,3 +4,9 @@ export interface SiteStatistics
     userCount: number
     groupCount: number
 }
+
+export interface SiteVisitCount
+{
+    Date: string
+    Count: number
+}
