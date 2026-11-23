@@ -95,7 +95,8 @@ namespace FCloud3.Services.Identities
                 return GetByName(name);
             if (viewerType < UserType.Member)
             {
-                errmsg = "该账户已注销";
+                //对游客而言，注销账户的主页与不存在的页面表现一致
+                errmsg = "找不到用户";
                 return null;
             }
             var model = new UserComModel

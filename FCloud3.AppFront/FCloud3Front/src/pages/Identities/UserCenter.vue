@@ -98,12 +98,10 @@ onUnmounted(()=>{
 </script>
 
 <template>
-    <div v-if="notFound" class="deactivatedBox">
-        <h2>该账户已注销</h2>
-        <div class="deactivatedHint">该账户已注销，游客无法查看。</div>
-        <div class="deactivatedBtns">
-            <button class="confirm" @click="jumpToLogin()">去登录</button>
-        </div>
+    <div v-if="notFound" class="pageNotFound">
+        <h1>404 Not Found</h1>
+        <div class="pageNotFoundHint">该页面不存在</div>
+        <RouterLink to="/" class="pageNotFoundLink">点我退回首页</RouterLink>
     </div>
     <div v-else-if="ok && user && user.Deactivated && !isAdminViewer" class="deactivatedBox">
         <h2>该账户已注销</h2>
@@ -197,6 +195,28 @@ onUnmounted(()=>{
     border-radius: 4px;
     padding: 1px 8px;
     margin-top: 6px;
+}
+.pageNotFound{
+    height: globalValues.$body-height;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    h1{
+        font-size: 28px;
+        margin: 0 0 12px;
+        color: #475569;
+    }
+    .pageNotFoundHint{
+        color: #94a3b8;
+        font-size: 15px;
+        margin-bottom: 14px;
+    }
+    .pageNotFoundLink{
+        color: #409eff;
+        font-size: 14px;
+    }
 }
 .deactivatedBox{
     height: globalValues.$body-height;
