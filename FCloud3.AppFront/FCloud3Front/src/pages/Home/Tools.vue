@@ -30,7 +30,7 @@ onUnmounted(()=>{
         <div class="intro">海岏私服的集成式安卓APP，更方便快捷地在您的安卓手机上使用海岏私服，<i>目前已经不再支持最新更新，欢迎期待第四代海岏私服APP</i></div>
         <div class="links">
             <a href="https://github.com/haiwanworldview/Courtyard-Of-Haiwan/releases/">
-                <img src="/get-it-on-github.png">
+                <img class="ghBadge" src="/get-it-on-github.png" alt="Get it on GitHub">
             </a>
         <a href="https://github.com/haiwanworldview/Courtyard-Of-Haiwan/" target="_blank">项目仓库（空壳）</a>
         </div>
@@ -160,6 +160,12 @@ onUnmounted(()=>{
         width: 90%;
         max-height: 300px;
         border-radius: 10px;
+    }
+    .ghBadge{
+        width: auto;
+        height: 24px;
+        max-height: none;
+        border-radius: 0;
     }
     .links{
         display: flex;
