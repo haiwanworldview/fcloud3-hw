@@ -56,12 +56,15 @@ onUnmounted(()=>{
 <template>
 <div class="userList">
     <Index v-if="injected" :fetch-index="api.identites.user.index" :columns="columns" @reload-data="onLoadData" ref="index">
-        <tr v-for="u in users" @click="selectUser(u)">
+        <tr v-for="u in users" :class="{deactivatedRow: u.Deleted}" @click="u.Deleted ? undefined : selectUser(u)">
             <td>
                 <div class="nameAndAvatar">
                     <img :src="u.Avatar"/>
                     <div class="unameBox">
-                        <div class="uname">{{ u.Name }}</div>
+                        <div class="uname">
+                            <span :class="{deactivatedName: u.Deleted}">{{ u.Name }}</span>
+                            <span v-if="u.Deleted" class="deactivatedBadge">已注销</span>
+                        </div>
                         <div class="uid">ID: {{ u.Id }}</div>
                     </div>
                 </div>
@@ -69,7 +72,7 @@ onUnmounted(()=>{
             <td>
                 {{ u.LastOperation }}
             </td>
-            <td :style="{color:u.TypeColor}">
+            <td :style="{color: u.Deleted ? '#94a3b8' : u.TypeColor}">
                 {{ u.Type }}
             </td>
         </tr>
@@ -115,6 +118,26 @@ td{
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+.uname{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.deactivatedName{
+    color: #94a3b8;
+}
+.deactivatedBadge{
+    color: #dc2626;
+    font-size: 12px;
+    border: 1px solid #fecaca;
+    background-color: #fef2f2;
+    border-radius: 4px;
+    padding: 0 5px;
+    flex-shrink: 0;
+}
+.deactivatedRow td{
+    cursor: default;
 }
 .uid{
     font-size: 12px;

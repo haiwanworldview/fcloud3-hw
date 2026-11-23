@@ -24,6 +24,7 @@ export interface UserIndexItem{
     Type:string,
     TypeColor:string
     TypeEnum: UserType
+    Deleted: boolean
 }
 export function getUserIndexItemsFromIndexResult(r:IndexResult):Array<UserIndexItem>{
     const idx_Id = r.ColumnNames.indexOf("Id")
@@ -31,6 +32,7 @@ export function getUserIndexItemsFromIndexResult(r:IndexResult):Array<UserIndexI
     const idx_LastOp = r.ColumnNames.indexOf("LastOperation")
     const idx_Avatar = r.ColumnNames.indexOf("Avatar")
     const idx_Type = r.ColumnNames.indexOf("Type")
+    const idx_Deleted = r.ColumnNames.indexOf("Deleted")
     const res:UserIndexItem[] = []
     for (let rowIdx = 0; rowIdx < r.Data.length; rowIdx++) {
         const row = r.Data[rowIdx];
@@ -46,7 +48,8 @@ export function getUserIndexItemsFromIndexResult(r:IndexResult):Array<UserIndexI
             Avatar: row[idx_Avatar],
             Type: typeDisplayInfo.type,
             TypeColor: typeDisplayInfo.color,
-            TypeEnum: type
+            TypeEnum: type,
+            Deleted: idx_Deleted >= 0 && row[idx_Deleted] === "True"
         })
     }
     return res;

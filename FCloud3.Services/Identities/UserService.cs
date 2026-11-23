@@ -155,7 +155,7 @@ namespace FCloud3.Services.Identities
             return true;
         }
 
-        public IndexResult<UserIndexItem> Index(IndexQuery q)
+        public IndexResult<UserIndexItem> Index(IndexQuery q, bool includeDeactivated = false)
         {
             static string keyReplaceForLastOperation(string k)
             {
@@ -163,7 +163,9 @@ namespace FCloud3.Services.Identities
                     return nameof(User.Updated);
                 return k;
             }
-            var pagedUser = _repo.IndexFilterOrder(q, keyReplaceForLastOperation).TakePage(q, out int totalCount, out int pageIdx, out int pageCount);
+            var source = includeDeactivated ? _repo.All : _repo.Existing;
+            var pagedUser = _repo.IndexFilterOrder(source, q, keyReplaceForLastOperation)
+                .TakePage(q, out int totalCount, out int pageIdx, out int pageCount);
             var lines = (
                 from user in pagedUser
                 join material in _materialRepo.Existing on user.AvatarMaterialId equals material.Id into userWithAvt
@@ -409,6 +411,8 @@ namespace FCloud3.Services.Identities
             public string LastOperation { get; set; }
             public string? Avatar { get; set; }
             public UserType Type { get; set; }
+            /// <summary>账户是否已注销（仅管理员可见此类记录）</summary>
+            public bool Deleted { get; set; }
             public UserIndexItem(User u, string? avatar)
             {
                 Id = u.Id;
@@ -416,6 +420,7 @@ namespace FCloud3.Services.Identities
                 LastOperation = u.Updated.ToString("yyyy/MM/dd HH:mm");
                 Avatar = avatar;
                 Type = u.Type;
+                Deleted = u.Deleted;
             }
         }
     }

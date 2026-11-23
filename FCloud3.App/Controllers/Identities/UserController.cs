@@ -42,7 +42,8 @@ namespace FCloud3.App.Controllers.Identities
 
         public IActionResult Index([FromBody]IndexQuery q)
         {
-            var res = _userService.Index(q);
+            //已注销用户仅对管理/超管展示
+            var res = _userService.Index(q, _user.Type >= UserType.Admin);
             return this.ApiResp(res);
         }
 
