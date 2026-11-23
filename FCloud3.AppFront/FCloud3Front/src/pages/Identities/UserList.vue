@@ -56,7 +56,7 @@ onUnmounted(()=>{
 <template>
 <div class="userList">
     <Index v-if="injected" :fetch-index="api.identites.user.index" :columns="columns" @reload-data="onLoadData" ref="index">
-        <tr v-for="u in users" :class="{deactivatedRow: u.Deleted}" @click="u.Deleted ? undefined : selectUser(u)">
+        <tr v-for="u in users" :class="{deactivatedRow: u.Deleted}" @click="selectUser(u)">
             <td>
                 <div class="nameAndAvatar">
                     <img :src="u.Avatar"/>
@@ -135,9 +135,6 @@ td{
     border-radius: 4px;
     padding: 0 5px;
     flex-shrink: 0;
-}
-.deactivatedRow td{
-    cursor: default;
 }
 .uid{
     font-size: 12px;

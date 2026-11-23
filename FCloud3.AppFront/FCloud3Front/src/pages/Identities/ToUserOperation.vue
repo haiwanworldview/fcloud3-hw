@@ -45,7 +45,8 @@ const emits = defineEmits<{
             <div class="username">{{ user.Name }}</div>
             <button @click="jumpToUserCenter(user.Name)">查看其个人页面</button>
         </div>
-        <div v-if="iden.Type>=UserType.Admin" style="text-align: center;">
+        <div v-if="user.Deleted" class="deactivatedTip">该账户已注销，仅可查看其个人页面</div>
+        <div v-if="iden.Type>=UserType.Admin && !user.Deleted" style="text-align: center;">
             <select v-model="selectedType">
                 <option :value="UserType.Tourist">游客</option>
                 <option :value="UserType.Member">会员</option>
@@ -54,7 +55,7 @@ const emits = defineEmits<{
             </select>
             <button @click="setType">确定</button>
         </div>
-        <div v-if="iden.Type==UserType.SuperAdmin">
+        <div v-if="iden.Type==UserType.SuperAdmin && !user.Deleted">
             <input v-model="resetPwdTo" placeholder="新密码" type="password" autocomplete="new-password"/><br/>
             <button @click="resetPwd">确认重置密码</button>
         </div>
@@ -76,6 +77,15 @@ const emits = defineEmits<{
 }
 .outer div{
     text-align: center;
+}
+.deactivatedTip{
+    font-size: 13px;
+    color: #dc2626;
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 4px;
+    padding: 6px 8px;
+    line-height: 1.4;
 }
 select{
     width: 150px;
