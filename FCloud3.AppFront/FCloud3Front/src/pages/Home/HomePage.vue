@@ -243,7 +243,7 @@ const searchCategories = [
         color: #e02424;
         font-size: 16px;
         font-weight: 800;
-        text-decoration: none;
+        text-decoration: underline;
         box-shadow: 0 2px 6px rgba(0,0,0,0.18);
         &:hover{
             background: #ffffff;
