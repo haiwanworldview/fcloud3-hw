@@ -61,6 +61,7 @@ namespace FCloud3.Services.WikiParsing
                     WikiDescription = w.Description,
                     UserId = u.Id,
                     UserName = u.Name,
+                    UserDeactivated = u.Deleted,
                     UserAvtId = u.AvatarMaterialId,
                     WikiSealed = w.Sealed,
                     WikiCreated = w.Created,
@@ -100,7 +101,7 @@ namespace FCloud3.Services.WikiParsing
             }
             var resp = new WikiDisplayInfo(
                 info.WikiId, info.WikiTitle, info.WikiDescription, info.UserName, avtSrc, info.WikiSealed, info.WikiCreated, info.WikiAllowCopy, access,
-                FCloud3.Services.Etc.WikiAccessSettingService.DenyTourist(info.WikiId));
+                FCloud3.Services.Etc.WikiAccessSettingService.DenyTourist(info.WikiId), info.UserDeactivated);
             groupLabels.ForEach(l =>
             {
                 resp.UserGroupLabels.Add(new(l.Id, l.Name));
@@ -518,7 +519,8 @@ namespace FCloud3.Services.WikiParsing
         }
         public class WikiDisplayInfo(
             int wikiId, string title, string description, string userName, string? userAvtSrc,
-            bool @sealed, DateTime created, byte allowCopy, bool currentUserAccess, bool denyTouristView = false)
+            bool @sealed, DateTime created, byte allowCopy, bool currentUserAccess, bool denyTouristView = false,
+            bool ownerDeactivated = false)
         {
             public int WikiId { get; set; } = wikiId;
             public string Title { get; set; } = title;
@@ -533,6 +535,10 @@ namespace FCloud3.Services.WikiParsing
             /// 拥有者或管理员设置的「禁止游客观看」
             /// </summary>
             public bool DenyTouristView { get; set; } = denyTouristView;
+            /// <summary>
+            /// 词条拥有者账户已注销，页面上以“该用户已注销”代替用户名
+            /// </summary>
+            public bool OwnerDeactivated { get; set; } = ownerDeactivated;
             public List<UserGroupLabel> UserGroupLabels { get; set; } = [];
             public List<WikiPolysemyItem> PolysemyItems { get; set; } = [];
             public struct UserGroupLabel(int id, string name)

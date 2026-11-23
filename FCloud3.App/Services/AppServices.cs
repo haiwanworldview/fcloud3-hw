@@ -24,6 +24,7 @@ namespace FCloud3.App.Services
             services.AddScoped<HttpUserInfoService>();
             services.AddControllers(options => {
                 options.Filters.Add<ApiExceptionFilter>();
+                options.Filters.Add<DeactivatedUserFilter>();
             });
             services.AddAuthGrantedActionFilter();
             services.AddUserActiveOperationFilter();

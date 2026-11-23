@@ -4,6 +4,7 @@ using FCloud3.Repos.Etc.Index;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.RegularExpressions;
 
@@ -15,7 +16,8 @@ namespace FCloud3.Services.Identities
         OpRecordRepo opRecordRepo,
         IUserPwdEncryption userPwdEncryption,
         IStorage storage,
-        IOperatingUserIdProvider operatingUserIdProvider)
+        IOperatingUserIdProvider operatingUserIdProvider,
+        WikiItemRepo wikiItemRepo)
     {
         private readonly UserRepo _repo = repo;
         private readonly MaterialRepo _materialRepo = materialRepo;
@@ -23,6 +25,7 @@ namespace FCloud3.Services.Identities
         private readonly IUserPwdEncryption _userPwdEncryption = userPwdEncryption;
         private readonly IStorage _storage = storage;
         private readonly IOperatingUserIdProvider _operatingUserIdProvider = operatingUserIdProvider;
+        private readonly WikiItemRepo _wikiItemRepo = wikiItemRepo;
 
         [GeneratedRegex("^[\\u4E00-\\u9FA5A-Za-z0-9_]+$")]
         private static partial Regex UsernameRegex();
@@ -49,7 +52,8 @@ namespace FCloud3.Services.Identities
                 AvatarMaterialId = u.AvatarMaterialId,
                 AvatarSrc = avatarUrl,
                 Type = u.Type,
-                Desc = u.Desc
+                Desc = u.Desc,
+                Deactivated = u.Deleted
             };
         }
 
@@ -71,7 +75,79 @@ namespace FCloud3.Services.Identities
                 AvatarSrc = avatarUrl,
                 Type = u.Type,
                 Desc = u.Desc,
+                Deactivated = u.Deleted
             };
+        }
+
+        /// <summary>
+        /// 用户主页展示：游客不可见；会员只看到"已注销"；管理及以上可看到注销前资料
+        /// </summary>
+        public UserComModel? GetByNameForView(string name, UserType viewerType, out string? errmsg)
+        {
+            errmsg = null;
+            var u = _repo.GetByNameIncludingDeleted(name);
+            if (u is null)
+            {
+                errmsg = "找不到用户";
+                return null;
+            }
+            if (!u.Deleted)
+                return GetByName(name);
+            if (viewerType < UserType.Member)
+            {
+                errmsg = "该账户已注销";
+                return null;
+            }
+            var model = new UserComModel
+            {
+                Id = u.Id,
+                Name = u.Name,
+                Type = u.Type,
+                Deactivated = true
+            };
+            if (viewerType >= UserType.Admin)
+            {
+                string? avtStoreName = null;
+                if (u.AvatarMaterialId > 0)
+                    avtStoreName = _materialRepo.CachedItemById(u.AvatarMaterialId)?.PathName;
+                model.AvatarMaterialId = u.AvatarMaterialId;
+                model.AvatarSrc = AvatarFullUrl(avtStoreName);
+                model.Desc = u.Desc;
+            }
+            return model;
+        }
+
+        /// <summary>
+        /// 注销当前账户：保留用户记录与ID，禁止登录，隐藏其全部词条
+        /// </summary>
+        public bool DeactivateSelf(int uid, out string? errmsg)
+        {
+            errmsg = null;
+            var u = _repo.GetByIdIncludingDeleted(uid);
+            if (u is null)
+            {
+                errmsg = "找不到指定用户";
+                return false;
+            }
+            if (u.Deleted)
+            {
+                errmsg = "该账户已注销";
+                return false;
+            }
+            var ownedWikis = _wikiItemRepo.Existing.Where(x => x.OwnerUserId == uid).ToList();
+            foreach (var w in ownedWikis)
+            {
+                w.Sealed = true;
+                w.Hidden = true;
+                _wikiItemRepo.TryUpdate(w, out _);
+            }
+            u.Deleted = true;
+            u.PwdEncrypted = null;
+            if (!_repo.TryUpdate(u, out errmsg))
+                return false;
+            _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, uid, 0,
+                $"账户 {u.Name}({u.Id}) 已注销，隐藏其词条 {ownedWikis.Count} 个");
+            return true;
         }
 
         public IndexResult<UserIndexItem> Index(IndexQuery q)
@@ -99,7 +175,8 @@ namespace FCloud3.Services.Identities
             var u = _repo.GetByName(name).FirstOrDefault();
             if(u is null)
             {
-                errmsg = "用户名不存在";
+                var deactivated = _repo.GetByNameIncludingDeleted(name);
+                errmsg = deactivated is { Deleted: true } ? "该账户已注销，无法登录" : "用户名不存在";
                 return null;
             }    
             if(u.PwdEncrypted != _userPwdEncryption.Run(pwd))
@@ -278,6 +355,8 @@ namespace FCloud3.Services.Identities
             public string? AvatarSrc { get; set; }
             public string? Desc { get; set; }
             public UserType Type { get; set; }
+            /// <summary>账户是否已注销</summary>
+            public bool Deactivated { get; set; }
 
             public static UserComModel ExcludePwd(User u, string avatarSrc)
             {

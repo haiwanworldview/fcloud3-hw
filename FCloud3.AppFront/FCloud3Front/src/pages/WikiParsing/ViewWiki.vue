@@ -600,7 +600,8 @@ onUnmounted(()=>{
         <div class="info" v-if="displayInfo">
             <div class="owner">
                 所有者<img :src="displayInfo.UserAvtSrc || userDefaultAvatar" :alt="displayInfo.UserName+' 头像'" class="smallAvatar"/>
-                <span class="ownerName" @click="jumpToUserCenter(displayInfo?.UserName||'??')">{{ displayInfo.UserName }}</span>
+                <span v-if="!displayInfo.OwnerDeactivated" class="ownerName" @click="jumpToUserCenter(displayInfo?.UserName||'??')">{{ displayInfo.UserName }}</span>
+                <span v-else class="ownerName ownerDeactivated">该用户已注销</span>
                 <div class="updateTime">
                     <span v-if="timeViewMode=='update'">更新于 {{ data.Update }}</span>
                     <span v-else>创建于 {{ displayInfo.Created }}</span>
@@ -932,6 +933,10 @@ onUnmounted(()=>{
         justify-content: center;
         gap: 12px;
     }
+}
+.ownerDeactivated{
+    color: #94a3b8;
+    cursor: default;
 }
 .titleRow{
     display: flex;

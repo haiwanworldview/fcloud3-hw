@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Ref, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { Ref, computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import SideBar from '@/components/SideBar.vue';
 import Personal from './PersonalSettings.vue';
 import Loading from '@/components/Loading.vue';
 import LatestWork from '@/components/LatestWork.vue';
 import OpRecord from '@/components/Messages/OpRecord.vue';
-import { User } from '@/models/identities/user';
+import { User, UserType } from '@/models/identities/user';
 import { Api } from '@/utils/com/api';
 import SwitchingTabs from '@/components/SwitchingTabs.vue';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
@@ -27,6 +27,7 @@ var api:Api;
 const editInfoSidebar = useTemplateRef('editInfoSidebar')
 const localStylesSidebar = useTemplateRef('localStylesSidebar')
 const ok = ref<boolean>(false);
+const notFound = ref<boolean>(false);
 const { jumpToLogin, jumpToGlobalAuthGrants } = useIdentityRoutesJump();
 const { jumpToHomelessFiles } = useFilesRoutesJump();
 const { jumpToMyWikisOverall } = useWikiRoutesJump()
@@ -51,9 +52,13 @@ async function load(clearCache?:boolean){
         idenProvider.getIdentityInfo();
     }
     if(username){
+        notFound.value = false;
         user.value = await api.identites.user.getInfoByName(username);
         if(user.value){
             ok.value = true;
+        }else{
+            ok.value = false;
+            notFound.value = true;
         }
         if(nameChanged){
             pop.value.show("请立即使用新用户名登录",'warning')
@@ -86,23 +91,36 @@ onMounted(async()=>{
     }
     await load();
 })
+const isAdminViewer = computed(()=> iden.value.Type >= UserType.Admin)
 onUnmounted(()=>{
     recoverTitle()
 })
 </script>
 
 <template>
-    <div v-if="ok && user" class="user">
+    <div v-if="notFound" class="deactivatedBox">
+        <h2>该账户已注销</h2>
+        <div class="deactivatedHint">该账户已注销，游客无法查看。</div>
+        <div class="deactivatedBtns">
+            <button class="confirm" @click="jumpToLogin()">去登录</button>
+        </div>
+    </div>
+    <div v-else-if="ok && user && user.Deactivated && !isAdminViewer" class="deactivatedBox">
+        <h2>该账户已注销</h2>
+        <div class="deactivatedHint">该用户已注销，仅管理员可查看注销前的资料。</div>
+    </div>
+    <div v-else-if="ok && user" class="user">
         <div class="info">
             <img class="bigAvatar" :src="user?.AvatarSrc"/>
             <div class="username">{{ user?.Name }}</div>
-            <div class="motto">{{ user?.Desc }}</div>
+            <div v-if="user?.Deactivated" class="deactivatedMark">该用户已注销</div>
+            <div class="motto" v-if="!user?.Deactivated">{{ user?.Desc }}</div>
             <div class="settings">
-                <button v-if="username==iden?.Name" @click="editInfoSidebar?.extend">编辑信息</button>
-                <button v-if="username==iden?.Name" @click="jumpToGlobalAuthGrants">授权设置</button>
+                <button v-if="username==iden?.Name && !user.Deactivated" @click="editInfoSidebar?.extend">编辑信息</button>
+                <button v-if="username==iden?.Name && !user.Deactivated" @click="jumpToGlobalAuthGrants">授权设置</button>
                 <button @click="jumpToMyWikisOverall(user.Id)" class="minor">所有词条</button>
                 <button @click="jumpToHomelessFiles(user.Name)" class="minor">无归属文件</button>
-                <button v-if="username==iden?.Name" @click="localStylesSidebar?.extend" class="minor">样式设置</button>
+                <button v-if="username==iden?.Name && !user.Deactivated" @click="localStylesSidebar?.extend" class="minor">样式设置</button>
             </div>
             <div class="settings" v-if="idenStore.isAdmin">
                 <RouterLink :to="{name:'wikiSelectedList'}">
@@ -170,5 +188,34 @@ onUnmounted(()=>{
 }
 .user>*{
     flex-grow: 1;
+}
+.deactivatedMark{
+    font-size: 12px;
+    color: #b91c1c;
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 4px;
+    padding: 1px 8px;
+    margin-top: 6px;
+}
+.deactivatedBox{
+    height: globalValues.$body-height;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    h2{
+        margin: 0 0 12px;
+        font-size: 26px;
+        color: #475569;
+    }
+    .deactivatedHint{
+        color: #94a3b8;
+        font-size: 14px;
+    }
+    .deactivatedBtns{
+        margin-top: 18px;
+    }
 }
 </style>

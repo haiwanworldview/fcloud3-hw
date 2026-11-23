@@ -12,6 +12,9 @@ namespace FCloud3.Repos.Identities
         ICommitingUserIdProvider userIdProvider)
         : RepoBaseCache<User, UserCacheModel>(context, userIdProvider)
     {
+        /// <summary>包含已注销（软删除）用户，用于管理员查看注销前的资料</summary>
+        public User? GetByIdIncludingDeleted(int id) => All.FirstOrDefault(x => x.Id == id);
+        public User? GetByNameIncludingDeleted(string name) => All.FirstOrDefault(x => x.Name == name);
         public IQueryable<User> GetByName(string name)
         {
             return Existing.Where(x => x.Name == name);
@@ -28,9 +31,9 @@ namespace FCloud3.Repos.Identities
         public int TryAddAndGetId(User item, out string? errmsg)
         {
             errmsg = null;
-            if (Existing.Any(x => x.Name == item.Name))
+            if (All.Any(x => x.Name == item.Name))
             {
-                errmsg = "该用户名已经被占用";
+                errmsg = Existing.Any(x => x.Name == item.Name) ? "该用户名已经被占用" : "该用户名已被注销账户占用，无法再次注册";
                 return 0;
             }
             base.Add(item);

@@ -147,6 +147,16 @@ export class Api{
                 )
                 return res.success
             },
+            deactivate: async()=>{
+                var res = await this.httpClient.request(
+                    "/api/User/Deactivate",
+                    "postForm",
+                    {},
+                    "账户已注销",
+                    true
+                )
+                return res.success
+            },
             getInfo: async(id:number)=>{
                 var res = await this.httpClient.request(
                     "/api/User/GetInfo",

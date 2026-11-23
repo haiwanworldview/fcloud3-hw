@@ -77,10 +77,18 @@ namespace FCloud3.App.Controllers.Identities
 
         public IActionResult GetInfoByName(string name)
         {
-            UserComModel? u = _userService.GetByName(name);
+            UserComModel? u = _userService.GetByNameForView(name, _user.Type, out string? errmsg);
             if(u is null)
-                return this.ApiFailedResp($"找不到用户[{name}]");
+                return this.ApiFailedResp(errmsg ?? $"找不到用户[{name}]");
             return this.ApiResp(u);
+        }
+
+        [Authorize]
+        public IActionResult Deactivate()
+        {
+            if (!_userService.DeactivateSelf(_user.Id, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
         }
 
         [Authorize]

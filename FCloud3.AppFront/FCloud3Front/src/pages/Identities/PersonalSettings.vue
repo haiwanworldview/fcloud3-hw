@@ -62,6 +62,22 @@ async function editUserInfo(){
     }
 }
 
+const showDeactivateConfirm = ref<boolean>(false)
+const deactivating = ref<boolean>(false)
+async function deactivateAccount(){
+    if(deactivating.value) return
+    deactivating.value = true
+    const ok = await api.identites.user.deactivate()
+    deactivating.value = false
+    if(ok){
+        httpClient.clearToken()
+        identityInfoProvider.clearCache()
+        notifCountStore.enforceRefresh()
+        pop.value.show("账户已注销，已自动退出登录","success")
+        router.push({name:'login'})
+    }
+}
+
 let uploadingAvatar:File|null|undefined
 const avatarFileInput = useTemplateRef('avatarFileInput')
 async function avatarFileInputChange(){
@@ -236,6 +252,16 @@ onMounted(async()=>{
         <div class="section" v-else>
             <Notice type="info">导入词条尚未对全体成员开放，如有需要请联系本站超管</Notice>
         </div>
+        <h1 class="dangerTitle">注销账户</h1>
+        <div class="section dangerSection">
+            <p class="dangerHint">注销后将无法再登录，用户ID会被保留且不会被其他人占用；你的全部词条将自动隐藏，拥有者显示为“该用户已注销”。此操作不可恢复。</p>
+            <button v-if="!showDeactivateConfirm" class="dangerBtn" @click="showDeactivateConfirm=true">注销账户</button>
+            <div v-else class="dangerConfirm">
+                <span>确定要注销账户吗？</span>
+                <button class="dangerBtn" :disabled="deactivating" @click="deactivateAccount">{{ deactivating?'注销中…':'确认注销' }}</button>
+                <button class="minor" :disabled="deactivating" @click="showDeactivateConfirm=false">取消</button>
+            </div>
+        </div>
     </div>
 </template>
 
@@ -266,5 +292,35 @@ onMounted(async()=>{
 }
 input, textarea{
     width: 180px;
+}
+.dangerTitle{
+    color: #b91c1c;
+}
+.dangerSection{
+    border: 1px solid #fecaca;
+    background-color: #fff7f7;
+    padding: 12px;
+}
+.dangerHint{
+    color: #7f1d1d;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0 0 10px;
+}
+.dangerBtn{
+    background-color: #dc2626;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    cursor: pointer;
+    &:hover{ background-color: #b91c1c; }
+    &:disabled{ background-color: #fca5a5; cursor: default; }
+}
+.dangerConfirm{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 </style>

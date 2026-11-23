@@ -18,7 +18,15 @@ namespace FCloud3.Services.Etc
                 wikis.ConvertAll(x => x.OwnerUserId)
                 .Union(files.ConvertAll(x => x.CreatorUserId))
                 .ToList();
-            string uname(int uid) => userRepo.CachedItemById(uid)?.Name ?? "??";
+            var relatedUsers = userRepo.All.Where(x => relatedUserIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.Name, x.Deleted }).ToList();
+            string uname(int uid)
+            {
+                var u = relatedUsers.FirstOrDefault(x => x.Id == uid);
+                if (u is null)
+                    return "??";
+                return u.Deleted ? "该用户已注销" : (u.Name ?? "??");
+            }
 
             List<LatestWorkViewItem> res = [];
             wikis.ForEach(w =>

@@ -5,7 +5,8 @@ export interface User{
     Name:string,
     Pwd:string,
     AvatarSrc:string,
-    Desc:string|null
+    Desc:string|null,
+    Deactivated?:boolean
 }
 
 export enum UserType{
