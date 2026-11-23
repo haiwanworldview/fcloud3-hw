@@ -163,7 +163,7 @@ onUnmounted(()=>{
     }
     .ghBadge{
         width: auto;
-        height: 48px;
+        height: 70px;
         max-height: none;
         border-radius: 0;
     }
