@@ -74,7 +74,7 @@ onUnmounted(()=>{recoverTitle()})
             <button @click="register" class="confirm">注&nbsp;册</button>
             <span class="sep">|</span>
             <a class="qqLogin" href="http://hwr.whjmctshb.com/#/qqregister/" target="_blank">
-                <img src="/login_230X48.png" alt="QQ注册">
+                <img src="/login_qq_register_230X48.png" alt="用QQ帐号注册">
             </a>
         </div>
         <div class="login" @click="jumpToLogin()">
