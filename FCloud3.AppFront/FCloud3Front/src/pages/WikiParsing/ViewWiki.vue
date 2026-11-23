@@ -75,6 +75,7 @@ const preScripts = useTemplateRef('preScripts')
 const postScripts = useTemplateRef('postScripts')
 const styles = computed(()=>`<style>${stylesContent.value}</style>`)
 const displayInfo = ref<WikiDisplayInfo>()
+const wikiNotFound = ref<boolean>(false)
 const currentUser = ref<IdentityInfo>();
 async function load(){
     setTitleTo("正在跳转")
@@ -93,6 +94,7 @@ async function load(){
     if(info){
         displayInfo.value = info;
     }
+    wikiNotFound.value = !info && !data.value;
     if(data.value){
         setTitleTo(data.value.Title)
     }
@@ -555,7 +557,12 @@ onUnmounted(()=>{
 </script>
 
 <template>
-<div class="wikiViewFrame">
+<div v-if="wikiNotFound" class="pageNotFound">
+    <h1>404 Not Found</h1>
+    <div class="pageNotFoundHint">该页面不存在</div>
+    <RouterLink to="/" class="pageNotFoundLink">点我退回首页</RouterLink>
+</div>
+<div v-else class="wikiViewFrame">
     <div v-if="touristDenied && displayInfo" class="deniedBox">
         <h2>{{ displayInfo.Title }}</h2>
         <div class="deniedText">该词条已被拥有者设置为「禁止游客观看」。</div>
@@ -743,6 +750,28 @@ onUnmounted(()=>{
         &:hover{
             background-color: green;
         }
+    }
+}
+.pageNotFound{
+    height: globalValues.$body-height;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    h1{
+        font-size: 28px;
+        margin: 0 0 12px;
+        color: #475569;
+    }
+    .pageNotFoundHint{
+        color: #94a3b8;
+        font-size: 15px;
+        margin-bottom: 14px;
+    }
+    .pageNotFoundLink{
+        color: #409eff;
+        font-size: 14px;
     }
 }
 .wikiViewFrame{

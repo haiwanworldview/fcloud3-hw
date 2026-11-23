@@ -69,6 +69,9 @@ namespace FCloud3.Services.WikiParsing
                 }).FirstOrDefault();
             if(info is null)
                 return null;
+            //隐藏（封禁）的词条：非拥有者、非管理员一律当作不存在
+            if (info.WikiSealed && !defaultAccess && userIdProvider.Get() != info.UserId)
+                return null;
 
             var access = defaultAccess;
             if(!access) 
