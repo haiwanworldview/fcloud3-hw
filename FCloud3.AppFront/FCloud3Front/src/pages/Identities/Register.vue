@@ -76,6 +76,9 @@ onUnmounted(()=>{recoverTitle()})
         <a href="http://hwr.whjmctshb.com/#/qqregister/">
             <img src="/login_white_76X24.png">
         </a>
+        <div class="login" @click="jumpToLogin">
+            已有账号?点我登录
+        </div>
         <div class="notice">
             <Notice :type="'info'" :max-width="'300px'">
                 首次使用？注册前请先查看<RouterLink :to="'/Help'" target="_blank">平台使用帮助</RouterLink>
@@ -106,6 +109,13 @@ input{
     display: flex;
     justify-content: center;
 }
+.login{
+    text-align: center;
+    color:gray;
+    margin-top: 20px;
+    font-size: 16px;
+    text-decoration: underline;
+    cursor: pointer;
 .notice{
     margin-top: 50px;
     a{
