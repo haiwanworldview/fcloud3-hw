@@ -76,7 +76,7 @@ onUnmounted(()=>{recoverTitle()})
         <a href="http://hwr.whjmctshb.com/#/qqregister/">
             <img src="/login_white_76X24.png">
         </a>
-        <div class="login" @click="jumpToLogin">
+        <div class="login" @click="jumpToLogin()">
             已有账号?点我登录
         </div>
         <div class="notice">
@@ -116,6 +116,7 @@ input{
     font-size: 16px;
     text-decoration: underline;
     cursor: pointer;
+}
 .notice{
     margin-top: 50px;
     a{
