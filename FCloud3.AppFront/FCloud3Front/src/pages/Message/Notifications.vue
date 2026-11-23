@@ -55,6 +55,24 @@ async function markRead(id:number|"all", then?:()=>void) {
         }
     }
 }
+async function reloadNotifs(){
+    notifs.value = [];
+    totalCount.value = 0;
+    loaded.value = false;
+    await load();
+}
+async function answerJoin(n:NotifViewItem, accept:boolean){
+    const res = await api.identites.userGroup.answerJoinRequest(n.Id, accept);
+    if(res){
+        await reloadNotifs();
+    }
+}
+async function answerMember(n:NotifViewItem, accept:boolean){
+    const res = await api.identites.user.answerMemberRequest(n.Id, accept);
+    if(res){
+        await reloadNotifs();
+    }
+}
 async function jumpToWiki(id:number){
     const info = await api.wiki.wikiItem.getInfoById(id);
     if(info){
@@ -114,6 +132,36 @@ onUnmounted(()=>{
                 <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
                 ”用户组
             </div>
+            <div v-else-if="n.Type == NotifType.GroupJoinRequest">
+                <span class="s">{{ n.SName }}</span>
+                申请加入“
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
+                ”用户组
+                <div v-if="n.CanAnswer" class="answerBar">
+                    <button class="agreeBtn" @click="answerJoin(n, true)">同意</button>
+                    <button class="rejectBtn" @click="answerJoin(n, false)">拒绝</button>
+                </div>
+                <span v-else class="pendingHint">待组长审核</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.MemberApply">
+                <span class="s">{{ n.SName }}</span>
+                申请成为会员
+                <div v-if="n.CanAnswer" class="answerBar">
+                    <button class="agreeBtn" @click="answerMember(n, true)">同意</button>
+                    <button class="rejectBtn" @click="answerMember(n, false)">拒绝</button>
+                </div>
+                <span v-else class="pendingHint">待超管审核</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.GroupJoinResult">
+                你申请加入“
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
+                ”用户组的请求
+                <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.MemberApplyResult">
+                你申请成为会员的请求
+                <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
+            </div>
             <div class="right">
                 {{ n.Time }}
                 <div v-if="!n.Read" class="unread" @click="markRead(n.Id)">未读</div>
@@ -130,6 +178,37 @@ onUnmounted(()=>{
 .cmt{
     color: black;
     font-style: italic;
+}
+.answerBar{
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+.answerBar button{
+    padding: 2px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.agreeBtn{
+    border: 1px solid #86efac;
+    background-color: #f0fdf4;
+    color: #15803d;
+}
+.rejectBtn{
+    border: 1px solid #fecaca;
+    background-color: #fef2f2;
+    color: #b91c1c;
+}
+.agreeText{
+    color: #15803d;
+    font-weight: bold;
+}
+.rejectText{
+    color: #b91c1c;
+    font-weight: bold;
+}
+.pendingHint{
+    color: #b45309;
 }
 .report{
     margin-top: 4px;

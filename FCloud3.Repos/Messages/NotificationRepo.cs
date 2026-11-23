@@ -35,5 +35,10 @@ namespace FCloud3.Repos.Messages
         public IQueryable<Notification> MineUnread => Mine.Where(x => !x.Read);
 
         public void Add(Notification notification) => base.Add(notification);
+        public void RemoveRangeByIds(List<int> ids)
+        {
+            if (ids.Count > 0)
+                base.RemoveRange(ids);
+        }
     }
 }

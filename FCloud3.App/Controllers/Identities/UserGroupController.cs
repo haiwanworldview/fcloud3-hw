@@ -10,11 +10,13 @@ namespace FCloud3.App.Controllers.Identities
     [Authorize]
     public class UserGroupController(
         UserGroupService userGroupService,
-        UserService userService) 
+        UserService userService,
+        ApplicationService applicationService) 
         : Controller, IAuthGrantTypeProvidedController
     {
         private readonly UserGroupService _userGroupService = userGroupService;
         private readonly UserService _userService = userService;
+        private readonly ApplicationService _applicationService = applicationService;
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.UserGroup;
 
         [UserTypeRestricted]
@@ -70,6 +72,26 @@ namespace FCloud3.App.Controllers.Identities
             bool needAudit = type != UserType.SuperAdmin;
             var res = _userGroupService.AddUserToGroup(userId, groupId, needAudit, out string? errmsg);
             if (!res)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 申请加入用户组（组长与所有管理/超管收到通知）
+        /// </summary>
+        public IActionResult RequestJoin(int groupId)
+        {
+            if (!_applicationService.RequestJoinGroup(groupId, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 组长处理入组申请
+        /// </summary>
+        public IActionResult AnswerJoinRequest(int notificationId, bool accept)
+        {
+            if (!_applicationService.AnswerJoinRequest(notificationId, accept, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp();
         }

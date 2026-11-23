@@ -13,12 +13,14 @@ namespace FCloud3.App.Controllers.Identities
     public class UserController : Controller, IAuthGrantTypeProvidedController
     {
         private readonly UserService _userService;
+        private readonly ApplicationService _applicationService;
         private readonly HttpUserInfoService _user;
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.User;
 
-        public UserController(UserService userService,HttpUserInfoService user)
+        public UserController(UserService userService, ApplicationService applicationService, HttpUserInfoService user)
         {
             _userService = userService;
+            _applicationService = applicationService;
             _user = user;
         }
 
@@ -45,6 +47,38 @@ namespace FCloud3.App.Controllers.Identities
             //已注销用户仅对管理/超管展示
             var res = _userService.Index(q, _user.Type >= UserType.Admin);
             return this.ApiResp(res);
+        }
+
+        /// <summary>
+        /// 申请成为会员（所有管理/超管收到通知，仅超管可处理）
+        /// </summary>
+        [Authorize]
+        public IActionResult RequestMember()
+        {
+            if (!_applicationService.RequestMember(out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 超管处理会员申请
+        /// </summary>
+        [Authorize]
+        public IActionResult AnswerMemberRequest(int notificationId, bool accept)
+        {
+            if (!_applicationService.AnswerMemberRequest(notificationId, accept, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 当前用户是否有待处理的会员申请
+        /// </summary>
+        [Authorize]
+        public IActionResult MemberApplyState()
+        {
+            bool pending = _applicationService.HasPendingMemberApply();
+            return this.ApiResp(new { Pending = pending });
         }
 
         [Authorize]

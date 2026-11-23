@@ -105,6 +105,35 @@ export class Api{
                     return true
                 }
             },
+            requestMember:async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/User/RequestMember",
+                    "postForm",
+                    {},
+                    "申请已发送，请等待超管处理",
+                    true
+                )
+                return resp.success
+            },
+            answerMemberRequest:async(notificationId:number, accept:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/User/AnswerMemberRequest",
+                    "postForm",
+                    {notificationId, accept},
+                    "操作成功",
+                    true
+                )
+                return resp.success
+            },
+            memberApplyState:async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/User/MemberApplyState",
+                    "get"
+                )
+                if(resp.success){
+                    return resp.data as {Pending:boolean}
+                }
+            },
             resetPwd: async(id:number, pwd:string)=>{
                 let res = await this.httpClient.request(
                     "/api/User/ResetPwd",
@@ -241,6 +270,26 @@ export class Api{
                     "get",
                     {userId,groupId},
                     "成功邀请",
+                    true
+                )
+                return resp.success
+            },
+            requestJoin:async(groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/UserGroup/RequestJoin",
+                    "postForm",
+                    {groupId},
+                    "申请已发送，请等待组长处理",
+                    true
+                )
+                return resp.success
+            },
+            answerJoinRequest:async(notificationId:number, accept:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/UserGroup/AnswerJoinRequest",
+                    "postForm",
+                    {notificationId, accept},
+                    "操作成功",
                     true
                 )
                 return resp.success

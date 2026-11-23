@@ -138,6 +138,7 @@ namespace FCloud3.Services.Identities
                 OwnerId = group.OwnerUserId,
                 CanEdit = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
                 CanInvite = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
+                JoinPending = _notificationService.HasPendingGroupJoin(id, _userId),
                 IsMember = formalMembers.Any(x => x.Id == _userId),
                 MeShowItsLabel = meShowItsLabel,
                 FormalMembers = formalMembers,
@@ -267,6 +268,7 @@ namespace FCloud3.Services.Identities
             public bool CanEdit { get; set; }
             public bool CanInvite { get; set; }
             public bool IsMember { get; set; }
+            public bool JoinPending { get; set; }
             public bool MeShowItsLabel { get; set; }
             public List<UserGroupDetailResultMemberItem>? Inviting { get; set; }
             public List<UserGroupDetailResultMemberItem>? FormalMembers { get; set; } 

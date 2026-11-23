@@ -23,6 +23,7 @@ export interface UserGroupDetailResult{
     CanEdit:boolean,
     CanInvite:boolean,
     IsMember:boolean,
+    JoinPending:boolean,
     MeShowItsLabel:boolean,
     Inviting:UserGroupDetailResultMemberItem[],
     FormalMembers:UserGroupDetailResultMemberItem[]

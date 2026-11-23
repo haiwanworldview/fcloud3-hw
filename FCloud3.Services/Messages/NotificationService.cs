@@ -30,12 +30,16 @@ namespace FCloud3.Services.Messages
                 .Select(x => x.Param2).ToList();
             var relatedComments = commentRepo.GetRangeByIds(relatedCommentIds).ToList();
             var relatedGroupIds = models
-                .Where(x => x.Type == NotifType.UserGroupInvite)
+                .Where(x => x.Type == NotifType.UserGroupInvite
+                    || x.Type == NotifType.GroupJoinRequest
+                    || x.Type == NotifType.GroupJoinResult)
                 .Select(x => x.Param1) //param1就是groupId
                 .ToList();
             var relatedGroups = userGroupRepo
                 .GetRangeByIds(relatedGroupIds)
-                .Select(x => new { x.Id, x.Name }).ToList();
+                .Select(x => new { x.Id, x.Name, x.OwnerUserId }).ToList();
+            var curUid = operatingUserIdProvider.Get();
+            var curType = userRepo.CachedItemById(curUid)?.Type ?? UserType.Tourist;
 
             var senderIds = models.Select(x => x.Sender).Distinct().ToList();
             var senders = userRepo.All.Where(x => senderIds.Contains(x.Id))
@@ -84,6 +88,37 @@ namespace FCloud3.Services.Messages
                     var groupId = x.Param1;
                     var groupName = relatedGroups.Find(x => x.Id==groupId)?.Name ?? "";
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName, groupId, groupName);
+                }
+                if (x.Type == NotifType.GroupJoinRequest)
+                {
+                    var gid = x.Param1;
+                    var group = relatedGroups.Find(g => g.Id == gid);
+                    var groupName = group?.Name ?? "";
+                    //只有该组组长（当前查看者本人）可以处理申请
+                    bool canAnswer = group is not null && group.OwnerUserId == curUid;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        gid, groupName, x.Param2, senderName ?? "", canAnswer);
+                }
+                if (x.Type == NotifType.MemberApply)
+                {
+                    //只有超管可以处理会员申请
+                    bool canAnswer = curType >= UserType.SuperAdmin;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        0, "", x.Param2, senderName ?? "", canAnswer);
+                }
+                if (x.Type == NotifType.GroupJoinResult)
+                {
+                    var gid = x.Param1;
+                    var groupName = relatedGroups.Find(g => g.Id == gid)?.Name ?? "";
+                    var accept = x.Param2 == 1;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        gid, groupName, x.Param2, accept ? "已同意" : "已拒绝");
+                }
+                if (x.Type == NotifType.MemberApplyResult)
+                {
+                    var accept = x.Param2 == 1;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        0, "", x.Param2, accept ? "已同意" : "已拒绝");
                 }
                 if (x.Type == NotifType.HighRiskAction)
                 {
@@ -196,6 +231,25 @@ namespace FCloud3.Services.Messages
             }
         }
 
+        /// <summary>
+        /// 指定用户是否有未处理的入组申请
+        /// </summary>
+        public bool HasPendingGroupJoin(int groupId, int userId)
+        {
+            return notificationRepo.All.Any(x => !x.Deleted
+                && x.Type == NotifType.GroupJoinRequest
+                && x.Sender == userId && x.Param1 == groupId);
+        }
+        /// <summary>
+        /// 指定用户是否有未处理的会员申请
+        /// </summary>
+        public bool HasPendingMemberApply(int userId)
+        {
+            return notificationRepo.All.Any(x => !x.Deleted
+                && x.Type == NotifType.MemberApply
+                && x.Sender == userId);
+        }
+
         public void UserGroupInvite(int groupId, int invitedUser)
         {
             var sender = operatingUserIdProvider.Get();
@@ -240,7 +294,8 @@ namespace FCloud3.Services.Messages
         }
         public class NotifViewItem(
             int id, bool read, DateTime time, NotifType type, int senderId, string? senderName,
-            int param1, string? param1Text, int param2 = 0, string? param2Text = "")
+            int param1, string? param1Text, int param2 = 0, string? param2Text = "",
+            bool canAnswer = false)
         {
             public int Id { get; set; } = id;
             public bool Read { get; set; } = read;
@@ -252,6 +307,7 @@ namespace FCloud3.Services.Messages
             public string? P1T { get; set; } = param1Text;
             public int P2 { get; set; } = param2;
             public string? P2T { get; set; } = param2Text;
+            public bool CanAnswer { get; set; } = canAnswer;
         }
     }
 }

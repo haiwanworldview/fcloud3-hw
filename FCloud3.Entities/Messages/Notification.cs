@@ -31,6 +31,10 @@ namespace FCloud3.Entities.Messages
         CommentWiki = 10,
         CommentWikiReply = 11,
         UserGroupInvite = 20,
+        GroupJoinRequest = 21,
+        MemberApply = 22,
+        GroupJoinResult = 23,
+        MemberApplyResult = 24,
         WikiReport = 30,
         HighRiskAction = 40
     }

@@ -90,6 +90,12 @@ async function removeUser(userId:number) {
         emit('needRefresh');
     }
 }
+async function requestJoin(){
+    const res = await api.identites.userGroup.requestJoin(props.id);
+    if(res){
+        await loadData();
+    }
+}
 async function setShowLabel(e:MouseEvent) {
     e.preventDefault();
     const to = !meShowItsLabel.value;
@@ -174,7 +180,13 @@ watch(props,async ()=>{
             </tbody></table>
             <LongPress v-if="data.CanEdit" :reached="dissolveGroup" class="cancel">长按解散本组</LongPress>
             <LongPress v-if="data.IsMember" :reached="leaveGroup" class="cancel">长按退出本组</LongPress>
-            <div v-else class="joinHint">要加入用户组，请联系组长邀请你</div>
+            <div v-else class="joinHint">
+                <div v-if="data.JoinPending" class="joinPending">已提交入组申请，请等待组长处理</div>
+                <template v-else>
+                    <button class="joinBtn" @click="requestJoin">申请加入本组</button>
+                    <div class="joinTip">也可以联系组长直接邀请你</div>
+                </template>
+            </div>
         </div>
         <Loading v-else></Loading>
     </div>
@@ -190,6 +202,25 @@ watch(props,async ()=>{
     text-align: center;
     font-size: 14px;
     color: #666;
+}
+.joinBtn{
+    padding: 4px 16px;
+    border-radius: 4px;
+    border: 1px solid #93c5fd;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    cursor: pointer;
+}
+.joinBtn:hover{
+    background-color: #dbeafe;
+}
+.joinPending{
+    color: #b45309;
+}
+.joinTip{
+    margin-top: 6px;
+    font-size: 12px;
+    color: #999;
 }
 .toMemberOpTd{
     width: 50px;

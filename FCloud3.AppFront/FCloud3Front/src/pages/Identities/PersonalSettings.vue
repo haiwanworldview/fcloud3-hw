@@ -183,6 +183,18 @@ async function exportAllSpecifiedWikis() {
 }
 
 const pwdRepeat = ref<string>();
+const myType = ref<UserType>(UserType.Tourist)
+const memberApplying = ref(false)
+const applyingMember = ref(false)
+async function applyMember(){
+    if(applyingMember.value) return
+    applyingMember.value = true
+    const res = await api.identites.user.requestMember()
+    applyingMember.value = false
+    if(res){
+        memberApplying.value = true
+    }
+}
 const isSuperAdmin = ref(false)
 const allowExportAll = import.meta.env.VITE_AllowExportAllWikis === 'true'
 onMounted(async()=>{
@@ -191,7 +203,12 @@ onMounted(async()=>{
     user.value = props.user
     const info = await identityInfoProvider.getIdentityInfo()
     const type = info.Type ?? UserType.Tourist
+    myType.value = type
     isSuperAdmin.value = type >= UserType.SuperAdmin
+    if(type < UserType.Member){
+        const state = await api.identites.user.memberApplyState()
+        memberApplying.value = !!state?.Pending
+    }
 })
 </script>
 
@@ -269,6 +286,12 @@ onMounted(async()=>{
         <div class="section" v-else>
             <Notice type="info">导入词条尚未对全体成员开放，如有需要请联系本站超管</Notice>
         </div>
+        <h1 v-if="myType < UserType.Member">会员身份</h1>
+        <div class="section memberApplySection" v-if="myType < UserType.Member">
+            <p class="memberApplyHint">你当前是游客身份。申请成为会员后可使用更多功能（如导入词条等）。申请会发送给所有管理/超管，由超管审核。</p>
+            <div v-if="memberApplying" class="memberApplying">申请已提交，等待超管审核</div>
+            <button v-else :disabled="applyingMember" @click="applyMember">{{ applyingMember ? '提交中…' : '申请成为会员' }}</button>
+        </div>
         <h1 class="dangerTitle">注销账户</h1>
         <div class="section dangerSection">
             <p class="dangerHint">注销后将无法再登录，用户ID会被保留且不会被其他人占用；你的全部词条将自动隐藏，拥有者显示为“该用户已注销”。此操作不可恢复。</p>
@@ -305,6 +328,16 @@ onMounted(async()=>{
 }
 input, textarea{
     width: 180px;
+}
+.memberApplyHint{
+    color: #666;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 8px;
+}
+.memberApplying{
+    color: #b45309;
+    font-size: 14px;
 }
 .dangerTitle{
     color: #b91c1c;
