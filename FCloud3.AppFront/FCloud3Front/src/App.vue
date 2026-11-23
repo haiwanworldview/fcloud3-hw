@@ -4,6 +4,7 @@ import TopbarParent from './components/Topbar/TopbarParent.vue';
 import NeedMemberWarning from './components/NeedMemberWarning.vue';
 import { useProvidesSetup } from './provides';
 import Wait from './components/Wait.vue';
+import Footer from './components/Footer.vue';
 import { useMainDivDisplayStore } from './utils/globalStores/mainDivDisplay';
 import { storeToRefs } from 'pinia';
 import { onMounted, useTemplateRef } from 'vue';
@@ -29,6 +30,8 @@ onMounted(()=>{ applyStyles() })
       <RouterView></RouterView>
     </div>
   </div>
+  <div class="footerSpacer"></div>
+  <Footer fixed></Footer>
 </template>
 
 <style scoped lang="scss">
@@ -44,5 +47,9 @@ onMounted(()=>{ applyStyles() })
 }
 .enforceScrollY{
   overflow-y: scroll;
+}
+// 给常驻页脚留出等高空白，避免遮挡页面最后一段内容
+.footerSpacer{
+  height: 46px;
 }
 </style>

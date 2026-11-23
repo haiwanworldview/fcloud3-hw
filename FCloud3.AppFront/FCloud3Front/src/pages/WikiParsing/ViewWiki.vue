@@ -34,7 +34,6 @@ import Recommends from './Recommends.vue';
 import { IdentityInfo } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
 import LongPress from '@/components/LongPress.vue';
-import Footer from '@/components/Footer.vue';
 import { ImageClickJump, imgClickJumpExcludeClassName } from '@/utils/wikiView/imgClickJump';
 import ImageFocusView from '@/components/ImageFocusView.vue';
 import { userDefaultAvatar } from '@/models/files/material';
@@ -601,7 +600,6 @@ onUnmounted(()=>{
             <Comment v-if="commentsLoaded && data" :obj-id="data?.Id" :type="CommentTargetType.Wiki"></Comment>
             <div v-else style="text-align: center;color:gray">(请继续上滑加载评论区)</div>
         </div>
-        <Footer></Footer>
     </div>
     <div class="wikiView" v-else>
         <Loading></Loading>

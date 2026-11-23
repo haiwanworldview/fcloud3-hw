@@ -10,7 +10,6 @@ import { useRouter } from 'vue-router';
 import { useIdentityRoutesJump } from './routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 import { storeToRefs } from 'pinia';
-import Footer from '@/components/Footer.vue';
 import { saveLocalConfig, readLocalConfig } from '@/utils/localConfig/localConfig';
 import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { authConfigDefault, AuthLocalConfig } from '@/utils/localConfig/models/auth';
@@ -161,7 +160,6 @@ onUnmounted(()=>{
         <button @click="Logout" class="logout">退出登录</button>
     </div>
     <div class="footer">
-        <Footer></Footer>
     </div>
 </template>
 

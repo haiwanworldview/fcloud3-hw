@@ -3,7 +3,6 @@ import Search from '@/components/Search.vue';
 import WikiCenteredHomePage from './WikiCenteredHomePage.vue';
 import { injectApi } from '@/provides';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
-import Footer from '@/components/Footer.vue'
 import SideBar from '@/components/SideBar.vue';
 import CreateWiki from '@/components/Wiki/CreateWiki.vue';
 import { computed, onMounted, ref, useTemplateRef } from 'vue';
@@ -144,7 +143,6 @@ const searchCategories = [
             <WikiCenteredHomePage></WikiCenteredHomePage>
         </div>
 
-        <Footer></Footer>
     </div>
 </template>
 

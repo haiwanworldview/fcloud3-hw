@@ -25,7 +25,6 @@ import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useWantViewWikiStore } from '@/utils/globalStores/wantViewWiki';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
-import Footer from '@/components/Footer.vue';
 import Search from '@/components/Search.vue';
 import { useFilesRoutesJump } from './routes/routesJump';
 import { useDirInfoTypeStore } from '@/utils/globalStores/dirInfoType';
@@ -373,7 +372,6 @@ const { infoType } = storeToRefs(useDirInfoTypeStore())
             </tr>
         </IndexMini>
     </div>    
-    <Footer></Footer>
     <SideBar ref="sidebar">
         <FileDirEdit v-if="thisDirId!=0" :id="thisDirId" :path="pathThis" :is-as-dir="!notAsDir"
             @info-updated="infoUpdated" @added-new-file="index?.reloadData"></FileDirEdit>

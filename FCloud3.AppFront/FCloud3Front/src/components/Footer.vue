@@ -3,6 +3,7 @@ import { FooterLinks, parseFooterLinks } from '@/models/etc/footerLinks';
 import { guideInfo } from '@/utils/guideInfo';
 import { onMounted, ref } from 'vue';
 
+const props = defineProps<{ fixed?: boolean }>()
 const model = ref<FooterLinks>();
 const display = ref<boolean>(true);
 onMounted(async()=>{
@@ -12,7 +13,7 @@ defineExpose({display})
 </script>
 
 <template>
-<div class="footer" v-show="display">
+<div class="footer" :class="{fixedStory: props.fixed}" v-show="display">
     <div class="footerInner">
         <div class="vital" v-if="model && model.linksLeft.length>=1">
             <div v-for="item in model?.linksLeft">
@@ -35,10 +36,20 @@ defineExpose({display})
     border-top: 1px solid gv.$slate-100;
     background-color: gv.$white;
 }
+// 常驻底部整条：贴底、通栏白底、盖在其他内容之上
+.fixedStory{
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    background-color: gv.$white;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+}
 .footerInner{
     max-width: 1100px;
     margin: 0 auto;
-    padding: 12px 20px;
+    padding: 8px 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
