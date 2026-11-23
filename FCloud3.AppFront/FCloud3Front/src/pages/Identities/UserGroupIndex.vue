@@ -101,8 +101,11 @@ onUnmounted(()=>{
                 </tr>
                 <tr v-for="g in data.InvitingMe" :class="{selected:lookingDetail==g.Id}" :key="g.Id">
                     <td>
-                        <div class="groupName" @click="lookDetail(g.Id)">
-                            {{ g.Name }}
+                        <div class="groupBox">
+                            <div class="groupName" @click="lookDetail(g.Id)">
+                                {{ g.Name }}
+                            </div>
+                            <div class="groupUid">ID: {{ g.Id }}</div>
                         </div>
                         <div class="acceptBtns">
                             <button class="ok" @click="answerInvitation(g.Id, true)">接受</button>
@@ -116,8 +119,11 @@ onUnmounted(()=>{
                 </tr>
                 <tr v-for="g in data.MeIn" :class="{selected:lookingDetail==g.Id}" :key="g.Id">
                     <td>
-                        <div class="groupName" @click="lookDetail(g.Id)">
-                            {{ g.Name }}
+                        <div class="groupBox">
+                            <div class="groupName" @click="lookDetail(g.Id)">
+                                {{ g.Name }}
+                            </div>
+                            <div class="groupUid">ID: {{ g.Id }}</div>
                         </div>
                     </td>
                     <td>{{ g.MemberCount }}人</td>
@@ -127,8 +133,11 @@ onUnmounted(()=>{
                 </tr>
                 <tr v-for="g in data.Others" :class="{selected:lookingDetail==g.Id}" :key="g.Id">
                     <td>
-                        <div class="groupName" @click="lookDetail(g.Id)">
-                            {{ g.Name }}
+                        <div class="groupBox">
+                            <div class="groupName" @click="lookDetail(g.Id)">
+                                {{ g.Name }}
+                            </div>
+                            <div class="groupUid">ID: {{ g.Id }}</div>
                         </div>
                     </td>
                     <td class="memberCount">{{ g.MemberCount }}人</td>
@@ -187,9 +196,24 @@ h1{
 .memberCount{
     white-space: nowrap;
 }
+.groupBox{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 200px;
+    gap: 1px;
+}
 .groupName{
     min-width: 200px;
     text-align: center;
+}
+.groupUid{
+    font-size: 12px;
+    line-height: 1.2;
+    color: globalValues.$slate-400;
+}
+.selected .groupUid{
+    color: rgba(255,255,255,0.85);
 }
 .groupName:hover{
     text-decoration: underline;
