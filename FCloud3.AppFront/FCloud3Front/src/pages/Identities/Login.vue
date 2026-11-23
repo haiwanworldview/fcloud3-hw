@@ -149,7 +149,7 @@ onUnmounted(()=>{
             <div v-show="setExpire" style="color:red">选择特定登录时间</div>
         </div>
         <div class="register" @click="jumpToRegister">
-            注册账号
+            没有账号?点我注册账号
         </div>
         <div class="guide" style="color:red" v-if="failedGuide">{{ failedGuide }}</div>
         <div class="guide" style="color:#aaa" v-else>请在较新设备上使用新版edge或chrome系浏览器以正常使用编辑功能</div>
