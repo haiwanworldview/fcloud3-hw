@@ -38,7 +38,7 @@ onUnmounted(()=>{
     <div class="toolItem">
         <h2>海岏wiki私服支站</h2>
         <div class="author">代码贡献 chip127 Miraheze团队</div>
-        <div class="intro">作为海岏私服主站(wiki)施工以至于无法访问时的平替站点。</div>
+        <div class="intro">作为海岏私服主站(wiki)施工以至于无法访问时的平替站点</div>
         <div class="links">
             <a href="https://haiwan.miraheze.org/" target="_blank">
                 <button class="ok">进入使用</button></a>
@@ -94,6 +94,15 @@ onUnmounted(()=>{
             <a href="http://mapgen.jowei19.com" target="_blank">
                 <button class="ok">进入使用</button></a>
             <a href="https://gitee.com/au114514/mapgen" target="_blank">项目源码</a>
+        </div>
+    </div>
+    <div class="toolItem">
+        <h2>GPS-PFD</h2>
+        <div class="author">代码贡献 SamToki团队</div>
+        <div class="intro">运用GPS或手动模拟PFD(主飞行显示器)</div>
+        <div class="links">
+            <a href="https://samtoki.github.io/GPS-PFD/" target="_blank">
+                <button class="ok">进入使用</button></a>
         </div>
     </div>
     <div class="toolItem">
