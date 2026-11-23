@@ -73,7 +73,7 @@ onUnmounted(()=>{
                 {{ u.LastOperation }}
             </td>
             <td :style="{color: u.Deleted ? '#94a3b8' : u.TypeColor}">
-                {{ u.Type }}
+                {{ u.Deleted ? '原' + u.Type : u.Type }}
             </td>
         </tr>
     </Index>
