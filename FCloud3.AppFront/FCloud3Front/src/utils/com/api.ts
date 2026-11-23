@@ -461,6 +461,13 @@ export class Api{
                     true)
                 return res.success
             },
+            setDenyTouristView:async(wikiId:number,deny:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/WikiItem/SetDenyTouristView","postForm",
+                    {id:wikiId, deny:deny}, deny?"已禁止游客观看":"已允许游客观看", true
+                )
+                return resp.success;
+            },
             setSealed:async(wikiId:number,sealed:boolean)=>{
                 const resp = await this.httpClient.request(
                     "/api/WikiItem/SetSealed","postForm",

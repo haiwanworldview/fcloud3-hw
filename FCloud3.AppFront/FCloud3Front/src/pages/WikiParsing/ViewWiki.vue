@@ -89,11 +89,11 @@ async function load(){
         updateScript(postScripts.value, data.value?.PostScripts || "", "module");
     }
     displayInfo.value = wikiDisplayInfoDefault;
+    const info = await api.wikiParsing.wikiParsing.getWikiDisplayInfo(props.wikiPathName);
+    if(info){
+        displayInfo.value = info;
+    }
     if(data.value){
-        const info = await api.wikiParsing.wikiParsing.getWikiDisplayInfo(props.wikiPathName);
-        if(info){
-            displayInfo.value = info;
-        }
         setTitleTo(data.value.Title)
     }
 }
@@ -230,6 +230,31 @@ function enterEdit(type:WikiParaType, underlyingId:number){
     }
 }
 
+// 拥有者或管理员才能改「禁止游客观看」
+const canManageWiki = computed(()=>{
+    if(!currentUser.value || !displayInfo.value)
+        return false
+    if(currentUser.value.Type >= UserType.Admin)
+        return true
+    return displayInfo.value.UserName === currentUser.value.Name
+})
+// 游客/未登录且该词条已禁止游客观看
+const touristDenied = computed(()=>{
+    if(!displayInfo.value)
+        return false
+    const type = currentUser.value?.Type ?? UserType.Tourist
+    return displayInfo.value.DenyTouristView && type < UserType.Member
+})
+async function toggleDenyTouristView(){
+    if(!displayInfo.value)
+        return
+    const setTo = !displayInfo.value.DenyTouristView
+    const ok = await api.wiki.wikiItem.setDenyTouristView(displayInfo.value.WikiId, setTo)
+    if(ok){
+        displayInfo.value.DenyTouristView = setTo
+    }
+}
+
 async function toggleSealed(){
     if(!displayInfo.value){
         return;
@@ -270,7 +295,7 @@ const { jumpToWikiEdit, jumpToWikiContentEdit, jumpToViewParaRawContentRoute, ju
 const { jumpToViewWikiRoute } = useWikiParsingRoutesJump()
 const { jumpToFreeTableEdit } = useTableRoutesJump();
 const { jumpToTextSectionEdit } = useTextSectionRoutesJump();
-const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
+const { jumpToUserCenter, jumpToUserGroup, jumpToLogin, jumpToRegister } = useIdentityRoutesJump();
 const mainDivDisplayStore = useMainDivDisplayStore()
 onMounted(async()=>{
     mainDivDisplayStore.restrictContentMaxWidth = false;
@@ -531,6 +556,15 @@ onUnmounted(()=>{
 
 <template>
 <div class="wikiViewFrame">
+    <div v-if="touristDenied && displayInfo" class="deniedBox">
+        <h2>{{ displayInfo.Title }}</h2>
+        <div class="deniedText">该词条已被拥有者设置为「禁止游客观看」。</div>
+        <div class="deniedText small">登录并成为正式成员后即可查看。</div>
+        <div class="deniedBtns">
+            <button class="confirm" @click="jumpToLogin()">去登录</button>
+            <button class="ok" @click="jumpToRegister()">去注册</button>
+        </div>
+    </div>
     <div v-if="data && currentUser && displayInfo" class="wikiView"
         :class="{noCopy:data.OwnerId !== currentUser.Id && displayInfo.AllowCopy !== 1}" ref="wikiViewArea">
         <div class="invisible" v-html="styles"></div>
@@ -591,6 +625,10 @@ onUnmounted(()=>{
                     <button v-if="displayInfo.CurrentUserAccess" @click="jumpToWikiEdit(wikiPathName)">设置</button>
                     <button v-if="displayInfo.CurrentUserAccess" @click="jumpToWikiContentEdit(wikiPathName)">编辑</button>
                 </div>
+                <!-- 禁止游客观看：词条拥有者或管理员可设置 -->
+                <button v-if="canManageWiki" class="denyTouristBtn" :class="{denying: displayInfo.DenyTouristView}" @click="toggleDenyTouristView">
+                    {{ displayInfo.DenyTouristView ? '允许游客观看' : '禁止游客观看' }}
+                </button>
                 <!-- 词条编号：仅管理员/超管可见 -->
                 <div class="wikiId" v-if="currentUser.Type >= UserType.Admin">词条ID：{{ displayInfo.WikiId }}</div>
                 
@@ -655,7 +693,7 @@ onUnmounted(()=>{
             <div v-else style="text-align: center;color:gray">(请继续上滑加载评论区)</div>
         </div>
     </div>
-    <div class="wikiView" v-else>
+    <div class="wikiView" v-else-if="!touristDenied">
         <Loading></Loading>
     </div>
 
@@ -665,7 +703,7 @@ onUnmounted(()=>{
     <div class="subTitles" :class="{folded:subtitlesFolded}" ref="subTitles">
         <TitleTree v-if="data && titleTreeReady" :title-tree="data?.SubTitles" 
         :isMaster="true" @click-title="moveToTitle" ref="titles"></TitleTree>
-        <Loading v-else></Loading>
+        <Loading v-else-if="!touristDenied"></Loading>
     </div>
     <div class="subTitlesFoldBtn" @click="()=>toggleSubtitlesSidebarFolded()">
         <div></div>
@@ -845,6 +883,54 @@ onUnmounted(()=>{
         color: #94a3b8;
         text-align: right;
         user-select: text;
+    }
+}
+.denyTouristBtn{
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: #475569;
+    cursor: pointer;
+    &:hover{
+        background-color: #e2e8f0;
+        color: #0f172a;
+    }
+    &.denying{
+        border-color: #fca5a5;
+        background-color: #fef2f2;
+        color: #b91c1c;
+    }
+}
+.deniedBox{
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 0 24px;
+    box-sizing: border-box;
+    h2{
+        margin: 0 0 16px;
+        font-size: 26px;
+    }
+    .deniedText{
+        color: #475569;
+        margin-bottom: 6px;
+        font-size: 15px;
+    }
+    .small{
+        font-size: 13px;
+        color: #94a3b8;
+    }
+    .deniedBtns{
+        margin-top: 22px;
+        display: flex;
+        justify-content: center;
+        gap: 12px;
     }
 }
 .titleRow{

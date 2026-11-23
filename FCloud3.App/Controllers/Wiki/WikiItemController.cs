@@ -193,6 +193,15 @@ namespace FCloud3.App.Controllers.Wiki
         }
 
         [Authorize]
+        public IActionResult SetDenyTouristView(int id, bool deny)
+        {
+            var res = _wikiService.SetDenyTouristView(id, deny, out string? errmsg);
+            if (!res)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        [Authorize]
         [UserTypeRestricted(UserType.Admin)]
         public IActionResult SetSealed(int id, bool @sealed)
         {

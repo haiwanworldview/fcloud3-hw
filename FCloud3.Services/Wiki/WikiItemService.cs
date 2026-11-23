@@ -562,6 +562,30 @@ namespace FCloud3.Services.Wiki
             return coverExts.Any(e => ext.Equals(e, StringComparison.OrdinalIgnoreCase));
         }
 
+        public bool SetDenyTouristView(int id, bool deny, out string? errmsg)
+        {
+            var w = _wikiRepo.GetById(id);
+            if (w is null)
+            {
+                errmsg = "找不到指定的词条";
+                return false;
+            }
+            var uid = _operatingUserIdProvider.Get();
+            var user = _userRepo.CachedItemById(uid);
+            bool isAdmin = user is not null && user.Type >= FCloud3.Entities.Identities.UserType.Admin;
+            if (!isAdmin && w.OwnerUserId != uid)
+            {
+                errmsg = "只有词条拥有者或管理员可以设置";
+                return false;
+            }
+            FCloud3.Services.Etc.WikiAccessSettingService.SetDenyTourist(id, deny);
+            errmsg = null;
+            string opStr = deny ? "禁止游客观看 " : "允许游客观看 ";
+            opStr += $"{w.Title} ({w.UrlPathName})";
+            _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.WikiItem, id, 0, opStr);
+            return true;
+        }
+
         public bool SetSealed(int id, bool @sealed, out string? errmsg)
         {
             var w = _wikiRepo.GetById(id);

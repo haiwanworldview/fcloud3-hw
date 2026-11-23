@@ -10,6 +10,7 @@ export interface WikiDisplayInfo
     CurrentUserAccess: boolean
     UserGroupLabels: UserGroupLabel[]
     AllowCopy: number
+    DenyTouristView: boolean
     PolysemyItems: WikiPolysemyItem[]
 }
 export interface UserGroupLabel{
@@ -35,5 +36,6 @@ export const wikiDisplayInfoDefault: WikiDisplayInfo = {
     CurrentUserAccess:false,
     UserGroupLabels:[],
     AllowCopy: 0,
+    DenyTouristView: false,
     PolysemyItems: []
 }

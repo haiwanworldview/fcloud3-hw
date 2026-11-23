@@ -99,7 +99,8 @@ namespace FCloud3.Services.WikiParsing
                 }
             }
             var resp = new WikiDisplayInfo(
-                info.WikiId, info.WikiTitle, info.WikiDescription, info.UserName, avtSrc, info.WikiSealed, info.WikiCreated, info.WikiAllowCopy, access);
+                info.WikiId, info.WikiTitle, info.WikiDescription, info.UserName, avtSrc, info.WikiSealed, info.WikiCreated, info.WikiAllowCopy, access,
+                FCloud3.Services.Etc.WikiAccessSettingService.DenyTourist(info.WikiId));
             groupLabels.ForEach(l =>
             {
                 resp.UserGroupLabels.Add(new(l.Id, l.Name));
@@ -125,6 +126,13 @@ namespace FCloud3.Services.WikiParsing
                 return null;
             if (w.Sealed && userIdProvider.Get() != w.OwnerId && !bypassSeal)
                 return null;//对于隐藏的词条，又不是拥有者又不是管理，就当不存在的
+            if (!bypassSeal && FCloud3.Services.Etc.WikiAccessSettingService.DenyTourist(w.Id))
+            {
+                var uid = userIdProvider.Get();
+                var type = uid > 0 ? userRepo.CachedItemById(uid)?.Type : null;
+                if (type is null || type < UserType.Member)
+                    return null;//拥有者设置了禁止游客观看，游客与未登录用户拿不到正文
+            }
             return GetParsedWikiStream(w.Id, w.Updated);//使用Updated字段决定要不要读缓存文件
         }
         public Stream GetParsedWikiStream(int id, DateTime update)
@@ -510,7 +518,7 @@ namespace FCloud3.Services.WikiParsing
         }
         public class WikiDisplayInfo(
             int wikiId, string title, string description, string userName, string? userAvtSrc,
-            bool @sealed, DateTime created, byte allowCopy, bool currentUserAccess)
+            bool @sealed, DateTime created, byte allowCopy, bool currentUserAccess, bool denyTouristView = false)
         {
             public int WikiId { get; set; } = wikiId;
             public string Title { get; set; } = title;
@@ -521,6 +529,10 @@ namespace FCloud3.Services.WikiParsing
             public string Created { get; set; } = created.ToString("yyyy-MM-dd HH:mm");
             public byte AllowCopy { get; set; } = allowCopy;
             public bool CurrentUserAccess { get; set; } = currentUserAccess;
+            /// <summary>
+            /// 拥有者或管理员设置的「禁止游客观看」
+            /// </summary>
+            public bool DenyTouristView { get; set; } = denyTouristView;
             public List<UserGroupLabel> UserGroupLabels { get; set; } = [];
             public List<WikiPolysemyItem> PolysemyItems { get; set; } = [];
             public struct UserGroupLabel(int id, string name)
