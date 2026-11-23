@@ -60,7 +60,10 @@ onUnmounted(()=>{
             <td>
                 <div class="nameAndAvatar">
                     <img :src="u.Avatar"/>
-                    <div class="uname">{{ u.Name }}</div>
+                    <div class="unameBox">
+                        <div class="uname">{{ u.Name }}</div>
+                        <div class="uid">ID: {{ u.Id }}</div>
+                    </div>
                 </div>
             </td>
             <td>
@@ -101,15 +104,25 @@ onUnmounted(()=>{
 td{
     cursor: pointer;
 }
-.uname{
+.unameBox{
+    display: flex;
+    flex-direction: column;
     text-align: left;
     width: 220px;
+    gap: 2px;
+}
+.uname{
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+.uid{
+    font-size: 12px;
+    color: globalValues.$slate-400;
+    line-height: 1.2;
+}
 @media screen and (max-width: 600px){
-    .uname{
+    .unameBox{
         width: 120px;
     }
 }
