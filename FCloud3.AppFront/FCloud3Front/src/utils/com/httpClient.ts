@@ -66,7 +66,7 @@ export class HttpClient{
         }
         this.httpCallBack("err","请检查网络连接");
     }
-    async request(resource:string, type:RequestType, data?:any, successMsg?:string, showWait?:boolean): Promise<ApiResponse>{
+    async request(resource:string, type:RequestType, data?:any, successMsg?:string, showWait?:boolean, silent?:boolean): Promise<ApiResponse>{
         console.log(`开始发送[${type}]=>[${resource}]`,data)
         let res:AxiosResponse|undefined = undefined;
         if(showWait)
@@ -112,7 +112,8 @@ export class HttpClient{
                 this.showWaitCallBack(false);
             const err = ex as AxiosError;
             console.log(`[${type}]${resource}失败`,err)
-            this.showErrToUser(err);
+            if(!silent)
+                this.showErrToUser(err);
         }
         if (res) {
             if (res.status == 401) {
@@ -154,7 +155,9 @@ export class HttpClient{
             }
             if (!resp.success) {
                 console.log(`[${type}]${resource}失败`, resp.errmsg || res.statusText);
-                if (resp.errmsg) {
+                if (silent) {
+                    // 由调用方自行展示错误
+                } else if (resp.errmsg) {
                     this.httpCallBack('err', resp.errmsg);
                 } else {
                     const codeText = this.statusCodeText(res.status);

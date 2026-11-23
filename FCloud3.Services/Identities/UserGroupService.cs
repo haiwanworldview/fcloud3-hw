@@ -218,7 +218,10 @@ namespace FCloud3.Services.Identities
                 return false;
             }
             g.OwnerUserId = newOwnerId;
-            return _userGroupRepo.TryUpdate(g, out errmsg);
+            var ok = _userGroupRepo.TryUpdate(g, out errmsg);
+            if (ok)
+                _notificationService.HighRiskAction(NotificationService.HighRiskActionKind.TransferGroup, groupId);
+            return ok;
         }
         public bool Leave(int groupId, out string? errmsg)
         {

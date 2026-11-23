@@ -7,6 +7,7 @@ import Search from '@/components/Search.vue';
 import { useIdentityRoutesJump } from './routes/routesJump';
 import { useAiRoutesJump } from '../Ai/routes/routesJump';
 import LongPress from '@/components/LongPress.vue';
+import HighRiskPassword from '@/components/HighRiskPassword.vue';
 
 const props = defineProps<{
     id:number
@@ -64,6 +65,7 @@ async function editInfo() {
         emit('needRefresh');
     }
 }
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
 // 两步确认，避免误点直接交出组长
 const pendingTransferId = ref<number|null>(null);
 async function transferOwner(member:{Id:number, Name:string}) {
@@ -71,7 +73,10 @@ async function transferOwner(member:{Id:number, Name:string}) {
         pendingTransferId.value = member.Id;
         return;
     }
-    const res = await api.identites.userGroup.transferOwner(props.id, member.Id);
+    const verifyPwd = await highRisk.value?.requestPassword('转移用户组');
+    pendingTransferId.value = null;
+    if(!verifyPwd) return;
+    const res = await api.identites.userGroup.transferOwner(props.id, member.Id, verifyPwd);
     pendingTransferId.value = null;
     if(res){
         await loadData();
@@ -176,6 +181,8 @@ watch(props,async ()=>{
     <div v-else class="userGroupDetail" style="color:#999;text-align: center;">
         请点击用户组名称查看详情
     </div>
+
+<HighRiskPassword ref="highRisk"></HighRiskPassword>
 </template>
 
 <style scoped>

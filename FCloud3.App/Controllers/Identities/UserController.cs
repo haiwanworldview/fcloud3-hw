@@ -61,7 +61,7 @@ namespace FCloud3.App.Controllers.Identities
         public IActionResult EditExe([FromBody]UserComModelRequest model)
         {
             if (!_userService.TryEdit(
-                    model.Id ,model.Name, model.Pwd, model.Desc, out string? errmsg))
+                    model.Id ,model.Name, model.Pwd, model.Desc, model.VerifyPwd, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp();
         }
@@ -84,6 +84,15 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         [Authorize]
+        public IActionResult VerifyPwd(string? password)
+        {
+            if (!_userService.VerifyPwd(_user.Id, password, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        [Authorize]
+        [PasswordConfirmed]
         public IActionResult Deactivate()
         {
             if (!_userService.DeactivateSelf(_user.Id, out string? errmsg))
@@ -121,6 +130,8 @@ namespace FCloud3.App.Controllers.Identities
         public class UserComModelRequest : UserComModel, IAuthGrantableRequestModel
         {
             public int AuthGrantOnId => Id;
+            /// <summary>修改密码时用于验证原密码</summary>
+            public string? VerifyPwd { get; set; }
         }
     }
 }

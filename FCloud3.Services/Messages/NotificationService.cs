@@ -37,10 +37,14 @@ namespace FCloud3.Services.Messages
                 .GetRangeByIds(relatedGroupIds)
                 .Select(x => new { x.Id, x.Name }).ToList();
 
+            var senderIds = models.Select(x => x.Sender).Distinct().ToList();
+            var senders = userRepo.All.Where(x => senderIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.Name, x.Deleted }).ToList();
             return models.ConvertAll(x =>
             {
                 var senderId = x.Sender;
-                var senderName = userRepo.CachedItemById(x.Sender)?.Name ?? "";
+                var senderInfo = senders.FirstOrDefault(s => s.Id == senderId);
+                var senderName = senderInfo is null ? "" : (senderInfo.Deleted ? $"{senderInfo.Name}（已注销）" : (senderInfo.Name ?? ""));
                 if(x.Type == NotifType.WikiReport)
                 {
                     var wikiId = x.Param1;
@@ -80,6 +84,19 @@ namespace FCloud3.Services.Messages
                     var groupId = x.Param1;
                     var groupName = relatedGroups.Find(x => x.Id==groupId)?.Name ?? "";
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName, groupId, groupName);
+                }
+                if (x.Type == NotifType.HighRiskAction)
+                {
+                    var kind = x.Param1;
+                    var action = HighRiskActionKind.Text(kind);
+                    var objId = x.Param2;
+                    string objText = "";
+                    if (kind == HighRiskActionKind.DeleteWiki || kind == HighRiskActionKind.TransferWiki)
+                        objText = wikiItemRepo.All.Where(w => w.Id == objId).Select(w => w.Title).FirstOrDefault() ?? "";
+                    else if (kind == HighRiskActionKind.TransferGroup)
+                        objText = userGroupRepo.All.Where(g => g.Id == objId).Select(g => g.Name).FirstOrDefault() ?? "";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        kind, action, objId, objText);
                 }
                 throw new NotImplementedException();
             });
@@ -153,6 +170,32 @@ namespace FCloud3.Services.Messages
             }
         }
 
+        /// <summary>
+        /// 高危操作：给所有管理/超管发通知（不发给操作者本人）
+        /// </summary>
+        public void HighRiskAction(int kind, int objectId = 0)
+        {
+            var sender = operatingUserIdProvider.Get();
+            var admins = userRepo.Existing
+                .Where(x => x.Type >= UserType.Admin)
+                .Select(x => x.Id)
+                .ToList();
+            foreach (var adminId in admins)
+            {
+                if (adminId == sender)
+                    continue;
+                notificationRepo.Add(new Notification()
+                {
+                    Sender = sender,
+                    Type = NotifType.HighRiskAction,
+                    Receiver = adminId,
+                    Param1 = kind,
+                    Param2 = objectId,
+                    Read = false
+                });
+            }
+        }
+
         public void UserGroupInvite(int groupId, int invitedUser)
         {
             var sender = operatingUserIdProvider.Get();
@@ -168,6 +211,27 @@ namespace FCloud3.Services.Messages
             notificationRepo.Add(notif);
         }
 
+
+        public static class HighRiskActionKind
+        {
+            public const int Deactivate = 1;
+            public const int DeleteWiki = 2;
+            public const int TransferGroup = 3;
+            public const int ExportWikis = 4;
+            public const int TransferWiki = 5;
+            public static string Text(int kind)
+            {
+                return kind switch
+                {
+                    Deactivate => "注销了账户",
+                    DeleteWiki => "删除了词条",
+                    TransferGroup => "转让了用户组",
+                    ExportWikis => "导出了词条",
+                    TransferWiki => "转让了词条",
+                    _ => "执行了高危操作"
+                };
+            }
+        }
 
         public class NotifViewResult(List<NotifViewItem> items, int totalCount)
         {

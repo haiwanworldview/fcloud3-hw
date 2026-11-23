@@ -92,6 +92,7 @@ namespace FCloud3.App.Controllers.Identities
         }
         /// <summary>转让组长：仅组长可操作，目标须为本组正式成员</summary>
         [UserTypeRestricted]
+        [PasswordConfirmed]
         public IActionResult TransferOwner(int groupId, int newOwnerId)
         {
             var res = _userGroupService.TransferOwner(groupId, newOwnerId, out string? errmsg);

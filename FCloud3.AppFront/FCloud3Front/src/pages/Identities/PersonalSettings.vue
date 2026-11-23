@@ -13,6 +13,7 @@ import { timeReadable } from '@/utils/timeStamp';
 import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { useRouter } from 'vue-router';
 import { useWikiRoutesJump } from '@/pages/Wiki/routes/routesJump';
+import HighRiskPassword from '@/components/HighRiskPassword.vue';
 
 const user = ref<User>();
 var api:Api;
@@ -22,6 +23,7 @@ const httpClient = injectHttp()
 const notifCountStore = useNotifCountStore()
 const router = useRouter()
 const { jumpToWikiImport } = useWikiRoutesJump()
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk')
 
 const props = defineProps<{
     user:User
@@ -44,7 +46,13 @@ async function editUserInfo(){
                     return;
                 }
             }
-            const resp = await api.identites.user.editExe(user.value);
+            let verifyPwd: string | undefined = undefined;
+            if (user.value.Pwd) {
+                const pwdInput = await highRisk.value?.requestPassword('更改密码');
+                if (!pwdInput) return;
+                verifyPwd = pwdInput;
+            }
+            const resp = await api.identites.user.editExe(user.value, verifyPwd);
             if(resp){
                 if(editedNameOrPwd.value){
                     editedNameOrPwd.value = false
@@ -62,12 +70,13 @@ async function editUserInfo(){
     }
 }
 
-const showDeactivateConfirm = ref<boolean>(false)
 const deactivating = ref<boolean>(false)
 async function deactivateAccount(){
     if(deactivating.value) return
+    const verifyPwd = await highRisk.value?.requestPassword('注销账户')
+    if(!verifyPwd) return
     deactivating.value = true
-    const ok = await api.identites.user.deactivate()
+    const ok = await api.identites.user.deactivate(verifyPwd)
     deactivating.value = false
     if(ok){
         httpClient.clearToken()
@@ -123,7 +132,9 @@ const emits = defineEmits<{
 }>()
 
 async function exportMyWikis() {
-    const data = await api.split.wikiImportExport.exportMyWikis()
+    const verifyPwd = await highRisk.value?.requestPassword('导出词条');
+    if (!verifyPwd) return;
+    const data = await api.split.wikiImportExport.exportMyWikis(undefined, verifyPwd)
     if(data){
         const nameTrun = truncate(user.value?.Name||'', {length:10, omission:''})
         jsfd(data, `${nameTrun}_我的词条_${timeReadable('ymdhm')}.zip`)
@@ -131,7 +142,9 @@ async function exportMyWikis() {
     }
 }
 async function exportAllWikis() {
-    const data = await api.split.wikiImportExport.exportAllWikis()
+    const verifyPwd = await highRisk.value?.requestPassword('导出词条');
+    if (!verifyPwd) return;
+    const data = await api.split.wikiImportExport.exportAllWikis(undefined, verifyPwd)
     if(data){
         jsfd(data, `所有词条_${timeReadable('ymdhm')}.zip`)
         pop.value.show('获取成功，已下载', 'success')
@@ -145,7 +158,9 @@ async function exportSpecifiedWikis() {
         pop.value.show('请输入要导出的词条路径名', 'warning')
         return
     }
-    const data = await api.split.wikiImportExport.exportMyWikis(names)
+    const verifyPwd = await highRisk.value?.requestPassword('导出词条');
+    if (!verifyPwd) return;
+    const data = await api.split.wikiImportExport.exportMyWikis(names, verifyPwd)
     if(data){
         const nameTrun = truncate(user.value?.Name||'', {length:10, omission:''})
         jsfd(data, `${nameTrun}_指定词条_${timeReadable('ymdhm')}.zip`)
@@ -158,7 +173,9 @@ async function exportAllSpecifiedWikis() {
         pop.value.show('请输入要导出的词条路径名', 'warning')
         return
     }
-    const data = await api.split.wikiImportExport.exportAllWikis(names)
+    const verifyPwd = await highRisk.value?.requestPassword('导出词条');
+    if (!verifyPwd) return;
+    const data = await api.split.wikiImportExport.exportAllWikis(names, verifyPwd)
     if(data){
         jsfd(data, `指定词条_${timeReadable('ymdhm')}.zip`)
         pop.value.show('获取成功，已下载', 'success')
@@ -255,13 +272,9 @@ onMounted(async()=>{
         <h1 class="dangerTitle">注销账户</h1>
         <div class="section dangerSection">
             <p class="dangerHint">注销后将无法再登录，用户ID会被保留且不会被其他人占用；你的全部词条将自动隐藏，拥有者显示为“该用户已注销”。此操作不可恢复。</p>
-            <button v-if="!showDeactivateConfirm" class="dangerBtn" @click="showDeactivateConfirm=true">注销账户</button>
-            <div v-else class="dangerConfirm">
-                <span>确定要注销账户吗？</span>
-                <button class="dangerBtn" :disabled="deactivating" @click="deactivateAccount">{{ deactivating?'注销中…':'确认注销' }}</button>
-                <button class="minor" :disabled="deactivating" @click="showDeactivateConfirm=false">取消</button>
-            </div>
+            <button class="dangerBtn" :disabled="deactivating" @click="deactivateAccount">{{ deactivating?'注销中…':'注销账户' }}</button>
         </div>
+        <HighRiskPassword ref="highRisk"></HighRiskPassword>
     </div>
 </template>
 

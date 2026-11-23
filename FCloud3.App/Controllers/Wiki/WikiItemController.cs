@@ -76,6 +76,7 @@ namespace FCloud3.App.Controllers.Wiki
         [Authorize]
         [AuthGranted]
         [UserTypeRestricted]
+        [PasswordConfirmed]
         public IActionResult Delete(int id)
         {
             var isSuperAdmin = _userInfo.IsSuperAdmin;
@@ -114,6 +115,7 @@ namespace FCloud3.App.Controllers.Wiki
         }
 
         [Authorize]
+        [PasswordConfirmed]
         public IActionResult Transfer(int wikiId, int uid)
         {
             var isSuperAdmin = _userInfo.IsSuperAdmin;

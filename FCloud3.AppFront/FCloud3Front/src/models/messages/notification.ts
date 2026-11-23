@@ -22,7 +22,8 @@ export enum NotifType
     CommentWiki = 10,
     CommentWikiReply = 11,
     UserGroupInvite = 20,
-    WikiReport = 30
+    WikiReport = 30,
+    HighRiskAction = 40
 }
 
 export interface NotificationGetRequest

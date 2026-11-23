@@ -9,6 +9,8 @@ import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { UserType } from '@/models/identities/user';
 import LongPress from '@/components/LongPress.vue';
+import HighRiskPassword from '@/components/HighRiskPassword.vue';
+import { useTemplateRef } from 'vue';
 
 const props = defineProps<{
     c:CommentViewResult,
@@ -77,8 +79,11 @@ async function send(){
     }
 }
 
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
 async function hide() {
-    const s = await api.messages.comment.hide(props.c.Id);
+    const verifyPwd = await highRisk.value?.requestPassword('删除评论');
+    if(!verifyPwd) return;
+    const s = await api.messages.comment.hide(props.c.Id, verifyPwd);
     if(s){
         emits('needLoad')
     }
@@ -119,6 +124,7 @@ async function inputKeyDown(e:KeyboardEvent){
         <div class="replies" v-show="!needFold || foldOpened">
             <CommentItem v-for="r in c.Replies" :c="r" :siblings="c.Replies" :objType="objType" :objId="objId" @needLoad="emits('needLoad')"></CommentItem>
         </div>
+        <HighRiskPassword ref="highRisk"></HighRiskPassword>
     </div>
 </template>
 

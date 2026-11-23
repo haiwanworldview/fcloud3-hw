@@ -5,6 +5,7 @@ using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
+using FCloud3.Services.Messages;
 using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.RegularExpressions;
 
@@ -17,7 +18,8 @@ namespace FCloud3.Services.Identities
         IUserPwdEncryption userPwdEncryption,
         IStorage storage,
         IOperatingUserIdProvider operatingUserIdProvider,
-        WikiItemRepo wikiItemRepo)
+        WikiItemRepo wikiItemRepo,
+        NotificationService notificationService)
     {
         private readonly UserRepo _repo = repo;
         private readonly MaterialRepo _materialRepo = materialRepo;
@@ -26,6 +28,7 @@ namespace FCloud3.Services.Identities
         private readonly IStorage _storage = storage;
         private readonly IOperatingUserIdProvider _operatingUserIdProvider = operatingUserIdProvider;
         private readonly WikiItemRepo _wikiItemRepo = wikiItemRepo;
+        private readonly NotificationService _notificationService = notificationService;
 
         [GeneratedRegex("^[\\u4E00-\\u9FA5A-Za-z0-9_]+$")]
         private static partial Regex UsernameRegex();
@@ -148,6 +151,7 @@ namespace FCloud3.Services.Identities
                 return false;
             _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, uid, 0,
                 $"账户 {u.Name}({u.Id}) 已注销，隐藏其词条 {ownedWikis.Count} 个");
+            _notificationService.HighRiskAction(NotificationService.HighRiskActionKind.Deactivate);
             return true;
         }
 
@@ -243,12 +247,39 @@ namespace FCloud3.Services.Identities
             return false;
         }
 
-        public bool TryEdit(int id, string? name,string? pwd, string? desc,out string? errmsg)
+        /// <summary>
+        /// 核对当前登录用户的原密码（高危操作前的二次验证）
+        /// </summary>
+        public bool VerifyPwd(int uid, string? pwd, out string? errmsg)
+        {
+            errmsg = null;
+            if (string.IsNullOrEmpty(pwd))
+            {
+                errmsg = "请输入密码";
+                return false;
+            }
+            var u = _repo.GetByIdIncludingDeleted(uid);
+            if (u is null || u.Deleted)
+            {
+                errmsg = "账户状态异常，无法验证";
+                return false;
+            }
+            if (u.PwdEncrypted != _userPwdEncryption.Run(pwd))
+            {
+                errmsg = "密码错误，请重输";
+                return false;
+            }
+            return true;
+        }
+
+        public bool TryEdit(int id, string? name,string? pwd, string? desc, string? verifyPwd, out string? errmsg)
         {
             pwd ??= "";
             if (!BasicInfoCheck(name, pwd, desc, out errmsg, allowEmptyPwd:true))
                 return false;
             User? u = _repo.GetById(id) ?? throw new Exception("找不到指定ID的用户");
+            if (!string.IsNullOrEmpty(pwd) && !VerifyPwd(id, verifyPwd, out errmsg))
+                return false;
 
             bool nameChanged = name != u.Name;
             u.Name = name;

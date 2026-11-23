@@ -29,6 +29,7 @@ namespace FCloud3.App.Services
             services.AddAuthGrantedActionFilter();
             services.AddUserActiveOperationFilter();
             services.AddUserTypeRestrictedFilter();
+            services.AddScoped<PasswordConfirmedAttribute.PasswordConfirmedFilter>();
             services.AddRateLimitedFilter();
             services.AddFilePathBaseConstraint();
             services.AddMemoryCache(option =>

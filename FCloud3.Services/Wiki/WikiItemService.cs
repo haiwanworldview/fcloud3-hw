@@ -15,6 +15,7 @@ using System.Text;
 using FCloud3.Repos.Identities;
 using FCloud3.Services.Etc.TempData.EditLock;
 using FCloud3.Services.Etc;
+using FCloud3.Services.Messages;
 
 namespace FCloud3.Services.Wiki
 {
@@ -34,7 +35,8 @@ namespace FCloud3.Services.Wiki
         LatestWikiExchangeService latestWikiExchangeService,
         WikiRefService wikiRefService,
         IOperatingUserIdProvider operatingUserIdProvider,
-        IStorage storage)
+        IStorage storage,
+        NotificationService notificationService)
     {
         private readonly DbTransactionService _transaction = transaction;
         private readonly WikiItemRepo _wikiRepo = wikiRepo;
@@ -50,6 +52,7 @@ namespace FCloud3.Services.Wiki
         private readonly ContentEditLockService _contentEditLockService = contentEditLockService;
         private readonly IOperatingUserIdProvider _operatingUserIdProvider = operatingUserIdProvider;
         private readonly IStorage _storage = storage;
+        private readonly NotificationService _notificationService = notificationService;
         public const int maxWikiTitleLength = 30;
 
         public WikiItemCacheModel? GetInfoById(int id)
@@ -449,6 +452,7 @@ namespace FCloud3.Services.Wiki
                 wikiRefService.ReferencedWikiPropChangeHandle(id, w.Title, w.UrlPathName);
                 _opRecordRepo.Record(OpRecordOpType.Remove, OpRecordTargetType.WikiItem, id, 0,
                     $"{w.Title} ({w.UrlPathName})");
+                _notificationService.HighRiskAction(NotificationService.HighRiskActionKind.DeleteWiki, id);
             }
             return s;
         }
@@ -551,6 +555,7 @@ namespace FCloud3.Services.Wiki
                 //TODO:词条的上次更新时间与模型的更新时间是两码事，必须做区分
                 var recordStr = $"将 {w.Title} ({w.UrlPathName}) 转让给 {targetUser.Name} ({targetUser.Id})";
                 _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.WikiItem, id, uid, recordStr);
+                _notificationService.HighRiskAction(NotificationService.HighRiskActionKind.TransferWiki, id);
                 return true;
             }
             return false;

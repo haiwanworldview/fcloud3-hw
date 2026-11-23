@@ -33,6 +33,7 @@ import Search from '@/components/Search.vue';
 import FileUpload from '@/components/FileUpload.vue';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo'
 import { paraType2ContainType, WikiTitleContainType } from '@/models/wiki/wikiTitleContain';
+import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import CopyWikiPara from './CopyWikiPara.vue';
 import { FileItemDetail } from '@/models/files/fileItem';
 
@@ -319,9 +320,12 @@ async function saveInfoEdit(){
 }
 
 const dangerZoneOpen = ref(false);
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
 async function del() {
     if(info.value){
-        const res = await api.wiki.wikiItem.delete(info.value.Id);
+        const verifyPwd = await highRisk.value?.requestPassword('删除词条');
+        if(!verifyPwd) return;
+        const res = await api.wiki.wikiItem.delete(info.value.Id, verifyPwd);
         if(res){
             if(window.history.length>2)
                 router.go(-2)
@@ -332,7 +336,9 @@ async function del() {
 }
 async function transfer(uid:number) {
     if(info.value && uid > 0){
-        await api.wiki.wikiItem.transfer(info.value.Id, uid);
+        const verifyPwd = await highRisk.value?.requestPassword('转让词条');
+        if(!verifyPwd) return;
+        await api.wiki.wikiItem.transfer(info.value.Id, uid, verifyPwd);
         info.value.OwnerId = uid;
         dangerZoneOpen.value = false;
     }
@@ -546,6 +552,7 @@ onUnmounted(()=>{
     </SideBar>
     <CopyWikiPara :copying-type="copyingType" @close="initLisenters();copyingType=undefined" @open="disposeListeners()"
         @done="id=>InsertCopyingPara(copyingType, id)"></CopyWikiPara>
+    <HighRiskPassword ref="highRisk"></HighRiskPassword>
 </template>
 
 <style scoped lang="scss">

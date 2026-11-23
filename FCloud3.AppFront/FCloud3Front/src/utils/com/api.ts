@@ -86,11 +86,19 @@ export class Api{
                     return res.data as User
                 }
             },
-            editExe: async(user:User)=>{
+            verifyPwd: async(password:string)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/VerifyPwd",
+                    "postForm",
+                    {password},
+                    undefined,undefined,true)
+                return res.success
+            },
+            editExe: async(user:User, verifyPwd?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/EditExe",
                     "postRaw",
-                    user,
+                    {...user, VerifyPwd: verifyPwd},
                     "修改成功",
                     true)
                 if(res.success){
@@ -147,11 +155,11 @@ export class Api{
                 )
                 return res.success
             },
-            deactivate: async()=>{
+            deactivate: async(verifyPwd:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/Deactivate",
                     "postForm",
-                    {},
+                    {verifyPwd},
                     "账户已注销",
                     true
                 )
@@ -257,11 +265,11 @@ export class Api{
                 )
                 return resp.success
             },
-            transferOwner:async(groupId:number, newOwnerId:number)=>{
+            transferOwner:async(groupId:number, newOwnerId:number, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/UserGroup/TransferOwner",
                     "get",
-                    {groupId, newOwnerId},
+                    {groupId, newOwnerId, verifyPwd},
                     "已转让组长",
                     true
                 )
@@ -309,9 +317,9 @@ export class Api{
                 )
                 return resp.success;
             },
-            add:async(authGrant:AuthGrant)=>{
+            add:async(authGrant:AuthGrant, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
-                    "/api/AuthGrant/Add",
+                    "/api/AuthGrant/Add?verifyPwd="+encodeURIComponent(verifyPwd??""),
                     "postRaw",
                     authGrant,
                     "新增成功",
@@ -319,11 +327,11 @@ export class Api{
                 )
                 return resp.success;
             },
-            remove:async(id:number)=>{
+            remove:async(id:number, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/AuthGrant/Remove",
                     "get",
-                    {id},
+                    {id, verifyPwd},
                     "删除成功",
                     true
                 )
@@ -353,11 +361,11 @@ export class Api{
                 )
                 return res.success
             },
-            transfer: async(wikiId:number, uid:number)=>{
+            transfer: async(wikiId:number, uid:number, verifyPwd?:string)=>{
                 const res = await this.httpClient.request(
                     "/api/WikiItem/Transfer",
                     "postForm",
-                    {wikiId, uid},
+                    {wikiId, uid, verifyPwd},
                     "转让成功",
                     true
                 )
@@ -462,11 +470,11 @@ export class Api{
                     true)
                 return res.success
             },
-            delete:async(id:number)=>{
+            delete:async(id:number, verifyPwd?:string)=>{
                 const res = await this.httpClient.request(
                     "/api/WikiItem/Delete",
                     "postForm",
-                    {id},
+                    {id, verifyPwd},
                     "删除成功",
                     true)
                 return res.success
@@ -1140,11 +1148,11 @@ export class Api{
                 )
                 return resp.success
             },
-            hide:async(id:number)=>{
+            hide:async(id:number, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/Comment/Hide",
                     "postForm",
-                    {id},
+                    {id, verifyPwd},
                     "已删除评论",
                     true
                 )
@@ -1429,21 +1437,21 @@ export class Api{
     }
     split = {
         wikiImportExport:{
-            exportMyWikis:async(urlPathNames?:string)=>{
+            exportMyWikis:async(urlPathNames?:string, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
                     '/api/WikiImportExport/ExportMyWikis',
                     'download',
-                    {urlPathNames},undefined,true
+                    {urlPathNames, verifyPwd},undefined,true
                 )
                 if(resp.success){
                     return resp.data as Blob
                 }
             },
-            exportAllWikis:async(urlPathNames?:string)=>{
+            exportAllWikis:async(urlPathNames?:string, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
                     '/api/WikiImportExport/ExportAllWikis',
                     'download',
-                    {urlPathNames},undefined,true
+                    {urlPathNames, verifyPwd},undefined,true
                 )
                 if(resp.success){
                     return resp.data as Blob

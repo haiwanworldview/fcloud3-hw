@@ -39,6 +39,7 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp();
         }
         [UserTypeRestricted]
+        [PasswordConfirmed]
         public IActionResult Remove(int id)
         {
             if(!_authGrantService.Remove(id, out string? errmsg))

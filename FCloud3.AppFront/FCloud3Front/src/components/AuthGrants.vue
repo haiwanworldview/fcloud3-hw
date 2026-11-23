@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, useTemplateRef } from 'vue';
 import { injectApi } from '../provides';
 import { Api } from '../utils/com/api';
 import { AuthGrantOn, AuthGrantTo, AuthGrantViewModel, authGrantOnIdForAll } from '../models/identities/authGrant';
 import Search from './Search.vue';
 import { elementBlinkClass } from '../utils/elementBlink';
+import HighRiskPassword from './HighRiskPassword.vue';
 
 const props = defineProps<{
     on:AuthGrantOn
@@ -12,6 +13,7 @@ const props = defineProps<{
 }>();
 
 const data = ref<AuthGrantViewModel>();
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
 const touchedOrder = ref<boolean>(false);
 async function load(){
     const resp = await api.identites.authGrant.getList(props.on,props.onId);
@@ -25,6 +27,8 @@ const adding = ref<boolean>(false);
 const addingTo = ref<AuthGrantTo>(AuthGrantTo.UserGroup);
 const addingIsReject = ref<boolean>(false);
 async function toSearchDone(_value:string, id:number){
+    const verifyPwd = await highRisk.value?.requestPassword('更改词条授权设置');
+    if(!verifyPwd) return;
     const resp = await api.identites.authGrant.add({
         Id: 0,
         To: addingTo.value,
@@ -32,14 +36,16 @@ async function toSearchDone(_value:string, id:number){
         On: props.on,
         OnId: props.onId,
         IsReject:addingIsReject.value
-    })
+    }, verifyPwd)
     if(resp){
         await load();
         adding.value = false;
     }
 }
 async function remove(id:number) {
-    const resp = await api.identites.authGrant.remove(id);
+    const verifyPwd = await highRisk.value?.requestPassword('更改词条授权设置');
+    if(!verifyPwd) return;
+    const resp = await api.identites.authGrant.remove(id, verifyPwd);
     if(resp){
         await load();
     }
@@ -167,6 +173,8 @@ onMounted(()=>{
         "全局设置"请在个人中心调整
     </div>
 </div>
+
+<HighRiskPassword ref="highRisk"></HighRiskPassword>
 </template>
 
 <style scoped>

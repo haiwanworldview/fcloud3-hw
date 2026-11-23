@@ -46,6 +46,7 @@ namespace FCloud3.App.Controllers.Messages
         [Authorize]
         [UserTypeRestricted]
         [UserActiveOperation]
+        [PasswordConfirmed]
         public IActionResult Hide(int id)
         {
             bool isAdmin = _httpUserInfoService.IsAdmin;

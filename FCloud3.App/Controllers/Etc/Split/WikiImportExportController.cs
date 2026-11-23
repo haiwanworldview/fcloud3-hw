@@ -1,6 +1,7 @@
 ﻿using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
 using FCloud3.Entities.Identities;
+using FCloud3.Services.Messages;
 using FCloud3.Services.Etc.Split;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,10 +12,12 @@ namespace FCloud3.App.Controllers.Etc.Split
     [Authorize]
     public class WikiImportExportController(
         WikiImportExportService wikiImportExportService,
-        HttpUserInfoService userInfoService)
+        HttpUserInfoService userInfoService,
+        NotificationService notificationService)
         : Controller
     {
         [RateLimited(60000, 1)]
+        [PasswordConfirmed]
         public IActionResult ExportMyWikis(string? urlPathNames)
         {
             var userId = userInfoService.Id;
@@ -32,11 +35,13 @@ namespace FCloud3.App.Controllers.Etc.Split
             }
             memStream.Flush();
             memStream.Position = 0;
+            notificationService.HighRiskAction(NotificationService.HighRiskActionKind.ExportWikis);
             return File(memStream, Application.Octet);
         }
         
         [UserTypeRestricted(UserType.SuperAdmin)]
         [RateLimited(60000, 1)]
+        [PasswordConfirmed]
         public IActionResult ExportAllWikis(string? urlPathNames)
         {
             var names = ParseUrlPathNames(urlPathNames);
@@ -51,6 +56,7 @@ namespace FCloud3.App.Controllers.Etc.Split
             }
             memStream.Flush();
             memStream.Position = 0;
+            notificationService.HighRiskAction(NotificationService.HighRiskActionKind.ExportWikis);
             return File(memStream, Application.Octet);
         }
 
