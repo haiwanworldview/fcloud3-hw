@@ -72,10 +72,11 @@ onUnmounted(()=>{recoverTitle()})
         </tbody></table>
         <div class="reg">
             <button @click="register" class="confirm">注&nbsp;册</button>
+            <span class="sep">|</span>
+            <a class="qqLogin" href="http://hwr.whjmctshb.com/#/qqregister/" target="_blank">
+                <img src="/login_230X48.png" alt="QQ注册">
+            </a>
         </div>
-        <a href="http://hwr.whjmctshb.com/#/qqregister/">
-            <img src="/login_white_76X24.png">
-        </a>
         <div class="login" @click="jumpToLogin()">
             已有账号?点我登录
         </div>
@@ -108,6 +109,18 @@ input{
 .reg{
     display: flex;
     justify-content: center;
+    align-items: center;
+    gap: 12px;
+}
+.reg .sep{
+    color: #cfcfcf;
+    font-size: 16px;
+    line-height: 1;
+}
+.reg .qqLogin img{
+    display: block;
+    height: 36px;
+    width: auto;
 }
 .login{
     text-align: center;
