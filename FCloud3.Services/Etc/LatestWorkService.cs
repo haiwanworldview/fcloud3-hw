@@ -62,7 +62,7 @@ namespace FCloud3.Services.Etc
             public int ObjId { get; set; } = objId;
             public int UserId { get; set; } = userId;
             public string UserName { get; set; } = userName;
-            public string Time { get; set; } = time.ToString("MM-dd HH:mm");
+            public string Time { get; set; } = time.ToString("yyyy-MM-dd HH:mm");
 
             private readonly DateTime time = time;
             public DateTime GetTime() => time;
