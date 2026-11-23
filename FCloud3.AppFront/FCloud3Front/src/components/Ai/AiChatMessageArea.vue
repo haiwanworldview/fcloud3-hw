@@ -336,7 +336,7 @@ async function resumeOnVisible() {
 async function fetchStreamSuggestions(userPrompt: string, resumeFromSeq: number,
     conversationId: number, signal: AbortSignal,
     onChunk: (chunk: AiChatChunk) => void): Promise<number> {
-    const url = `${import.meta.env.VITE_ApiUrlBase}/api/AiChat/GetSuggestions`;
+    const url = `${import.meta.env.VITE_ApiUrlBase || ''}/api/AiChat/GetSuggestions`;
 
     const token = localStorage.getItem('fcloudAuthToken');
     const response = await fetch(url, {
