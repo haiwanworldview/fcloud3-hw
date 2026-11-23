@@ -33,6 +33,41 @@ namespace FCloud3.Services.Messages
             return success;
         }
 
+        /// <summary>
+        /// 举报词条：把举报内容存成一条 WikiReport 记录，并通知所有管理员
+        /// </summary>
+        public bool ReportWiki(int wikiId, string? content, out string? errmsg)
+        {
+            errmsg = null;
+            if (wikiId <= 0)
+            {
+                errmsg = "词条ID无效";
+                return false;
+            }
+            content = (content ?? "").Trim();
+            if (content.Length == 0)
+            {
+                errmsg = "请填写举报内容";
+                return false;
+            }
+            if (content.Length > Comment.contentMaxLength)
+                content = content[..Comment.contentMaxLength];
+            var report = new Comment
+            {
+                TargetType = CommentTargetType.WikiReport,
+                TargetObjId = wikiId,
+                ReplyingTo = 0,
+                Rate = 0,
+                Content = content,
+                HiddenByUser = 0
+            };
+            var createdId = commentRepo.TryAddAndGetId(report, out errmsg);
+            if (createdId <= 0)
+                return false;
+            notificationService.WikiReport(wikiId, createdId);
+            return true;
+        }
+
         public bool HideComment(int id, bool noAuthCheck, out string? errmsg)
         {
             var uid = userIdProvider.Get();

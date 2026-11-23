@@ -30,6 +30,22 @@ namespace FCloud3.App.Controllers.Messages
         [Authorize]
         [UserTypeRestricted]
         [UserActiveOperation]
+        public IActionResult Report([FromBody] WikiReportRequest req)
+        {
+            if (!_commentService.ReportWiki(req.WikiId, req.Content, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        public class WikiReportRequest
+        {
+            public int WikiId { get; set; }
+            public string? Content { get; set; }
+        }
+
+        [Authorize]
+        [UserTypeRestricted]
+        [UserActiveOperation]
         public IActionResult Hide(int id)
         {
             bool isAdmin = _httpUserInfoService.IsAdmin;

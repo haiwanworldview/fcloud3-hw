@@ -2,6 +2,7 @@
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Wiki;
+using FCloud3.Entities.Identities;
 
 namespace FCloud3.Services.Messages
 {
@@ -24,7 +25,8 @@ namespace FCloud3.Services.Messages
         private List<NotifViewItem> GetViewItem(List<Notification> models)
         {
             var relatedCommentIds = models
-                .Where(x => x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply)
+                .Where(x => x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply
+                    || x.Type == NotifType.WikiReport)
                 .Select(x => x.Param2).ToList();
             var relatedComments = commentRepo.GetRangeByIds(relatedCommentIds).ToList();
             var relatedGroupIds = models
@@ -39,6 +41,23 @@ namespace FCloud3.Services.Messages
             {
                 var senderId = x.Sender;
                 var senderName = userRepo.CachedItemById(x.Sender)?.Name ?? "";
+                if(x.Type == NotifType.WikiReport)
+                {
+                    var wikiId = x.Param1;
+                    var wikiTitle = wikiItemRepo.CachedItemById(x.Param1)?.Title ?? "";
+                    var reportId = x.Param2;
+                    string reportBrief;
+                    var report = relatedComments.Find(c => c.Id == reportId);
+                    if (report is null || report.IsHidden())
+                        reportBrief = "<举报内容已删除>";
+                    else
+                    {
+                        reportBrief = report.Content ?? "";
+                        if (reportBrief.Length > 50)
+                            reportBrief = reportBrief[..50] + "...";
+                    }
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName, wikiId, wikiTitle, reportId, reportBrief);
+                }
                 if(x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply)
                 {
                     var wikiId = x.Param1;
@@ -108,6 +127,32 @@ namespace FCloud3.Services.Messages
             };
             notificationRepo.Add(notif);
         }
+        /// <summary>
+        /// 词条被举报：给所有管理员及超管发送通知
+        /// </summary>
+        public void WikiReport(int wikiId, int reportId)
+        {
+            var sender = operatingUserIdProvider.Get();
+            var admins = userRepo.Existing
+                .Where(x => x.Type >= UserType.Admin)
+                .Select(x => x.Id)
+                .ToList();
+            foreach (var adminId in admins)
+            {
+                if (adminId == sender)
+                    continue;
+                notificationRepo.Add(new Notification()
+                {
+                    Sender = sender,
+                    Type = NotifType.WikiReport,
+                    Receiver = adminId,
+                    Param1 = wikiId,
+                    Param2 = reportId,
+                    Read = false
+                });
+            }
+        }
+
         public void UserGroupInvite(int groupId, int invitedUser)
         {
             var sender = operatingUserIdProvider.Get();

@@ -49,5 +49,9 @@ namespace FCloud3.Entities.Messages
     {
         None = 0,
         Wiki = 1,
+        /// <summary>
+        /// 词条举报记录：TargetObjId 为被举报词条Id，Content 为举报内容
+        /// </summary>
+        WikiReport = 2,
     }
 }

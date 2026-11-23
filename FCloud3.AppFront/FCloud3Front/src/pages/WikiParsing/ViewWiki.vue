@@ -419,6 +419,34 @@ const focusImgDesc = ref<string>();
 const wikiViewScrollMemory = injectWikiViewScrollMemory()
 const pop = injectPop()
 
+// 词条举报
+const reportOpen = ref<boolean>(false)
+const reportWikiId = ref<number>(0)
+const reportContent = ref<string>("")
+const reportSubmitting = ref<boolean>(false)
+function openReport(){
+    reportWikiId.value = displayInfo.value?.WikiId || 0
+    reportContent.value = ""
+    reportOpen.value = true
+}
+async function submitReport(){
+    if(!reportWikiId.value){
+        pop.value.show("词条ID无效", "failed")
+        return
+    }
+    if(!reportContent.value.trim()){
+        pop.value.show("请填写举报内容", "failed")
+        return
+    }
+    reportSubmitting.value = true
+    const ok = await api.messages.comment.report(reportWikiId.value, reportContent.value.trim())
+    reportSubmitting.value = false
+    if(ok){
+        reportOpen.value = false
+        reportContent.value = ""
+    }
+}
+
 async function init(changedPathName?:boolean){
     titleTreeReady.value = false;
     currentUser.value = await iden.getIdentityInfo();
@@ -507,8 +535,32 @@ onUnmounted(()=>{
         :class="{noCopy:data.OwnerId !== currentUser.Id && displayInfo.AllowCopy !== 1}" ref="wikiViewArea">
         <div class="invisible" v-html="styles"></div>
         <div class="invisible" ref="preScripts"></div>
-        <div class="masterTitle">
-            {{data.Title}}
+        <div class="titleRow">
+            <button v-if="currentUser.Type >= UserType.Member" class="reportBtn" @click="openReport">举报</button>
+            <div class="masterTitle">
+                {{data.Title}}
+            </div>
+        </div>
+
+        <div v-if="reportOpen" class="reportMask" @click.self="reportOpen=false">
+            <div class="reportBox">
+                <h2>举报词条</h2>
+                <div class="reportField">
+                    <label>请输入词条ID</label>
+                    <input v-model.number="reportWikiId" type="number" readonly />
+                </div>
+                <div class="reportField">
+                    <label>请输入具体举报内容</label>
+                    <textarea v-model="reportContent" maxlength="256" rows="5"
+                        placeholder="请说明要举报的具体问题，如哪一段内容违规、错误在哪"></textarea>
+                    <div class="counter">{{ reportContent.length }}/256</div>
+                </div>
+                <div class="reportBtns">
+                    <button class="ok" :disabled="reportSubmitting" @click="submitReport">提交举报</button>
+                    <button class="cancel" @click="reportOpen=false">取消</button>
+                </div>
+                <div class="reportTip">提交后会给本站所有管理员与超管发送通知。</div>
+            </div>
         </div>
         <PolysemySelector :description="displayInfo.Description" :items="displayInfo.PolysemyItems"></PolysemySelector>
         <div class="info" v-if="displayInfo">
@@ -794,6 +846,88 @@ onUnmounted(()=>{
         text-align: right;
         user-select: text;
     }
+}
+.titleRow{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+}
+.reportBtn{
+    font-size: 13px;
+    color: #b45309;
+    background-color: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 6px;
+    padding: 3px 10px;
+    cursor: pointer;
+    &:hover{
+        background-color: #fde68a;
+        color: #92400e;
+    }
+}
+.reportMask{
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0,0,0,0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 120;
+}
+.reportBox{
+    width: 460px;
+    max-width: 92vw;
+    background-color: white;
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    h2{
+        margin: 0 0 12px;
+        font-size: 18px;
+        text-align: center;
+    }
+}
+.reportField{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+    label{
+        font-size: 14px;
+        color: #333;
+    }
+    input, textarea{
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border: 1px solid #dcdfe6;
+        border-radius: 6px;
+        font-size: 14px;
+        &.input{
+            background-color: white;
+        }
+    }
+    input[readonly]{
+        background-color: #f3f4f6;
+        color: #4b5563;
+    }
+}
+.counter{
+    align-self: flex-end;
+    font-size: 12px;
+    color: #9ca3af;
+}
+.reportBtns{
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+.reportTip{
+    margin-top: 10px;
+    font-size: 12px;
+    color: #9ca3af;
+    text-align: center;
 }
 .sealed{
     color:red;

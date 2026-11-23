@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { NotifViewItem, NotifType } from '@/models/messages/notification';
 import { injectApi } from '@/provides';
 import Loading from '@/components/Loading.vue';
@@ -18,13 +18,19 @@ const {jumpToViewWikiCmt} = useWikiParsingRoutesJump();
 const {jumpToUserGroup} = useIdentityRoutesJump();
 const idenStore = useIdentityInfoStore();
 
+let loading = false;
 async function load(){
+    if(loading)
+        return;
     if(idenStore.iden.Id <= 0)
         return;
+    loading = true;
     const res = await api.messages.notification.get(notifs.value.length);
+    loading = false;
     if(res){
         totalCount.value = res.TotalCount;
         notifs.value.push(...res.Items);
+        loaded.value = true;
         const unreadCount = res.Items.filter(x=>!x.Read).length;
         notifCountStore.setCount(unreadCount);
     }
@@ -56,10 +62,15 @@ async function jumpToWiki(id:number){
     }
 }
 
+// 身份异步获取：就绪后再拉一次通知
+watch(()=>idenStore.iden.Id, (id)=>{
+    if(id > 0 && !loaded.value)
+        load();
+})
+
 onMounted(async()=>{
     setTitleTo('通知消息')
     await load();
-    loaded.value = true;
 })
 onUnmounted(()=>{
     recoverTitle()
@@ -87,6 +98,11 @@ onUnmounted(()=>{
                 <span class="cmt">"{{ n.P2T }}"</span>
                 ”
             </div>
+            <div v-else-if="n.Type == NotifType.WikiReport">
+                <span class="s">{{ n.SName }}</span>
+                举报了词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”
+                <div class="report">举报内容：<span class="cmt">{{ n.P2T }}</span></div>
+            </div>
             <div v-else-if="n.Type == NotifType.UserGroupInvite">
                 <span class="s">{{ n.SName }}</span>
                 邀请你加入“
@@ -109,6 +125,12 @@ onUnmounted(()=>{
 .cmt{
     color: black;
     font-style: italic;
+}
+.report{
+    margin-top: 4px;
+    color: #666;
+    font-size: 13px;
+    line-height: 1.4;
 }
 .wikiTitle{
     color: olivedrab;

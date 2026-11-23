@@ -1133,6 +1133,16 @@ export class Api{
                 )
                 return resp.success
             },
+            report:async(wikiId:number, content:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Comment/Report",
+                    "postRaw",
+                    {WikiId: wikiId, Content: content},
+                    "举报已提交",
+                    true
+                )
+                return resp.success
+            },
             view:async(type:CommentTargetType, objId:number)=>{
                 const resp = await this.httpClient.request(
                     "/api/Comment/View",

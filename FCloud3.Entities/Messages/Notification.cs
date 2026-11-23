@@ -30,6 +30,7 @@ namespace FCloud3.Entities.Messages
         None = 0,
         CommentWiki = 10,
         CommentWikiReply = 11,
-        UserGroupInvite = 20
+        UserGroupInvite = 20,
+        WikiReport = 30
     }
 }
