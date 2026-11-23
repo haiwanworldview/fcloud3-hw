@@ -132,7 +132,7 @@ onUnmounted(()=>{
             <button @click="Login" class="confirm">登&nbsp;录</button>
         </div>
         <div class="needExpire">
-            <div @click="setExpire=!setExpire" style="cursor: pointer;">登录状态保持</div>
+            <div @click="setExpire=!setExpire" style="cursor: pointer;">记住我的登录状态时间</div>
             <select v-show="setExpire" v-model="needExpire">
                 <option :value="0.5">30分钟</option>
                 <option :value="1">1小时</option>
