@@ -132,6 +132,12 @@ onUnmounted(()=>{
                 提醒：您的词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
                 已违规，{{ n.P2T }}
             </div>
+            <div v-else-if="n.Type == NotifType.CommentReport">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                举报了词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                下的评论
+                <div class="report">举报详情：<span class="cmt">{{ n.P2T }}</span></div>
+            </div>
             <div v-else-if="n.Type == NotifType.ViolationReview">
                 词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
                 已被修改，请确认违规是否已消除。

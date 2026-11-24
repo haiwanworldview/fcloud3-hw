@@ -1209,6 +1209,26 @@ export class Api{
                 )
                 return resp.success
             },
+            setHidden:async(id:number, hidden:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Comment/SetHidden",
+                    "postRaw",
+                    {Id: id, Hidden: hidden},
+                    hidden ? "评论已隐藏" : "已取消隐藏",
+                    true
+                )
+                return resp.success
+            },
+            reportComment:async(commentId:number, content:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Comment/ReportComment",
+                    "postRaw",
+                    {CommentId: commentId, Content: content},
+                    "举报已提交",
+                    true
+                )
+                return resp.success
+            },
             report:async(wikiId:number, content:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/Comment/Report",

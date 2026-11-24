@@ -57,5 +57,9 @@ namespace FCloud3.Entities.Messages
         /// 词条违规提醒记录：TargetObjId 为被提醒词条Id，Content 为提醒内容
         /// </summary>
         WikiReminder = 3,
+        /// <summary>
+        /// 评论举报记录：TargetObjId 为被举报评论Id，Content 为举报理由
+        /// </summary>
+        CommentReport = 4,
     }
 }

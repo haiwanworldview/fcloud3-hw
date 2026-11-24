@@ -1,6 +1,7 @@
 ﻿using FCloud3.Entities.Messages;
 using FCloud3.Repos.Messages;
 using FCloud3.Services.Identities;
+using FCloud3.Entities.Identities;
 using FCloud3.Repos.Wiki;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Files;
@@ -68,6 +69,71 @@ namespace FCloud3.Services.Messages
             return true;
         }
 
+        /// <summary>
+        /// 举报评论：把举报理由存成一条 CommentReport 记录，并通知所有管理员
+        /// </summary>
+        public bool ReportComment(int commentId, string? content, out string? errmsg)
+        {
+            errmsg = null;
+            if (commentId <= 0)
+            {
+                errmsg = "评论ID无效";
+                return false;
+            }
+            var target = commentRepo.GetById(commentId);
+            if (target is null || target.Deleted)
+            {
+                errmsg = "找不到指定评论";
+                return false;
+            }
+            if (target.TargetType != CommentTargetType.Wiki)
+            {
+                errmsg = "该评论不支持举报";
+                return false;
+            }
+            if (target.IsHidden())
+            {
+                errmsg = "该评论已被隐藏";
+                return false;
+            }
+            content = (content ?? "").Trim();
+            if (content.Length == 0)
+            {
+                errmsg = "请填写举报理由";
+                return false;
+            }
+            if (content.Length > Comment.contentMaxLength)
+                content = content[..Comment.contentMaxLength];
+            var report = new Comment
+            {
+                TargetType = CommentTargetType.CommentReport,
+                TargetObjId = commentId,
+                ReplyingTo = 0,
+                Rate = 0,
+                Content = content,
+                HiddenByUser = 0
+            };
+            var createdId = commentRepo.TryAddAndGetId(report, out errmsg);
+            if (createdId <= 0)
+                return false;
+            notificationService.CommentReport(target.TargetObjId, createdId);
+            return true;
+        }
+
+        /// <summary>
+        /// 管理/超管隐藏或取消隐藏评论
+        /// </summary>
+        public bool SetHidden(int id, bool hidden, out string? errmsg)
+        {
+            var cmt = commentRepo.GetById(id);
+            if (cmt is null || cmt.Deleted)
+            {
+                errmsg = "找不到指定评论";
+                return false;
+            }
+            return commentRepo.SetHidden(cmt, hidden, out errmsg);
+        }
+
         public bool HideComment(int id, bool noAuthCheck, out string? errmsg)
         {
             var uid = userIdProvider.Get();
@@ -91,6 +157,10 @@ namespace FCloud3.Services.Messages
         public List<CommentViewResult> View(CommentTargetType type, int objId)
         {
             var all = commentRepo.GetComments(type, objId).OrderBy(x => x.Created).ToList();
+            var uid = userIdProvider.Get();
+            var isAdmin = (userRepo.CachedItemById(uid)?.Type ?? UserType.Tourist) >= UserType.Admin;
+            if (!isAdmin)
+                all = all.Where(x => !x.IsHidden()).ToList();
             if (all.Count == 0)
                 return [];
             var relatedUsers = all.Select(x => x.CreatorUserId).ToList();
@@ -140,12 +210,7 @@ namespace FCloud3.Services.Messages
                     var ownerAvtMat = allm.FirstOrDefault(m => m.Id == owner?.AvatarMaterialId);
                     var avt = avtSrc(ownerAvtMat?.PathName);
                     var content = x.Content;
-                    string? hiddenBy = null;
                     var hidden = x.IsHidden();
-                    if (hidden){
-                        hiddenBy = allu.FirstOrDefault(u => u.Id == x.HiddenByUser)?.Name ?? "??";
-                        content = hidden ? $"该评论已被 {hiddenBy} 删除" : x.Content;
-                    }
                     return new CommentViewResult
                     {
                         Id = x.Id,

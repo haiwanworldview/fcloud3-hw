@@ -9,7 +9,10 @@ export interface Comment{
 
 export enum CommentTargetType{
     None = 0,
-    Wiki = 1
+    Wiki = 1,
+    WikiReport = 2,
+    WikiReminder = 3,
+    CommentReport = 4
 }
 
 

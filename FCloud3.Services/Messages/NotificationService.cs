@@ -26,7 +26,7 @@ namespace FCloud3.Services.Messages
         {
             var relatedCommentIds = models
                 .Where(x => x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply
-                    || x.Type == NotifType.WikiReport || x.Type == NotifType.WikiReminder)
+                    || x.Type == NotifType.WikiReport || x.Type == NotifType.WikiReminder || x.Type == NotifType.CommentReport)
                 .Select(x => x.Param2).ToList();
             var relatedComments = commentRepo.GetRangeByIds(relatedCommentIds).ToList();
             var relatedGroupIds = models
@@ -129,6 +129,22 @@ namespace FCloud3.Services.Messages
                     var accept = x.Param2 == 1;
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         0, "", x.Param2, accept ? "已同意" : "已拒绝");
+                }
+                if (x.Type == NotifType.CommentReport)
+                {
+                    var wikiId = x.Param1;
+                    var wikiTitle = wikiItemRepo.CachedItemById(x.Param1)?.Title ?? "";
+                    var report = relatedComments.Find(c => c.Id == x.Param2);
+                    var target = report is null ? null : commentRepo.All.FirstOrDefault(c => c.Id == report.TargetObjId);
+                    var targetBrief = target?.Content ?? "";
+                    if (targetBrief.Length > 40)
+                        targetBrief = targetBrief[..40] + "...";
+                    var reportBrief = report?.Content ?? "";
+                    if (reportBrief.Length > 60)
+                        reportBrief = reportBrief[..60] + "...";
+                    var detail = $"原评论：{targetBrief}；举报理由：{reportBrief}";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        wikiId, wikiTitle, x.Param2, detail);
                 }
                 if (x.Type == NotifType.ViolationReview)
                 {
@@ -254,6 +270,32 @@ namespace FCloud3.Services.Messages
                     Receiver = uid,
                     Param1 = wikiId,
                     Param2 = reminderId,
+                    Read = false
+                });
+            }
+        }
+
+        /// <summary>
+        /// 评论被举报：给所有管理员及超管发送通知
+        /// </summary>
+        public void CommentReport(int wikiId, int reportId)
+        {
+            var sender = operatingUserIdProvider.Get();
+            var admins = userRepo.Existing
+                .Where(x => x.Type >= UserType.Admin)
+                .Select(x => x.Id)
+                .ToList();
+            foreach (var adminId in admins)
+            {
+                if (adminId == sender)
+                    continue;
+                notificationRepo.Add(new Notification()
+                {
+                    Sender = sender,
+                    Type = NotifType.CommentReport,
+                    Receiver = adminId,
+                    Param1 = wikiId,
+                    Param2 = reportId,
                     Read = false
                 });
             }

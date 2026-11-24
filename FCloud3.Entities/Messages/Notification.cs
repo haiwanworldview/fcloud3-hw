@@ -39,6 +39,7 @@ namespace FCloud3.Entities.Messages
         WikiReminder = 31,
         ViolationReview = 32,
         ViolationResult = 33,
+        CommentReport = 34,
         HighRiskAction = 40
     }
 }

@@ -1,6 +1,7 @@
 ﻿using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
 using FCloud3.Entities.Messages;
+using FCloud3.Entities.Identities;
 using FCloud3.Services.Messages;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +42,37 @@ namespace FCloud3.App.Controllers.Messages
         {
             public int WikiId { get; set; }
             public string? Content { get; set; }
+        }
+
+        [Authorize]
+        [UserTypeRestricted]
+        [UserActiveOperation]
+        public IActionResult ReportComment([FromBody] CommentReportRequest req)
+        {
+            if (!_commentService.ReportComment(req.CommentId, req.Content, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        public class CommentReportRequest
+        {
+            public int CommentId { get; set; }
+            public string? Content { get; set; }
+        }
+
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult SetHidden([FromBody] SetHiddenRequest req)
+        {
+            if (!_commentService.SetHidden(req.Id, req.Hidden, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        public class SetHiddenRequest
+        {
+            public int Id { get; set; }
+            public bool Hidden { get; set; }
         }
 
         [Authorize]

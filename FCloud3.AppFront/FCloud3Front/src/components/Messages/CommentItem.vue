@@ -8,9 +8,6 @@ import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { UserType } from '@/models/identities/user';
-import LongPress from '@/components/LongPress.vue';
-import HighRiskPassword from '@/components/HighRiskPassword.vue';
-import { useTemplateRef } from 'vue';
 
 const props = defineProps<{
     c:CommentViewResult,
@@ -21,15 +18,8 @@ const props = defineProps<{
 const { jumpToUserCenter } = useIdentityRoutesJump();
 const { iden } = storeToRefs(useIdentityInfoStore())
 
-const canDelete = computed<boolean>(()=>{
-    if(iden.value.Type >= UserType.Admin){
-        return true;
-    }
-    if(props.c.UserId == iden.value.Id){
-        return true;
-    }
-    return false
-})
+const isAdmin = computed<boolean>(()=> iden.value.Type >= UserType.Admin)
+const canReport = computed<boolean>(()=> iden.value.Id > 0 && iden.value.Type >= UserType.Member && !props.c.Hidden)
 const emits = defineEmits<{
     (e:'needLoad'):void
 }>()
@@ -79,13 +69,32 @@ async function send(){
     }
 }
 
-const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
-async function hide() {
-    const verifyPwd = await highRisk.value?.requestPassword('删除评论');
-    if(!verifyPwd) return;
-    const s = await api.messages.comment.hide(props.c.Id, verifyPwd);
+async function toggleHide() {
+    const s = await api.messages.comment.setHidden(props.c.Id, !props.c.Hidden);
     if(s){
         emits('needLoad')
+    }
+}
+
+// 举报评论
+const reportOpen = ref(false);
+const reportContent = ref("");
+const reportSubmitting = ref(false);
+function openReport(){
+    reportContent.value = "";
+    reportOpen.value = true;
+}
+async function submitReport(){
+    if(!reportContent.value.trim()){
+        pop.value.show("请填写举报理由","failed");
+        return;
+    }
+    reportSubmitting.value = true;
+    const s = await api.messages.comment.reportComment(props.c.Id, reportContent.value.trim());
+    reportSubmitting.value = false;
+    if(s){
+        reportOpen.value = false;
+        reportContent.value = "";
     }
 }
 
@@ -108,12 +117,14 @@ async function inputKeyDown(e:KeyboardEvent){
         </div>
         <div class="replyInfo" v-if="replyInfo">回复: {{ replyInfo.userName }} "{{ replyInfo.cmtBrief }}"</div>
         <div class="content" :class="{hidden:c.Hidden}">
+            <span v-if="c.Hidden" class="hiddenTag">已隐藏（仅管理/超管可见）</span>
             {{ c.Content }}
         </div>
         <div class="ops">
             <div class="btn" v-if="needFold" @click="foldOpened = !foldOpened">查看{{c.Replies.length}}条回复</div>
             <div class="btn" @click="wantWrite=!wantWrite">回复ta</div>
-            <LongPress class="del" v-if="canDelete && !c.Hidden" :reached="hide">长按删除评论</LongPress>
+            <div class="btn" v-if="canReport" @click="openReport">举报</div>
+            <div class="btn hideBtn" v-if="isAdmin" @click="toggleHide">{{ c.Hidden ? '取消隐藏' : '隐藏评论' }}</div>
             <div v-if="wantWrite" class="replyWrite">
                 <input v-model="writingContent" spellcheck="false" @keydown="inputKeyDown" :placeholder="'回复 '+c.UserName"/>
                 <div>
@@ -124,7 +135,26 @@ async function inputKeyDown(e:KeyboardEvent){
         <div class="replies" v-show="!needFold || foldOpened">
             <CommentItem v-for="r in c.Replies" :c="r" :siblings="c.Replies" :objType="objType" :objId="objId" @needLoad="emits('needLoad')"></CommentItem>
         </div>
-        <HighRiskPassword ref="highRisk"></HighRiskPassword>
+        <div v-if="reportOpen" class="reportMask" @click.self="reportOpen=false">
+            <div class="reportBox">
+                <h2>举报评论</h2>
+                <div class="reportField">
+                    <label>评论ID</label>
+                    <input :value="c.Id" readonly />
+                </div>
+                <div class="reportField">
+                    <label>举报理由</label>
+                    <textarea v-model="reportContent" maxlength="256" rows="4"
+                        placeholder="请说明该评论存在的问题"></textarea>
+                    <div class="counter">{{ reportContent.length }}/256</div>
+                </div>
+                <div class="reportBtns">
+                    <button class="ok" :disabled="reportSubmitting" @click="submitReport">提交举报</button>
+                    <button class="cancel" @click="reportOpen=false">取消</button>
+                </div>
+                <div class="reportTip">提交后会给本站所有管理员与超管发送通知。</div>
+            </div>
+        </div>
     </div>
 </template>
 
@@ -184,16 +214,8 @@ async function inputKeyDown(e:KeyboardEvent){
             color:#000
         }
     }
-    .del{
-        margin-left: auto;
-        :deep(button){
-            font-size: 14px;
-            color: #888;
-            padding: 0 2px;
-            &:hover{
-                color: #000;
-            }
-        }
+    .hideBtn{
+        color: #b45309 !important;
     }
 }
 .replyWrite{
@@ -216,6 +238,16 @@ async function inputKeyDown(e:KeyboardEvent){
     color: #888;
     font-style: italic;
 }
+.hiddenTag{
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background-color: #fee2e2;
+    color: #b91c1c;
+    font-size: 12px;
+    font-style: normal;
+}
 .replyInfo{
     font-size: 14px;
     color: #666;
@@ -229,5 +261,59 @@ async function inputKeyDown(e:KeyboardEvent){
     margin: 10px 0px 0px 0px;
     padding: 10px;
     background-color: rgba(0,0,0,0.05)
+}
+.reportMask{
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0,0,0,0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 120;
+}
+.reportBox{
+    width: 440px;
+    max-width: 92vw;
+    background-color: white;
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    h2{
+        margin: 0 0 12px;
+        font-size: 19px;
+    }
+}
+.reportField{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+    label{
+        font-size: 14px;
+        color: #333;
+    }
+    input, textarea{
+        padding: 7px 9px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 14px;
+        resize: vertical;
+    }
+}
+.counter{
+    text-align: right;
+    font-size: 12px;
+    color: #9ca3af;
+}
+.reportBtns{
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+.reportTip{
+    margin-top: 10px;
+    font-size: 12px;
+    color: #9ca3af;
+    text-align: center;
 }
 </style>

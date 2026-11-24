@@ -20,6 +20,13 @@ namespace FCloud3.Repos.Messages
             errmsg = null;
             return true;
         }
+        public bool SetHidden(Comment cmt, bool hidden, out string? errmsg)
+        {
+            cmt.HiddenByUser = hidden ? _userIdProvider.Get() : 0;
+            base.Update(cmt);
+            errmsg = null;
+            return true;
+        }
 
         public int TryAddAndGetId(Comment item, out string? errmsg)
         {
