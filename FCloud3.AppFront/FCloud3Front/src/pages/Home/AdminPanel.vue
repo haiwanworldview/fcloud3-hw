@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
@@ -93,11 +93,13 @@ async function doQuery(){
     querying.value = false;
 }
 
-onMounted(async()=>{
+onMounted(()=>{
     setTitleTo('管理员操作');
-    if(isAdmin.value)
-        await loadSavedAnnouncement();
 })
+watch(isAdmin, (v)=>{
+    if(v)
+        loadSavedAnnouncement();
+}, {immediate:true})
 onUnmounted(()=>{
     recoverTitle()
 })
