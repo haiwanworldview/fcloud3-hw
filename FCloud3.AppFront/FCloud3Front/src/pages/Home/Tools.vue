@@ -74,6 +74,7 @@ onUnmounted(()=>{
         <div class="links">
             <a href="https://terraflight.traesite.cn/" target="_blank">
                 <button class="ok">进入使用</button></a>
+            <a href="https://gitee.com/hw-r/fcloud3-hw/blob/hw/terraflight-local-webcrawler.zip" target="_blank">代码(爬取)</a>
         </div>
     </div>
     <div class="toolItem">
