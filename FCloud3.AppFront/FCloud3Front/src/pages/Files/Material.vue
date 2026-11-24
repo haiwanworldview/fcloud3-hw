@@ -12,6 +12,11 @@ import Notice from '@/components/Notice.vue';
 const onlyMine = ref<boolean>(true);
 const columns:IndexColumn[] = [
     {
+        name:"Id",
+        alias:"ID",
+        canSetOrder:true,
+        canSearch:true,
+    },{
         name:"Name",
         alias:"名称",
         canSetOrder:true,
@@ -157,6 +162,7 @@ watch(onlyMine, async()=>{
     <div class="matTable">
     <Index v-if="injected" :fetch-index="q => api.files.material.index(q, onlyMine)" :columns="columns" @reload-data="setItems" ref="index" :q-init="qInit">
         <tr v-for="m in items" @click="showDetail(m)">
+            <td class="materialId">{{ m.Id }}</td>
             <td>
                 <div class="materialContent">
                     <img :src="m.Src"/>
@@ -203,6 +209,10 @@ watch(onlyMine, async()=>{
         <h1>更改信息</h1>
         <div>
             <table><tbody>
+                <tr>
+                    <td>素材 ID</td>
+                    <td>{{ detailId }}</td>
+                </tr>
                 <tr>
                     <td>简短<br/>名称</td>
                     <td><input v-model="detailName"></td>
