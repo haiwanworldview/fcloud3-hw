@@ -54,8 +54,8 @@ function toggleFold(){
             </div>
         </template>
         <template v-else>
-            <button class="authBtn loginBtn" @click="jumpToRegister()">注册</button>
-            <button class="authBtn registerBtn" @click="jumpToLogin()">登录</button>
+            <button class="authBtn registerBtn" @click="jumpToRegister()">注册</button>
+            <button class="authBtn loginBtn" @click="jumpToLogin()">登录</button>
         </template>
         <a class="noticeBtn" href="http://hwr.whjmctshb.com/#/w/notice-20261025" target="_blank" rel="noopener noreferrer">重要通知</a>
         <div class="foldBtn">
