@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue'
 import { getTopbarModel } from './topbarModel';
-import itemsImg from '@/assets/items.svg';
 import { TopbarModel } from './topbarModel';
 import TopbarBodyHorizontal from './TopbarBodyHorizontal.vue';
 import TopbarBodyVertical from './TopbarBodyVertical.vue';
@@ -45,7 +44,7 @@ function toggleFold(){
     <div class="right">
         <template v-if="isLoginValid && iden">
             <div class="notifIcon" @click="router.push('/notifications')">
-                <div class="bellIcon"></div>
+                <img class="msgIcon" src="/message.png"/>
                 <div v-show="unreadNotifCount>0" class="notifDot"></div>
             </div>
             <div class="avt" @click="jumpToSelfUserCenter">
@@ -59,7 +58,7 @@ function toggleFold(){
         </template>
         <a class="noticeBtn" href="http://hwr.whjmctshb.com/#/w/notice-20261025" target="_blank" rel="noopener noreferrer">重要通知</a>
         <div class="foldBtn">
-            <img :src="itemsImg" @click="toggleFold"/>
+            <img src="/message.png" @click="toggleFold"/>
             <div v-show="unreadNotifCount>0" class="notifDot"></div>
         </div>
     </div>
@@ -176,14 +175,10 @@ function toggleFold(){
         &:hover{
             background-color: gv.$blue-50;
         }
-        .bellIcon{
+        .msgIcon{
             width: 20px;
             height: 20px;
-            mask-image: url('@/assets/items.svg');
-            mask-repeat: no-repeat;
-            mask-size: contain;
-            mask-position: center;
-            background-color: gv.$slate-500;
+            object-fit: contain;
         }
     }
     .avt{
