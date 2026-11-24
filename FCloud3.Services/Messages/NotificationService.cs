@@ -12,6 +12,7 @@ namespace FCloud3.Services.Messages
         UserGroupRepo userGroupRepo,
         UserRepo userRepo,
         WikiItemRepo wikiItemRepo,
+        OpRecordRepo opRecordRepo,
         IOperatingUserIdProvider operatingUserIdProvider
         )
     {
@@ -167,8 +168,24 @@ namespace FCloud3.Services.Messages
                     var action = HighRiskActionKind.Text(kind);
                     var objId = x.Param2;
                     string objText = "";
+                    string senderText = senderName ?? $"ID:{senderId}";
                     if (kind == HighRiskActionKind.DeleteWiki || kind == HighRiskActionKind.TransferWiki)
-                        objText = wikiItemRepo.All.Where(w => w.Id == objId).Select(w => w.Title).FirstOrDefault() ?? "";
+                    {
+                        var wiki = wikiItemRepo.All.FirstOrDefault(w => w.Id == objId);
+                        var title = wiki?.Title ?? "";
+                        if (kind == HighRiskActionKind.DeleteWiki)
+                        {
+                            var ownerName = UserName(wiki?.OwnerUserId ?? 0);
+                            action = $"{senderText}删除了{ownerName}的“{title}”（ID:{objId}）";
+                        }
+                        else
+                        {
+                            var (oldOwnerId, newOwnerId) = TransferOwners(objId, x.Created);
+                            var oldOwnerName = UserName(oldOwnerId);
+                            var newOwnerName = UserName(newOwnerId);
+                            action = $"{senderText}将{oldOwnerName}的“{title}”（ID:{objId}）转让给了{newOwnerName}";
+                        }
+                    }
                     else if (kind == HighRiskActionKind.TransferGroup || kind == HighRiskActionKind.DissolveGroup)
                         objText = userGroupRepo.All.Where(g => g.Id == objId).Select(g => g.Name).FirstOrDefault() ?? "";
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
@@ -304,6 +321,40 @@ namespace FCloud3.Services.Messages
         /// <summary>
         /// 高危操作：给所有管理/超管发通知（不发给操作者本人）
         /// </summary>
+        private string UserName(int uid)
+        {
+            if (uid <= 0) return "未知用户";
+            var u = userRepo.All.FirstOrDefault(x => x.Id == uid);
+            if (u is null) return $"ID:{uid}";
+            return u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? $"ID:{uid}");
+        }
+
+        /// <summary>
+        /// 转让通知渲染时取通知发生时的原拥有者与新拥有者：
+        /// 最新一条转让记录的目标用户是新拥有者，上一条转让记录的目标用户是原拥有者；
+        /// 若此前没有转让记录，原拥有者为词条创建者
+        /// </summary>
+        private (int oldOwner, int newOwner) TransferOwners(int wikiId, DateTime notificationTime)
+        {
+            var transfers = opRecordRepo.All
+                .Where(x => !x.Deleted
+                    && x.OpType == OpRecordOpType.EditImportant
+                    && x.TargetType == OpRecordTargetType.WikiItem
+                    && x.ObjA == wikiId
+                    && x.ObjB > 0
+                    && x.Content != null && x.Content.Contains("转让给")
+                    && x.Created <= notificationTime)
+                .OrderByDescending(x => x.Id)
+                .Select(x => x.ObjB)
+                .ToList();
+            var wiki = wikiItemRepo.All.FirstOrDefault(x => x.Id == wikiId);
+            if (transfers.Count == 0)
+                return (wiki?.CreatorUserId ?? 0, wiki?.OwnerUserId ?? 0);
+            var newOwner = transfers[0];
+            var oldOwner = transfers.Count > 1 ? transfers[1] : (wiki?.CreatorUserId ?? 0);
+            return (oldOwner, newOwner);
+        }
+
         public void HighRiskAction(int kind, int objectId = 0)
         {
             var sender = operatingUserIdProvider.Get();

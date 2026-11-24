@@ -153,9 +153,14 @@ onUnmounted(()=>{
                 <span v-else class="rejectText">已被退回，请继续修改</span>
             </div>
             <div v-else-if="n.Type == NotifType.HighRiskAction" class="highRisk">
-                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
-                <span class="hrAction">{{ n.P1T }}</span>
-                <span v-if="n.P2T" class="wikiTitle">“{{ n.P2T }}”</span><span v-if="n.P2" class="idTag">（ID:{{ n.P2 }}）</span>
+                <template v-if="n.P1 === 2 || n.P1 === 5">
+                    <span class="hrAction">{{ n.P1T }}</span>
+                </template>
+                <template v-else>
+                    <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                    <span class="hrAction">{{ n.P1T }}</span>
+                    <span v-if="n.P2T" class="wikiTitle">“{{ n.P2T }}”</span><span v-if="n.P2" class="idTag">（ID:{{ n.P2 }}）</span>
+                </template>
             </div>
             <div v-else-if="n.Type == NotifType.UserGroupInvite">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
