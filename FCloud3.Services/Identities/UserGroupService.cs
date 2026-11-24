@@ -244,6 +244,7 @@ namespace FCloud3.Services.Identities
             }
             _userToGroupRepo.RemoveGroup(id);
             _userGroupRepo.Remove(g);
+            _notificationService.HighRiskAction(NotificationService.HighRiskActionKind.DissolveGroup, id);
             errmsg = null;
             return true;
         }

@@ -131,6 +131,7 @@ namespace FCloud3.App.Controllers.Identities
         }
         [AuthGranted]
         [UserTypeRestricted]
+        [PasswordConfirmed]
         public IActionResult Dissolve(int id)
         {
             var res = _userGroupService.Dissolve(id, out string? errmsg);

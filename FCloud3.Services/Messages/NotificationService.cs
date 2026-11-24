@@ -128,7 +128,7 @@ namespace FCloud3.Services.Messages
                     string objText = "";
                     if (kind == HighRiskActionKind.DeleteWiki || kind == HighRiskActionKind.TransferWiki)
                         objText = wikiItemRepo.All.Where(w => w.Id == objId).Select(w => w.Title).FirstOrDefault() ?? "";
-                    else if (kind == HighRiskActionKind.TransferGroup)
+                    else if (kind == HighRiskActionKind.TransferGroup || kind == HighRiskActionKind.DissolveGroup)
                         objText = userGroupRepo.All.Where(g => g.Id == objId).Select(g => g.Name).FirstOrDefault() ?? "";
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         kind, action, objId, objText);
@@ -273,6 +273,7 @@ namespace FCloud3.Services.Messages
             public const int TransferGroup = 3;
             public const int ExportWikis = 4;
             public const int TransferWiki = 5;
+            public const int DissolveGroup = 6;
             public static string Text(int kind)
             {
                 return kind switch
@@ -282,6 +283,7 @@ namespace FCloud3.Services.Messages
                     TransferGroup => "转让了用户组",
                     ExportWikis => "导出了词条",
                     TransferWiki => "转让了词条",
+                    DissolveGroup => "解散了用户组",
                     _ => "执行了高危操作"
                 };
             }

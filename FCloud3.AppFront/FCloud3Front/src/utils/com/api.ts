@@ -334,11 +334,11 @@ export class Api{
                 )
                 return resp.success
             },
-            dissolve:async(id:number)=>{
+            dissolve:async(id:number, verifyPwd?:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/UserGroup/Dissolve",
                     "get",
-                    {id},
+                    {id, verifyPwd},
                     "操作成功",
                     true
                 )

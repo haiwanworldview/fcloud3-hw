@@ -52,7 +52,9 @@ async function leaveGroup() {
     }
 }
 async function dissolveGroup() {
-    var res = await api.identites.userGroup.dissolve(props.id);
+    const verifyPwd = await highRisk.value?.requestPassword('解散用户组');
+    if(!verifyPwd) return;
+    var res = await api.identites.userGroup.dissolve(props.id, verifyPwd);
     if(res){
         emit('dissolved');
     }
@@ -178,7 +180,7 @@ watch(props,async ()=>{
                     <td colspan="2"><button class="minor" @click="jumpToAiInstanceList(props.id)">AI 实例配置</button></td>
                 </tr>
             </tbody></table>
-            <LongPress v-if="data.CanEdit" :reached="dissolveGroup" class="cancel">长按解散本组</LongPress>
+            <LongPress v-if="data.CanEdit" :reached="dissolveGroup" class="cancel">长按解散本组（需验证密码）</LongPress>
             <LongPress v-if="data.IsMember" :reached="leaveGroup" class="cancel">长按退出本组</LongPress>
             <div v-else class="joinHint">
                 <div v-if="data.JoinPending" class="joinPending">已提交入组申请，请等待组长处理</div>
