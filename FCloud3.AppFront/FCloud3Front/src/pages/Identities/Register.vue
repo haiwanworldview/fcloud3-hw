@@ -78,14 +78,14 @@ onUnmounted(()=>{recoverTitle()})
             </a>
         </div>
         <div class="login" @click="jumpToLogin()">
-            已有账号?点我登录
+            已有账号?点我登录账号
         </div>
         <div class="notice">
             <Notice :type="'info'" :max-width="'300px'">
                 首次使用？注册前请先查看<RouterLink :to="'/Help'" target="_blank">平台使用帮助</RouterLink>
             </Notice>
             <Notice :type="'warn'" :max-width="'300px'">
-                为了确保内容合规与团队安全，新注册的账号为“游客”，无权限进行编辑等操作。
+                为了确保内容合规与团队安全，新注册的账号为“游客”等级，无权限进行实质性编辑等操作。
                 编辑内容需要申请“正式成员（会员）”身份。<br/><br/>
                 {{ applyWay }}
             </Notice>
