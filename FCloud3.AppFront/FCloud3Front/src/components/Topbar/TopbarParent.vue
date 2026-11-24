@@ -103,8 +103,9 @@ function toggleFold(){
         gap: 0px;
         color: gv.$slate-800;
         .logoText1{
-            font-size: 12px;
-            font-weight: 600;
+            font-size: 17px;
+            letter-spacing: 1px;
+            font-weight: 700;
         }
         .logoText2{
             font-size: 10px;
