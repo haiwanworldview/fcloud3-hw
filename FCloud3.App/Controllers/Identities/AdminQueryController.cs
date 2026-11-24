@@ -47,6 +47,16 @@ namespace FCloud3.App.Controllers.Identities
 
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]
+        public IActionResult QueryMaterial(int id)
+        {
+            var res = _adminQueryService.QueryMaterial(id, out string? errmsg);
+            if (res is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(res);
+        }
+
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
         public IActionResult QueryWiki(int id)
         {
             var res = _adminQueryService.QueryWiki(id, out string? errmsg);

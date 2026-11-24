@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, IssueItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, IssueItem } from '@/models/etc/adminPanel';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
@@ -65,16 +65,22 @@ async function clearAnnouncement(){
 }
 
 /** ID 查询 */
-const queryType = ref<'user'|'group'|'wiki'>('user');
+const queryType = ref<'user'|'group'|'wiki'|'material'>('user');
 const queryId = ref<string>('');
 const querying = ref(false);
 const userRes = ref<AdminUserDetail|null>(null);
 const groupRes = ref<AdminGroupDetail|null>(null);
 const wikiRes = ref<AdminWikiDetail|null>(null);
+const materialRes = ref<AdminMaterialDetail|null>(null);
 function resetResult(){
     userRes.value = null;
     groupRes.value = null;
     wikiRes.value = null;
+    materialRes.value = null;
+}
+function openMaterialFile(){
+    if(materialRes.value?.Src)
+        window.open(materialRes.value.Src, '_blank')
 }
 async function doQuery(){
     const id = Number(queryId.value);
@@ -88,8 +94,10 @@ async function doQuery(){
         userRes.value = (await api.etc.adminQuery.user(id)) ?? null;
     }else if(queryType.value === 'group'){
         groupRes.value = (await api.etc.adminQuery.group(id)) ?? null;
-    }else{
+    }else if(queryType.value === 'wiki'){
         wikiRes.value = (await api.etc.adminQuery.wiki(id)) ?? null;
+    }else{
+        materialRes.value = (await api.etc.adminQuery.material(id)) ?? null;
     }
     querying.value = false;
 }
@@ -230,6 +238,7 @@ onUnmounted(()=>{
                     <label><input type="radio" value="user" v-model="queryType" @change="resetResult"/> 用户</label>
                     <label><input type="radio" value="group" v-model="queryType" @change="resetResult"/> 用户组</label>
                     <label><input type="radio" value="wiki" v-model="queryType" @change="resetResult"/> 词条</label>
+                    <label><input type="radio" value="material" v-model="queryType" @change="resetResult"/> 素材</label>
                 </div>
                 <div class="queryRow">
                     <input v-model="queryId" type="number" min="1" placeholder="输入 ID" @keyup.enter="doQuery"/>
@@ -268,6 +277,22 @@ onUnmounted(()=>{
                     <tr><td>被举报次数</td><td>{{ wikiRes.ReportCount }}</td></tr>
                     <tr><td>状况</td><td>{{ wikiRes.Status }}</td></tr>
                     <tr><td>操作</td><td><button @click="jumpToViewWiki(wikiRes.UrlPathName)">跳转至词条页面</button></td></tr>
+                </tbody></table>
+
+                <table v-else-if="materialRes" class="resultTable"><tbody>
+                    <tr><td>素材名称</td><td>{{ materialRes.Name || '（无名称）' }}</td></tr>
+                    <tr><td>素材 ID</td><td>{{ materialRes.Id }}</td></tr>
+                    <tr><td>描述</td><td>{{ materialRes.Desc || '—' }}</td></tr>
+                    <tr><td>预览</td><td>
+                        <img v-if="materialRes.Src" class="materialPreview" :src="materialRes.Src"/>
+                        <span v-else>—</span>
+                    </td></tr>
+                    <tr><td>创建人</td><td>{{ materialRes.Creator }}</td></tr>
+                    <tr><td>创建时间</td><td>{{ materialRes.Created }}</td></tr>
+                    <tr><td>最后更新</td><td>{{ materialRes.Updated }}</td></tr>
+                    <tr><td>存储路径</td><td>{{ materialRes.StorePathName || '—' }}</td></tr>
+                    <tr><td>状况</td><td>{{ materialRes.Status }}</td></tr>
+                    <tr><td>操作</td><td><button v-if="materialRes.Src" @click="openMaterialFile">查看素材文件</button><span v-else>—</span></td></tr>
                 </tbody></table>
             </div>
 
@@ -456,6 +481,12 @@ h2{
 .time{
     color: #999;
     font-size: 12px;
+}
+.materialPreview{
+    max-width: 220px;
+    max-height: 160px;
+    border-radius: 4px;
+    border: 1px solid #e5e7eb;
 }
 .issueTabs{
     display: flex;

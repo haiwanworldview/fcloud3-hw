@@ -4,6 +4,8 @@ using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
+using FCloud3.Repos.Files;
+using FCloud3.Services.Files.Storage.Abstractions;
 using FCloud3.Services.Etc;
 using FCloud3.Services.Messages;
 
@@ -17,6 +19,8 @@ namespace FCloud3.Services.Identities
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
         WikiItemRepo wikiItemRepo,
+        MaterialRepo materialRepo,
+        IStorage storage,
         CommentRepo commentRepo,
         OpRecordRepo opRecordRepo,
         LatestWorkService latestWorkService,
@@ -146,6 +150,35 @@ namespace FCloud3.Services.Identities
             return true;
         }
 
+        public MaterialDetail? QueryMaterial(int id, out string? errmsg)
+        {
+            var m = materialRepo.All.FirstOrDefault(x => x.Id == id);
+            if (m is null)
+            {
+                errmsg = "找不到指定素材";
+                return null;
+            }
+            var creator = userRepo.All.FirstOrDefault(x => x.Id == m.CreatorUserId);
+            string creatorName = creator is null
+                ? "??"
+                : (creator.Deleted ? $"{creator.Name}（已注销）" : (creator.Name ?? "??"));
+            string src = string.IsNullOrWhiteSpace(m.StorePathName) ? "" : storage.FullUrl(m.StorePathName);
+            errmsg = null;
+            return new MaterialDetail()
+            {
+                Id = m.Id,
+                Name = m.Name ?? "",
+                Desc = m.Desc ?? "",
+                Src = src,
+                StorePathName = m.StorePathName ?? "",
+                Creator = creatorName,
+                Created = Time(m.Created),
+                Updated = Time(m.Updated),
+                Status = m.Deleted ? "已删除" : "正常",
+                Deleted = m.Deleted
+            };
+        }
+
         public WikiDetail? QueryWiki(int id, out string? errmsg)
         {
             var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == id);
@@ -217,6 +250,20 @@ namespace FCloud3.Services.Identities
             public string Created { get; set; } = "";
             public string LastOperation { get; set; } = "";
             public string LastOperationTime { get; set; } = "";
+            public bool Deleted { get; set; }
+        }
+
+        public class MaterialDetail
+        {
+            public int Id { get; set; }
+            public string Name { get; set; } = "";
+            public string Desc { get; set; } = "";
+            public string Src { get; set; } = "";
+            public string StorePathName { get; set; } = "";
+            public string Creator { get; set; } = "";
+            public string Created { get; set; } = "";
+            public string Updated { get; set; } = "";
+            public string Status { get; set; } = "";
             public bool Deleted { get; set; }
         }
 

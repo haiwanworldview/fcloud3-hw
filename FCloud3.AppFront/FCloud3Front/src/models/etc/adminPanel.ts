@@ -48,10 +48,24 @@ export interface AdminWikiDetail{
     Deleted:boolean
 }
 
+export interface AdminMaterialDetail{
+    Id:number
+    Name:string
+    Desc:string
+    Src:string
+    StorePathName:string
+    Creator:string
+    Created:string
+    Updated:string
+    Status:string
+    Deleted:boolean
+}
+
 export enum AdminQueryType{
     User = 'user',
     Group = 'group',
-    Wiki = 'wiki'
+    Wiki = 'wiki',
+    Material = 'material'
 }
 
 export interface IssueItem{
