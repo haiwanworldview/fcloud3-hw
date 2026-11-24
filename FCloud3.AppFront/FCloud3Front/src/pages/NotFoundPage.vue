@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Footer from '@/components/Footer.vue'
 </script>
 
 
@@ -35,6 +36,7 @@
     </div>
 </div>
 <div class="footer">
+    <Footer></Footer>
 </div>
 </template>
 
