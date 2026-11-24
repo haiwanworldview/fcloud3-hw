@@ -13,6 +13,7 @@ namespace FCloud3.App.Services
                 {
                     using var scope = scopeFactory.CreateScope();
                     var service = scope.ServiceProvider.GetRequiredService<WikiViolationService>();
+                    service.ScanForEdits();
                     service.AutoHideOverdue();
                 }
                 catch

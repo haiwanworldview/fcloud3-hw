@@ -131,7 +131,7 @@ namespace FCloud3.Services.Wiki
 
         private void NotifyAdminsReview(Record r)
         {
-            var sender = userIdProvider.Get();
+            var sender = wikiItemRepo.All.Where(x => x.Id == r.WikiId).Select(x => x.OwnerUserId).FirstOrDefault();
             var admins = userRepo.All
                 .Where(x => !x.Deleted && x.Type >= UserType.Admin)
                 .Select(x => x.Id).ToList();
@@ -189,7 +189,7 @@ namespace FCloud3.Services.Wiki
         /// </summary>
         private bool HideIfOverdue(Record r)
         {
-            if (r.Status != "active" && r.Status != "review")
+            if (r.Status != "active")
                 return false;
             if (DateTime.Now <= r.Deadline)
                 return false;
@@ -214,8 +214,6 @@ namespace FCloud3.Services.Wiki
                 if (wiki is null)
                     return null;
                 bool changed = false;
-                if (HideIfOverdue(r))
-                    changed = true;
                 if (r.Status == "active" && (wiki.LastActive > r.Started.AddMilliseconds(500) || wiki.Updated > r.Started.AddMilliseconds(500)))
                 {
                     r.Status = "review";
@@ -224,6 +222,8 @@ namespace FCloud3.Services.Wiki
                     NotifyAdminsReview(r);
                     changed = true;
                 }
+                if (HideIfOverdue(r))
+                    changed = true;
                 if (changed)
                     WriteAll(records);
                 var remain = (r.Deadline - DateTime.Now).TotalHours;
@@ -346,6 +346,34 @@ namespace FCloud3.Services.Wiki
                 WriteAll(records);
             }
             return true;
+        }
+
+        /// <summary>
+        /// 定时检查词条是否已被修改，修改后转入待审核并通知管理/超管
+        /// </summary>
+        public void ScanForEdits()
+        {
+            lock (FileLock)
+            {
+                var records = ReadAll();
+                bool changed = false;
+                foreach (var r in records.Where(x => x.Status == "active"))
+                {
+                    var wiki = wikiItemRepo.All.FirstOrDefault(x => x.Id == r.WikiId && !x.Deleted);
+                    if (wiki is null)
+                        continue;
+                    if (wiki.LastActive > r.Started.AddMilliseconds(500) || wiki.Updated > r.Started.AddMilliseconds(500))
+                    {
+                        r.Status = "review";
+                        r.SubmittedAt = DateTime.Now;
+                        r.Updated = DateTime.Now;
+                        NotifyAdminsReview(r);
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    WriteAll(records);
+            }
         }
 
         /// <summary>
