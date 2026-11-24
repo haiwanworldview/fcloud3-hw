@@ -132,7 +132,7 @@ onUnmounted(()=>{
             </a>
         </div>
         <div class="needExpire">
-            <div @click="setExpire=!setExpire" style="cursor: pointer;">记住我的登录状态时间</div>
+            <div @click="setExpire=!setExpire" style="cursor: pointer;">选择记住本次登录的时限</div>
             <select v-show="setExpire" v-model="needExpire">
                 <option :value="0.5">30分钟</option>
                 <option :value="1">1小时</option>
@@ -146,7 +146,7 @@ onUnmounted(()=>{
                 <option :value="720">1月</option>
                 <option :value="8760">1年</option>
             </select>
-            <div v-show="setExpire" style="color:red">选择特定登录时间</div>
+            <div v-show="setExpire" style="color:blue">选择特定登录时间</div>
         </div>
         <div class="register" @click="jumpToRegister">
             没有账号?点我注册账号
