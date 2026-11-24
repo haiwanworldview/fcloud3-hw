@@ -121,6 +121,12 @@ onUnmounted(()=>{
                 举报了词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
                 <div class="report">举报内容：<span class="cmt">{{ n.P2T }}</span></div>
             </div>
+            <div v-else-if="n.Type == NotifType.WikiReminder">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                提醒你词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                存在违规
+                <div class="report">提醒内容：<span class="cmt">{{ n.P2T }}</span></div>
+            </div>
             <div v-else-if="n.Type == NotifType.HighRiskAction" class="highRisk">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 <span class="hrAction">{{ n.P1T }}</span>

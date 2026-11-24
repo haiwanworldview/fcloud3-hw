@@ -32,6 +32,21 @@ namespace FCloud3.App.Controllers.Identities
 
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]
+        public IActionResult RemindWiki([FromBody] WikiRemindRequest req)
+        {
+            if (!_adminQueryService.RemindWiki(req.WikiId, req.Content, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        public class WikiRemindRequest
+        {
+            public int WikiId { get; set; }
+            public string? Content { get; set; }
+        }
+
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
         public IActionResult QueryWiki(int id)
         {
             var res = _adminQueryService.QueryWiki(id, out string? errmsg);

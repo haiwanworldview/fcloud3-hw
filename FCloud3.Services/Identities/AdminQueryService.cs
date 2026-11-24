@@ -5,6 +5,7 @@ using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Etc;
+using FCloud3.Services.Messages;
 
 namespace FCloud3.Services.Identities
 {
@@ -18,7 +19,8 @@ namespace FCloud3.Services.Identities
         WikiItemRepo wikiItemRepo,
         CommentRepo commentRepo,
         OpRecordRepo opRecordRepo,
-        LatestWorkService latestWorkService)
+        LatestWorkService latestWorkService,
+        NotificationService notificationService)
     {
         private static string Time(DateTime? t)
             => t is null ? "" : t.Value.ToString("yyyy-MM-dd HH:mm");
@@ -101,6 +103,47 @@ namespace FCloud3.Services.Identities
                 LastOperationTime = Time(lastOp?.Created ?? g.Updated),
                 Deleted = g.Deleted
             };
+        }
+
+        /// <summary>
+        /// 给词条所有者与创建人发送违规提醒通知
+        /// </summary>
+        public bool RemindWiki(int wikiId, string? content, out string? errmsg)
+        {
+            errmsg = null;
+            if (wikiId <= 0)
+            {
+                errmsg = "词条ID无效";
+                return false;
+            }
+            var wiki = wikiItemRepo.All.FirstOrDefault(x => x.Id == wikiId && !x.Deleted);
+            if (wiki is null)
+            {
+                errmsg = "找不到指定词条";
+                return false;
+            }
+            content = (content ?? "").Trim();
+            if (content.Length == 0)
+            {
+                errmsg = "请填写提醒内容";
+                return false;
+            }
+            if (content.Length > Comment.contentMaxLength)
+                content = content[..Comment.contentMaxLength];
+            var reminder = new Comment
+            {
+                TargetType = CommentTargetType.WikiReminder,
+                TargetObjId = wikiId,
+                ReplyingTo = 0,
+                Rate = 0,
+                Content = content,
+                HiddenByUser = 0
+            };
+            var createdId = commentRepo.TryAddAndGetId(reminder, out errmsg);
+            if (createdId <= 0)
+                return false;
+            notificationService.WikiReminder(wikiId, createdId);
+            return true;
         }
 
         public WikiDetail? QueryWiki(int id, out string? errmsg)

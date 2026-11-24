@@ -474,6 +474,34 @@ async function submitReport(){
     }
 }
 
+// 词条违规提醒（管理/超管）
+const remindOpen = ref<boolean>(false)
+const remindWikiId = ref<number>(0)
+const remindContent = ref<string>("")
+const remindSubmitting = ref<boolean>(false)
+function openReminder(){
+    remindWikiId.value = displayInfo.value?.WikiId || 0
+    remindContent.value = ""
+    remindOpen.value = true
+}
+async function submitReminder(){
+    if(!remindWikiId.value){
+        pop.value.show("词条ID无效", "failed")
+        return
+    }
+    if(!remindContent.value.trim()){
+        pop.value.show("请填写提醒内容", "failed")
+        return
+    }
+    remindSubmitting.value = true
+    const ok = await api.etc.adminQuery.remindWiki(remindWikiId.value, remindContent.value.trim())
+    remindSubmitting.value = false
+    if(ok){
+        remindOpen.value = false
+        remindContent.value = ""
+    }
+}
+
 async function init(changedPathName?:boolean){
     titleTreeReady.value = false;
     currentUser.value = await iden.getIdentityInfo();
@@ -577,7 +605,10 @@ onUnmounted(()=>{
         <div class="invisible" v-html="styles"></div>
         <div class="invisible" ref="preScripts"></div>
         <div class="titleRow">
-            <button v-if="currentUser.Type >= UserType.Member" class="reportBtn" @click="openReport">举报</button>
+            <div class="titleActions">
+                <button v-if="currentUser.Type >= UserType.Member" class="reportBtn" @click="openReport">举报</button>
+                <button v-if="currentUser.Type >= UserType.Admin" class="remindBtn" @click="openReminder">提醒</button>
+            </div>
             <div class="masterTitle">
                 {{data.Title}}
             </div>
@@ -601,6 +632,26 @@ onUnmounted(()=>{
                     <button class="cancel" @click="reportOpen=false">取消</button>
                 </div>
                 <div class="reportTip">提交后会给本站所有管理员与超管发送通知。</div>
+            </div>
+        </div>
+        <div v-if="remindOpen" class="reportMask" @click.self="remindOpen=false">
+            <div class="reportBox">
+                <h2>提醒词条</h2>
+                <div class="reportField">
+                    <label>词条ID</label>
+                    <input v-model.number="remindWikiId" type="number" readonly />
+                </div>
+                <div class="reportField">
+                    <label>提醒内容</label>
+                    <textarea v-model="remindContent" maxlength="256" rows="5"
+                        placeholder="请说明词条存在的违规问题，提醒所有者及时修改"></textarea>
+                    <div class="counter">{{ remindContent.length }}/256</div>
+                </div>
+                <div class="reportBtns">
+                    <button class="remindOk" :disabled="remindSubmitting" @click="submitReminder">发送提醒</button>
+                    <button class="cancel" @click="remindOpen=false">取消</button>
+                </div>
+                <div class="reportTip">发送后词条所有者与创建人会收到站内通知。</div>
             </div>
         </div>
         <PolysemySelector :description="displayInfo.Description" :items="displayInfo.PolysemyItems"></PolysemySelector>
@@ -986,6 +1037,24 @@ onUnmounted(()=>{
         color: #92400e;
     }
 }
+.titleActions{
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+.remindBtn{
+    font-size: 13px;
+    color: #15803d;
+    background-color: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: 6px;
+    padding: 3px 10px;
+    cursor: pointer;
+    &:hover{
+        background-color: #dcfce7;
+    }
+}
 .reportMask{
     position: fixed;
     inset: 0;
@@ -1042,6 +1111,15 @@ onUnmounted(()=>{
     display: flex;
     justify-content: center;
     gap: 12px;
+}
+.remindOk{
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 1px solid #86efac;
+    background-color: #f0fdf4;
+    color: #15803d;
+    font-weight: bold;
+    cursor: pointer;
 }
 .reportTip{
     margin-top: 10px;

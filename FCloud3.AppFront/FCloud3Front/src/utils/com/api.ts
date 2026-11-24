@@ -1347,6 +1347,16 @@ export class Api{
                     return resp.data as AdminWikiDetail
                 }
             },
+            remindWiki: async(wikiId:number, content:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AdminQuery/RemindWiki",
+                    "postRaw",
+                    {WikiId: wikiId, Content: content},
+                    "提醒已发送",
+                    true
+                )
+                return resp.success
+            },
         },
         quickSearch:{
             wikiItem:async(s:string, excludeDir?:number)=>{

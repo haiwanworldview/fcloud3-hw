@@ -26,7 +26,7 @@ namespace FCloud3.Services.Messages
         {
             var relatedCommentIds = models
                 .Where(x => x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply
-                    || x.Type == NotifType.WikiReport)
+                    || x.Type == NotifType.WikiReport || x.Type == NotifType.WikiReminder)
                 .Select(x => x.Param2).ToList();
             var relatedComments = commentRepo.GetRangeByIds(relatedCommentIds).ToList();
             var relatedGroupIds = models
@@ -49,6 +49,18 @@ namespace FCloud3.Services.Messages
                 var senderId = x.Sender;
                 var senderInfo = senders.FirstOrDefault(s => s.Id == senderId);
                 var senderName = senderInfo is null ? "" : (senderInfo.Deleted ? $"{senderInfo.Name}（已注销）" : (senderInfo.Name ?? ""));
+                if(x.Type == NotifType.WikiReminder)
+                {
+                    var wikiId = x.Param1;
+                    var wikiTitle = wikiItemRepo.CachedItemById(x.Param1)?.Title ?? "";
+                    var reminderId = x.Param2;
+                    var reminder = relatedComments.Find(c => c.Id == reminderId);
+                    var reminderBrief = reminder?.Content ?? "";
+                    if (reminderBrief.Length > 50)
+                        reminderBrief = reminderBrief[..50] + "...";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        wikiId, wikiTitle, reminderId, reminderBrief);
+                }
                 if(x.Type == NotifType.WikiReport)
                 {
                     var wikiId = x.Param1;
@@ -200,6 +212,35 @@ namespace FCloud3.Services.Messages
                     Receiver = adminId,
                     Param1 = wikiId,
                     Param2 = reportId,
+                    Read = false
+                });
+            }
+        }
+
+        /// <summary>
+        /// 词条违规提醒：给词条所有者与创建人发送通知
+        /// </summary>
+        public void WikiReminder(int wikiId, int reminderId)
+        {
+            var wiki = wikiItemRepo.All.FirstOrDefault(x => x.Id == wikiId && !x.Deleted);
+            if (wiki is null)
+                return;
+            var sender = operatingUserIdProvider.Get();
+            var receivers = new List<int> { wiki.OwnerUserId, wiki.CreatorUserId };
+            foreach (var uid in receivers.Distinct())
+            {
+                if (uid <= 0 || uid == sender)
+                    continue;
+                var target = userRepo.All.FirstOrDefault(x => x.Id == uid && !x.Deleted);
+                if (target is null)
+                    continue;
+                notificationRepo.Add(new Notification()
+                {
+                    Sender = sender,
+                    Type = NotifType.WikiReminder,
+                    Receiver = uid,
+                    Param1 = wikiId,
+                    Param2 = reminderId,
                     Read = false
                 });
             }

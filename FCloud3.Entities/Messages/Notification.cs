@@ -36,6 +36,7 @@ namespace FCloud3.Entities.Messages
         GroupJoinResult = 23,
         MemberApplyResult = 24,
         WikiReport = 30,
+        WikiReminder = 31,
         HighRiskAction = 40
     }
 }
