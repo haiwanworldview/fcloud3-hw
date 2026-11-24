@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { injectApi, injectPop } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, IssueItem } from '@/models/etc/adminPanel';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
@@ -13,7 +13,7 @@ const pop = injectPop();
 const idenStore = useIdentityInfoStore();
 const { jumpToLogin } = useIdentityRoutesJump();
 const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
-const { jumpToViewWiki } = useWikiParsingRoutesJump();
+const { jumpToViewWiki, jumpToViewWikiCmt } = useWikiParsingRoutesJump();
 
 const isAdmin = computed(()=> (idenStore.iden.Type ?? 0) >= UserType.Admin)
 const isLoggedIn = computed(()=> idenStore.iden.Id > 0)
@@ -93,12 +93,71 @@ async function doQuery(){
     querying.value = false;
 }
 
+/** 查看问题 */
+const issues = ref<IssueItem[]>([]);
+const issueCategory = ref<string>('all');
+const issueKeyword = ref<string>('');
+const issueLoading = ref(false);
+const issueTabs = computed(()=>[
+    { key:'all', label:'全部', count: issues.value.length },
+    { key:'hiddenWiki', label:'被隐藏的词条', count: issues.value.filter(x=>x.Category==='hiddenWiki').length },
+    { key:'violationWiki', label:'有问题的词条', count: issues.value.filter(x=>x.Category==='violationWiki').length },
+    { key:'reportedWiki', label:'被举报的词条', count: issues.value.filter(x=>x.Category==='reportedWiki').length },
+    { key:'reportedComment', label:'被举报的评论', count: issues.value.filter(x=>x.Category==='reportedComment').length },
+    { key:'hiddenComment', label:'被隐藏的评论', count: issues.value.filter(x=>x.Category==='hiddenComment').length },
+]);
+const filteredIssues = computed(()=>{
+    const kw = issueKeyword.value.trim().toLowerCase();
+    return issues.value.filter(x=>{
+        if(issueCategory.value !== 'all' && x.Category !== issueCategory.value)
+            return false;
+        if(!kw) return true;
+        return String(x.Id).includes(kw)
+            || String(x.WikiId).includes(kw)
+            || (x.Title || '').toLowerCase().includes(kw)
+            || (x.Content || '').toLowerCase().includes(kw)
+            || (x.Detail || '').toLowerCase().includes(kw)
+            || (x.User || '').toLowerCase().includes(kw);
+    });
+});
+async function loadIssues(){
+    issueLoading.value = true;
+    issues.value = (await api.etc.issue.list()) ?? [];
+    issueLoading.value = false;
+}
+async function unsealWiki(item:IssueItem){
+    if(await api.wiki.wikiItem.setSealed(item.WikiId, false))
+        await loadIssues();
+}
+async function sealWiki(item:IssueItem){
+    if(await api.wiki.wikiItem.setSealed(item.WikiId, true))
+        await loadIssues();
+}
+async function hideComment(item:IssueItem){
+    if(await api.messages.comment.setHidden(item.Id, true))
+        await loadIssues();
+}
+async function unhideComment(item:IssueItem){
+    if(await api.messages.comment.setHidden(item.Id, false))
+        await loadIssues();
+}
+async function handleReport(item:IssueItem){
+    if(await api.etc.issue.handleReport(item.RecordId))
+        await loadIssues();
+}
+async function handleViolation(item:IssueItem, accept:boolean){
+    if(await api.etc.issue.handleViolation(item.RecordId, accept))
+        await loadIssues();
+}
+
 onMounted(()=>{
     setTitleTo('管理员操作');
 })
 watch(isAdmin, (v)=>{
-    if(v)
+    if(v){
         loadSavedAnnouncement();
+        loadIssues();
+    }
 }, {immediate:true})
 onUnmounted(()=>{
     recoverTitle()
@@ -187,6 +246,60 @@ onUnmounted(()=>{
                     <tr><td>操作</td><td><button @click="jumpToViewWiki(wikiRes.UrlPathName)">跳转至词条页面</button></td></tr>
                 </tbody></table>
             </div>
+
+            <div class="card">
+                <h2>查看问题</h2>
+                <p class="hint">汇总被隐藏的词条、违规词条、被举报的词条和评论、被隐藏的评论，可按类别和关键词筛选。</p>
+                <div class="issueTabs">
+                    <button v-for="tab in issueTabs" :key="tab.key"
+                        :class="{active: issueCategory===tab.key}"
+                        @click="issueCategory=tab.key">{{ tab.label }}（{{ tab.count }}）</button>
+                </div>
+                <div class="issueSearch">
+                    <input v-model="issueKeyword" placeholder="按 ID、词条名、评论内容、举报理由筛选"/>
+                    <button :disabled="issueLoading" @click="loadIssues">{{ issueLoading ? '刷新中…' : '刷新' }}</button>
+                </div>
+                <table v-if="filteredIssues.length" class="issueTable">
+                    <thead><tr>
+                        <th>类别</th><th>ID</th><th>词条 / 评论</th><th>说明</th><th>最后操作时间</th><th>操作</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr v-for="item in filteredIssues" :key="item.Category + '-' + item.Id + '-' + item.RecordId">
+                            <td>
+                                <span class="issueTag">{{ item.CategoryText }}</span>
+                                <div class="issueStatus">{{ item.Status }}</div>
+                            </td>
+                            <td class="issueId">
+                                <div>ID：{{ item.Id }}</div>
+                                <div v-if="item.WikiId && item.WikiId !== item.Id">词条ID：{{ item.WikiId }}</div>
+                            </td>
+                            <td>
+                                <div class="issueTitle">{{ item.Title }}</div>
+                                <div v-if="item.Content" class="issueContent">{{ item.Content }}</div>
+                            </td>
+                            <td>
+                                <div>{{ item.Detail }}</div>
+                                <div v-if="item.User" class="issueUser">相关用户：{{ item.User }}</div>
+                            </td>
+                            <td class="issueTime">{{ item.LastOperationTime }}</td>
+                            <td class="issueOps">
+                                <button v-if="item.Category==='hiddenWiki'" @click="unsealWiki(item)">解除隐藏</button>
+                                <button v-if="item.Category==='violationWiki'" @click="handleViolation(item, true)">消除</button>
+                                <button v-if="item.Category==='violationWiki' && item.Status==='待审核'" @click="handleViolation(item, false)">退回重新更改</button>
+                                <button v-if="item.Category==='reportedWiki'" @click="sealWiki(item)">隐藏词条</button>
+                                <button v-if="item.Category==='reportedWiki' || item.Category==='reportedComment'" @click="handleReport(item)">处理举报</button>
+                                <button v-if="item.Category==='reportedComment'" @click="hideComment(item)">隐藏评论</button>
+                                <button v-if="item.Category==='hiddenComment'" @click="unhideComment(item)">取消隐藏</button>
+                                <button v-if="item.Category==='reportedWiki' || item.Category==='hiddenWiki' || item.Category==='violationWiki'"
+                                    @click="jumpToViewWiki(item.UrlPathName)">查看词条</button>
+                                <button v-if="item.Category==='reportedComment' || item.Category==='hiddenComment'"
+                                    @click="jumpToViewWikiCmt(item.UrlPathName)">查看评论</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-else class="issueEmpty">{{ issueLoading ? '加载中…' : '当前没有需要处理的问题' }}</div>
+            </div>
         </template>
     </div>
 </template>
@@ -195,7 +308,7 @@ onUnmounted(()=>{
 @use '@/styles/globalValues';
 
 .adminPanel{
-    max-width: 900px;
+    max-width: 1150px;
     margin: 0 auto;
     padding: 10px 12px 40px;
 }
@@ -310,6 +423,121 @@ h2{
 .time{
     color: #999;
     font-size: 12px;
+}
+.issueTabs{
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    button{
+        padding: 5px 10px;
+        border: 1px solid #d1d5db;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        color: #374151;
+        &.active{
+            background: #2563eb;
+            border-color: #2563eb;
+            color: white;
+        }
+    }
+}
+.issueSearch{
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+    input{
+        flex: 1;
+        padding: 6px 8px;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+    }
+    button{
+        padding: 6px 16px;
+        cursor: pointer;
+    }
+}
+.issueTable{
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    font-size: 13px;
+    th{
+        background: #f3f4f6;
+        color: #555;
+        font-weight: 500;
+        padding: 8px;
+        border: 1px solid #e5e7eb;
+        text-align: left;
+    }
+    td{
+        border: 1px solid #e5e7eb;
+        padding: 8px;
+        vertical-align: top;
+        word-break: break-all;
+    }
+}
+.issueTag{
+    display: inline-block;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-size: 12px;
+}
+.issueStatus{
+    color: #b45309;
+    font-size: 12px;
+    margin-top: 4px;
+}
+.issueId{
+    color: #374151;
+    white-space: nowrap;
+}
+.issueTitle{
+    font-weight: 500;
+}
+.issueContent{
+    color: #555;
+    font-size: 12px;
+    margin-top: 3px;
+}
+.issueUser{
+    color: #999;
+    font-size: 12px;
+    margin-top: 4px;
+}
+.issueTime{
+    color: #666;
+    white-space: nowrap;
+}
+.issueOps{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 150px;
+    button{
+        padding: 3px 8px;
+        border: 1px solid #d1d5db;
+        background: white;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 12px;
+        color: #374151;
+        &:hover{
+            border-color: #2563eb;
+            color: #2563eb;
+        }
+    }
+}
+.issueEmpty{
+    text-align: center;
+    color: #888;
+    padding: 30px 0;
+    background: white;
+    border-radius: 6px;
 }
 .guard{
     text-align: center;

@@ -28,6 +28,13 @@ namespace FCloud3.Repos.Messages
             return true;
         }
 
+        public bool SoftRemove(int id, out string? errmsg)
+        {
+            Remove(id);
+            errmsg = null;
+            return true;
+        }
+
         public int TryAddAndGetId(Comment item, out string? errmsg)
         {
             if(string.IsNullOrWhiteSpace(item.Content))

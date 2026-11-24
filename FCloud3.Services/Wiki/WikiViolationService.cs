@@ -52,6 +52,9 @@ namespace FCloud3.Services.Wiki
             public string Deadline { get; set; } = "";
             public double RemainingHours { get; set; }
             public string WikiTitle { get; set; } = "";
+            public int RecordId { get; set; }
+            public int WikiId { get; set; }
+            public string LastOperationTime { get; set; } = "";
         }
 
         private static List<Record> ReadAll()
@@ -230,6 +233,9 @@ namespace FCloud3.Services.Wiki
                 return new View
                 {
                     HasViolation = true,
+                    RecordId = r.Id,
+                    WikiId = r.WikiId,
+                    LastOperationTime = r.Updated.ToString("yyyy-MM-dd HH:mm"),
                     Status = r.Status,
                     Clause = r.Clause,
                     Description = r.Description,
@@ -349,6 +355,59 @@ namespace FCloud3.Services.Wiki
         }
 
         /// <summary>
+        /// 管理端直接处理违规记录：消除或退回重新更改
+        /// </summary>
+        public bool AdminHandle(int recordId, bool accept, out string? errmsg)
+        {
+            errmsg = null;
+            lock (FileLock)
+            {
+                var records = ReadAll();
+                var r = records.FirstOrDefault(x => x.Id == recordId);
+                if (r is null || r.Status == "resolved")
+                { errmsg = "违规记录不存在或已处理"; return false; }
+                var now = DateTime.Now;
+                if (accept)
+                {
+                    UnsealIfNeeded(r);
+                    r.Status = "resolved";
+                    r.Updated = now;
+                    CloseReviewNotifications(r);
+                    var noticeIds = notificationRepo.All
+                        .Where(x => !x.Deleted && x.Type == NotifType.WikiReminder && x.Param1 == r.WikiId)
+                        .Select(x => x.Id).ToList();
+                    if (noticeIds.Count > 0)
+                        notificationRepo.RemoveRangeByIds(noticeIds);
+                    var wiki = wikiItemRepo.All.FirstOrDefault(x => x.Id == r.WikiId && !x.Deleted);
+                    notificationRepo.Add(new Notification
+                    {
+                        Sender = userIdProvider.Get(),
+                        Type = NotifType.ViolationResult,
+                        Receiver = wiki?.OwnerUserId ?? 0,
+                        Param1 = r.WikiId,
+                        Param2 = 1,
+                        Read = false
+                    });
+                }
+                else
+                {
+                    UnsealIfNeeded(r);
+                    r.Status = "active";
+                    r.Started = now;
+                    r.Deadline = now.AddHours(r.Hours);
+                    r.SubmittedAt = null;
+                    r.Updated = now;
+                    CloseReviewNotifications(r);
+                    var wiki = wikiItemRepo.All.FirstOrDefault(x => x.Id == r.WikiId && !x.Deleted);
+                    if (wiki is not null)
+                        NotifyOwner(r, wiki.OwnerUserId);
+                }
+                WriteAll(records);
+            }
+            return true;
+        }
+
+        /// <summary>
         /// 定时检查词条是否已被修改，修改后转入待审核并通知管理/超管
         /// </summary>
         public void ScanForEdits()
@@ -411,6 +470,9 @@ namespace FCloud3.Services.Wiki
                     result.Add(new View
                     {
                         HasViolation = true,
+                        RecordId = r.Id,
+                        WikiId = r.WikiId,
+                        LastOperationTime = r.Updated.ToString("yyyy-MM-dd HH:mm"),
                         Status = r.Status,
                         Clause = r.Clause,
                         Description = r.Description,

@@ -30,7 +30,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, IssueItem } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1345,6 +1345,28 @@ export class Api{
                     {},
                     "已清除当前通知",
                     true
+                )
+                return resp.success
+            },
+        },
+        issue:{
+            list: async()=>{
+                const resp = await this.httpClient.request("/api/Issue/List", "get")
+                if(resp.success){
+                    return resp.data as IssueItem[]
+                }
+            },
+            handleReport: async(reportId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Issue/HandleReport", "postRaw",
+                    {ReportId:reportId}, "已处理该举报", true
+                )
+                return resp.success
+            },
+            handleViolation: async(recordId:number, accept:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Issue/HandleViolation", "postRaw",
+                    {RecordId:recordId, Accept:accept}, accept ? "已消除违规" : "已退回重新更改", true
                 )
                 return resp.success
             },

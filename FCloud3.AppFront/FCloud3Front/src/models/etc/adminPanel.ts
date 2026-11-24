@@ -53,3 +53,18 @@ export enum AdminQueryType{
     Group = 'group',
     Wiki = 'wiki'
 }
+
+export interface IssueItem{
+    Category:string
+    CategoryText:string
+    Id:number
+    WikiId:number
+    RecordId:number
+    Title:string
+    Content:string
+    Detail:string
+    User:string
+    Status:string
+    LastOperationTime:string
+    UrlPathName:string
+}
