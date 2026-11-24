@@ -8,6 +8,9 @@ import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { UserType } from '@/models/identities/user';
+import LongPress from '@/components/LongPress.vue';
+import HighRiskPassword from '@/components/HighRiskPassword.vue';
+import { useTemplateRef } from 'vue';
 
 const props = defineProps<{
     c:CommentViewResult,
@@ -19,6 +22,12 @@ const { jumpToUserCenter } = useIdentityRoutesJump();
 const { iden } = storeToRefs(useIdentityInfoStore())
 
 const isAdmin = computed<boolean>(()=> iden.value.Type >= UserType.Admin)
+const canDelete = computed<boolean>(()=>{
+    if(iden.value.Type >= UserType.Admin){
+        return true;
+    }
+    return props.c.UserId == iden.value.Id;
+})
 const canReport = computed<boolean>(()=> iden.value.Id > 0 && iden.value.Type >= UserType.Member && !props.c.Hidden)
 const emits = defineEmits<{
     (e:'needLoad'):void
@@ -65,6 +74,16 @@ async function send(){
     if(resp){
         wantWrite.value = false;
         writingContent.value = undefined;
+        emits('needLoad')
+    }
+}
+
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
+async function hide() {
+    const verifyPwd = await highRisk.value?.requestPassword('删除评论');
+    if(!verifyPwd) return;
+    const s = await api.messages.comment.hide(props.c.Id, verifyPwd);
+    if(s){
         emits('needLoad')
     }
 }
@@ -125,6 +144,7 @@ async function inputKeyDown(e:KeyboardEvent){
             <div class="btn" @click="wantWrite=!wantWrite">回复ta</div>
             <div class="btn" v-if="canReport" @click="openReport">举报</div>
             <div class="btn hideBtn" v-if="isAdmin" @click="toggleHide">{{ c.Hidden ? '取消隐藏' : '隐藏评论' }}</div>
+            <LongPress class="del" v-if="canDelete && !c.Hidden" :reached="hide">长按删除评论</LongPress>
             <div v-if="wantWrite" class="replyWrite">
                 <input v-model="writingContent" spellcheck="false" @keydown="inputKeyDown" :placeholder="'回复 '+c.UserName"/>
                 <div>
@@ -135,6 +155,7 @@ async function inputKeyDown(e:KeyboardEvent){
         <div class="replies" v-show="!needFold || foldOpened">
             <CommentItem v-for="r in c.Replies" :c="r" :siblings="c.Replies" :objType="objType" :objId="objId" @needLoad="emits('needLoad')"></CommentItem>
         </div>
+        <HighRiskPassword ref="highRisk"></HighRiskPassword>
         <div v-if="reportOpen" class="reportMask" @click.self="reportOpen=false">
             <div class="reportBox">
                 <h2>举报评论</h2>
@@ -216,6 +237,17 @@ async function inputKeyDown(e:KeyboardEvent){
     }
     .hideBtn{
         color: #b45309 !important;
+    }
+    .del{
+        margin-left: auto;
+        :deep(button){
+            font-size: 14px;
+            color: #888;
+            padding: 0 2px;
+            &:hover{
+                color: #000;
+            }
+        }
     }
 }
 .replyWrite{
