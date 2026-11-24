@@ -73,7 +73,7 @@ function onCreateWikiClick(){
         return;
     }
     if(createBtnMode.value === 'tourist'){
-        pop.value?.show('游客无编辑权限，需申请“正式成员”身份后才能创建词条', 'warning');
+        pop.value?.show('游客请先申请“会员”身份后创建词条', 'warning');
         return;
     }
     toggleSidebar();
