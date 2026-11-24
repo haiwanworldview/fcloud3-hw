@@ -2,7 +2,6 @@
 import { useRouter } from 'vue-router';
 import { TopbarModel, TopbarModelItem } from './topbarModel';
 import { ref } from 'vue';
-import foldImg from '@/assets/fold.svg';
 import { SwipeListener } from '@/utils/eventListeners/swipeListener'
 import { useMessageRoutesJump } from '@/pages/Message/routes/routesJump';
 import { useNotifCountStore } from '@/utils/globalStores/notifCount';
@@ -64,7 +63,7 @@ let swl: SwipeListener|undefined
     <div v-for="i in data.Items" class="topbarItem">
         <div class="topbarText" @click="clickHandler(i)">
             <span>{{ i.Title }}</span>
-            <img v-show="i.SubItems" :src="foldImg" :class="{activeSubFoldImg:i.IsActive}"/>
+            <img v-show="i.SubItems" :src="/message.png" :class="{activeSubFoldImg:i.IsActive}"/>
         </div>
         <div v-if="i.SubItems && i.IsActive" class="topbarSubItemList">
             <div v-for="si in i.SubItems" @click="router.push(si.Link);toggleFold('fold')">
@@ -73,7 +72,7 @@ let swl: SwipeListener|undefined
         </div>
     </div>
     <div class="topbarItem">
-        <div class="topbarText" @click="jumpToNotifs">消息</div>
+        <div class="topbarText" @click="jumpToNotifs">通知消息</div>
         <div v-show="unreadNotifCount>0" class="notifExists"></div>
     </div>
 </div>
