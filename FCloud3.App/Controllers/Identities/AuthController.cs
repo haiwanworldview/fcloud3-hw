@@ -44,7 +44,8 @@ namespace FCloud3.App.Controllers.Identities
             {
                     new Claim (JwtRegisteredClaimNames.Nbf,$"{new DateTimeOffset(DateTime.Now).ToUnixTimeSeconds()}") ,
                     new Claim (JwtRegisteredClaimNames.Exp,$"{new DateTimeOffset(DateTime.Now.AddHours(expHours)).ToUnixTimeSeconds()}"),
-                    new Claim (JwtRegisteredClaimNames.NameId, u.Id.ToString())
+                    new Claim (JwtRegisteredClaimNames.NameId, u.Id.ToString()),
+                    new Claim ("loginAtMs", $"{new DateTimeOffset(DateTime.Now).ToUnixTimeMilliseconds()}")
             };
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

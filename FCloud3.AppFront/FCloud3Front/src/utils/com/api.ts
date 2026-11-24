@@ -1399,6 +1399,18 @@ export class Api{
                 return resp.success
             },
         },
+        security:{
+            logoutAll: async(verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Security/LogoutAll",
+                    "postForm",
+                    {verifyPwd},
+                    "所有用户已退出登录",
+                    true
+                )
+                return resp.success
+            }
+        },
         adminQuery:{
             user: async(id:number)=>{
                 const resp = await this.httpClient.request("/api/AdminQuery/QueryUser", "get", {id})

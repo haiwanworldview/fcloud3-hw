@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { injectApi, injectPop } from '@/provides';
+import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
 import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, IssueItem } from '@/models/etc/adminPanel';
@@ -16,6 +16,7 @@ const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
 const { jumpToViewWiki, jumpToViewWikiCmt } = useWikiParsingRoutesJump();
 
 const isAdmin = computed(()=> (idenStore.iden.Type ?? 0) >= UserType.Admin)
+const isSuperAdmin = computed(()=> (idenStore.iden.Type ?? 0) >= UserType.SuperAdmin)
 const isLoggedIn = computed(()=> idenStore.iden.Id > 0)
 
 /** 全屏通知 */
@@ -91,6 +92,29 @@ async function doQuery(){
         wikiRes.value = (await api.etc.adminQuery.wiki(id)) ?? null;
     }
     querying.value = false;
+}
+
+/** 全部退出登录（仅超管） */
+const httpClient = injectHttp();
+const identityProvider = injectIdentityInfoProvider();
+const logoutAllPwd = ref('');
+const loggingOutAll = ref(false);
+async function logoutAllUsers(){
+    if(!logoutAllPwd.value){
+        pop.value?.show('请输入密码','warning');
+        return;
+    }
+    if(!window.confirm('此操作会让所有已登录用户立即退出登录（包括你本人），确定继续？'))
+        return;
+    loggingOutAll.value = true;
+    const ok = await api.etc.security.logoutAll(logoutAllPwd.value);
+    loggingOutAll.value = false;
+    if(ok){
+        logoutAllPwd.value = '';
+        httpClient.clearToken();
+        identityProvider.clearCache();
+        jumpToLogin(false);
+    }
 }
 
 /** 查看问题 */
@@ -299,6 +323,15 @@ onUnmounted(()=>{
                     </tbody>
                 </table>
                 <div v-else class="issueEmpty">{{ issueLoading ? '加载中…' : '当前没有需要处理的问题' }}</div>
+            </div>
+
+            <div v-if="isSuperAdmin" class="card dangerCard">
+                <h2>全部退出登录</h2>
+                <p class="hint">让所有已登录用户立即失效并退回登录页。仅超级管理员可用，属于高危操作，需要输入密码确认。</p>
+                <div class="queryRow">
+                    <input type="password" v-model="logoutAllPwd" placeholder="输入你的密码" @keyup.enter="logoutAllUsers"/>
+                    <button class="dangerBtn" :disabled="loggingOutAll" @click="logoutAllUsers">{{ loggingOutAll ? '处理中…' : '全部退出登录' }}</button>
+                </div>
             </div>
         </template>
     </div>
@@ -538,6 +571,25 @@ h2{
     padding: 30px 0;
     background: white;
     border-radius: 6px;
+}
+.dangerCard{
+    border: 1px solid #fecaca;
+    background-color: #fff7f7;
+}
+.dangerBtn{
+    background-color: #dc2626;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 18px;
+    cursor: pointer;
+    &:hover{
+        background-color: #b91c1c;
+    }
+    &:disabled{
+        opacity: .6;
+        cursor: default;
+    }
 }
 .guard{
     text-align: center;
