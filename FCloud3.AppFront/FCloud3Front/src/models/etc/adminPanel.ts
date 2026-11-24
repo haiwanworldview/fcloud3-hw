@@ -1,0 +1,55 @@
+export interface SiteAnnouncementData{
+    Id:number
+    StartDate:string
+    EndDate:string
+    Content:string
+    Link:string
+    CreatedBy:number
+    Created:string
+}
+
+export interface AdminUserDetail{
+    Id:number
+    Name:string
+    RawName:string
+    Level:string
+    LastOperation:string
+    LastOperationTime:string
+    LastWork:string
+    LastWorkTime:string
+    LastComment:string
+    LastCommentTime:string
+    Groups:string
+    Deleted:boolean
+}
+
+export interface AdminGroupDetail{
+    Id:number
+    Name:string
+    Owner:string
+    MemberCount:number
+    Created:string
+    LastOperation:string
+    LastOperationTime:string
+    Deleted:boolean
+}
+
+export interface AdminWikiDetail{
+    Id:number
+    Title:string
+    UrlPathName:string
+    Creator:string
+    Created:string
+    Owner:string
+    Updater:string
+    LastActive:string
+    ReportCount:number
+    Status:string
+    Deleted:boolean
+}
+
+export enum AdminQueryType{
+    User = 'user',
+    Group = 'group',
+    Wiki = 'wiki'
+}

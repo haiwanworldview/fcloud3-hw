@@ -6,6 +6,7 @@ import GrammarHelp from "../GrammarHelp.vue";
 import Help from "../Help.vue";
 import Tools from "../Tools.vue";
 import rules from "../rules.vue";
+import AdminPanel from "../AdminPanel.vue";
 
 export function addHomePage(r:Router){
     addToRouter(r,routes);
@@ -39,5 +40,9 @@ const routes = [
     {
         path:"/rules",
         component:rules
+    },
+    {
+        path:"/AdminPanel",
+        component:AdminPanel
     }
 ]

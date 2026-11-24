@@ -14,12 +14,43 @@ import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { injectPop } from '@/provides';
 import { SiteStatistics } from '@/models/etc/siteStatistics';
 import { toolCount } from './toolsCount';
+import { useRouter } from 'vue-router';
+import { SiteAnnouncementData } from '@/models/etc/adminPanel';
 
 const api = injectApi();
 const { jumpToViewWiki } = useWikiParsingRoutesJump();
 const { jumpToLogin } = useIdentityRoutesJump();
 const { iden } = storeToRefs(useIdentityInfoStore());
 const pop = injectPop();
+const router = useRouter();
+const isAdmin = computed(()=> (iden.value.Type ?? 0) >= UserType.Admin);
+function jumpToAdminPanel(){
+    router.push('/AdminPanel');
+}
+
+// 首页全屏通知
+const announcement = ref<SiteAnnouncementData|null>(null);
+const showAnnouncement = ref(false);
+const dontShowAgain = ref(false);
+function announcementKey(id:number){
+    return `siteAnnouncementDismissed_${id}`;
+}
+async function loadAnnouncement(){
+    const data = await api.etc.siteAnnouncement.get();
+    if(!data || !data.Content || !data.Id)
+        return;
+    announcement.value = data;
+    if(localStorage.getItem(announcementKey(data.Id)))
+        return;
+    showAnnouncement.value = true;
+}
+function acknowledgeAnnouncement(){
+    if(!announcement.value)
+        return;
+    if(dontShowAgain.value)
+        localStorage.setItem(announcementKey(announcement.value.Id), '1');
+    showAnnouncement.value = false;
+}
 
 //创建按钮随身份变化：未登录 / 游客 / 正式成员及以上
 const createBtnMode = computed<'notLoggedIn'|'tourist'|'member'>(()=>{
@@ -83,6 +114,7 @@ onMounted(async()=>{
     siteStats.value = (await api.etc.siteStatistics.get()) ?? null
     if(canSeeVisit.value)
         await loadVisitCount();
+    await loadAnnouncement();
 })
 
 const searchCategories = [
@@ -116,6 +148,7 @@ const searchCategories = [
                         </div>
                         <div class="heroActions">
                             <button @click="onCreateWikiClick" class="createBtn">{{ createBtnText }}</button>
+                            <button v-if="isAdmin" @click="jumpToAdminPanel" class="adminBtn">管理员操作</button>
                         </div>
                     </div>
                 </div>
@@ -159,6 +192,19 @@ const searchCategories = [
 
         <div class="contentSection">
             <WikiCenteredHomePage></WikiCenteredHomePage>
+        </div>
+
+        <div v-if="showAnnouncement && announcement" class="announcementMask">
+            <div class="announcementCard">
+                <div class="annTitle">通知</div>
+                <div class="annContent">{{ announcement.Content }}</div>
+                <a v-if="announcement.Link" class="annLink" :href="announcement.Link" target="_blank" rel="noopener noreferrer">点我查看更多</a>
+                <label class="annCheck">
+                    <input type="checkbox" v-model="dontShowAgain"/>
+                    不再显示本条通知
+                </label>
+                <button class="annOk" @click="acknowledgeAnnouncement">我已知悉</button>
+            </div>
         </div>
 
     </div>
@@ -323,6 +369,83 @@ const searchCategories = [
     display: flex;
     justify-content: center;
     gap: 12px;
+}
+.adminBtn{
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: gv.$white;
+    font-size: 15px;
+    padding: 10px 24px;
+    border-radius: gv.$radius-xl;
+    font-weight: 500;
+    transition: 0.25s ease;
+    &:hover{
+        background: linear-gradient(135deg, #16a34a, #15803d);
+        box-shadow: 0 4px 16px rgba(34,197,94,0.35);
+    }
+}
+.announcementMask{
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15,23,42,0.6);
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.announcementCard{
+    background-color: #ffffff;
+    border-radius: 10px;
+    max-width: 600px;
+    width: 100%;
+    padding: 22px 26px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    text-align: center;
+}
+.annTitle{
+    font-size: 20px;
+    font-weight: 700;
+    color: #1f2937;
+    margin-bottom: 14px;
+}
+.annContent{
+    font-size: 15px;
+    line-height: 1.8;
+    color: #374151;
+    white-space: pre-wrap;
+    text-align: left;
+    max-height: 45vh;
+    overflow: auto;
+}
+.annLink{
+    display: inline-block;
+    margin-top: 14px;
+    color: #15803d;
+    font-weight: 600;
+    text-decoration: underline;
+}
+.annCheck{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 18px;
+    color: #6b7280;
+    font-size: 13px;
+    cursor: pointer;
+}
+.annOk{
+    margin-top: 16px;
+    background-color: gv.$blue-500;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 44px;
+    font-size: 15px;
+    cursor: pointer;
+    &:hover{
+        background-color: gv.$blue-600;
+    }
 }
 .createBtn{
     background: linear-gradient(135deg, gv.$blue-500, gv.$blue-600);

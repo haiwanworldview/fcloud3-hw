@@ -1,0 +1,195 @@
+using FCloud3.Entities.Identities;
+using FCloud3.Entities.Messages;
+using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Identities;
+using FCloud3.Repos.Messages;
+using FCloud3.Repos.Wiki;
+using FCloud3.Services.Etc;
+
+namespace FCloud3.Services.Identities
+{
+    /// <summary>
+    /// 管理员操作页的 ID 查询：按用户 / 用户组 / 词条分别汇总展示信息
+    /// </summary>
+    public class AdminQueryService(
+        UserRepo userRepo,
+        UserGroupRepo userGroupRepo,
+        UserToGroupRepo userToGroupRepo,
+        WikiItemRepo wikiItemRepo,
+        CommentRepo commentRepo,
+        OpRecordRepo opRecordRepo,
+        LatestWorkService latestWorkService)
+    {
+        private static string Time(DateTime? t)
+            => t is null ? "" : t.Value.ToString("yyyy-MM-dd HH:mm");
+
+        public UserDetail? QueryUser(int id, out string? errmsg)
+        {
+            var u = userRepo.All.FirstOrDefault(x => x.Id == id);
+            if (u is null)
+            {
+                errmsg = "找不到指定用户";
+                return null;
+            }
+            var level = u.Deleted ? "已注销" : UserTypes.Readable(u.Type);
+
+            var lastOp = opRecordRepo.All
+                .Where(x => !x.Deleted && x.CreatorUserId == id)
+                .OrderByDescending(x => x.Created)
+                .Select(x => new { x.Content, x.Created })
+                .FirstOrDefault();
+
+            var lastWork = latestWorkService.Get(id).FirstOrDefault();
+            var lastCmt = commentRepo.All
+                .Where(x => !x.Deleted && x.CreatorUserId == id)
+                .OrderByDescending(x => x.Created)
+                .Select(x => new { x.Content, x.Created })
+                .FirstOrDefault();
+
+            var groups = (
+                from r in userToGroupRepo.All
+                from g in userGroupRepo.All
+                where !r.Deleted && !g.Deleted
+                where r.UserId == id && r.GroupId == g.Id
+                where r.Type == UserToGroupType.Member
+                select new { g.Id, g.Name }
+            ).ToList();
+
+            errmsg = null;
+            return new UserDetail()
+            {
+                Id = u.Id,
+                Name = u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? ""),
+                RawName = u.Name ?? "",
+                Level = level,
+                LastOperation = lastOp?.Content ?? "",
+                LastOperationTime = Time(lastOp?.Created ?? u.Updated),
+                LastWork = lastWork is null ? "" : $"{lastWork.Title}（{(lastWork.Type == LatestWorkService.LatestWorkType.Wiki ? "词条" : "文件")}）",
+                LastWorkTime = lastWork?.Time ?? "",
+                LastComment = lastCmt?.Content ?? "",
+                LastCommentTime = Time(lastCmt?.Created),
+                Groups = string.Join("、", groups.Select(x => $"{x.Name}(ID:{x.Id})")),
+                Deleted = u.Deleted
+            };
+        }
+
+        public GroupDetail? QueryGroup(int id, out string? errmsg)
+        {
+            var g = userGroupRepo.All.FirstOrDefault(x => x.Id == id);
+            if (g is null)
+            {
+                errmsg = "找不到指定用户组";
+                return null;
+            }
+            var owner = userRepo.All.FirstOrDefault(x => x.Id == g.OwnerUserId);
+            int memberCount = userToGroupRepo.All
+                .Count(x => !x.Deleted && x.GroupId == id && x.Type == UserToGroupType.Member);
+            var lastOp = opRecordRepo.All
+                .Where(x => !x.Deleted && x.TargetType == OpRecordTargetType.UserGroup && x.ObjA == id)
+                .OrderByDescending(x => x.Created)
+                .Select(x => new { x.Content, x.Created })
+                .FirstOrDefault();
+            errmsg = null;
+            return new GroupDetail()
+            {
+                Id = g.Id,
+                Name = g.Name ?? "",
+                Owner = owner is null ? "??" : (owner.Deleted ? $"{owner.Name}（已注销）" : (owner.Name ?? "??")),
+                MemberCount = memberCount,
+                Created = Time(g.Created),
+                LastOperation = lastOp?.Content ?? "",
+                LastOperationTime = Time(lastOp?.Created ?? g.Updated),
+                Deleted = g.Deleted
+            };
+        }
+
+        public WikiDetail? QueryWiki(int id, out string? errmsg)
+        {
+            var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == id);
+            if (w is null)
+            {
+                errmsg = "找不到指定词条";
+                return null;
+            }
+            string userName(int uid)
+            {
+                var u = userRepo.All.FirstOrDefault(x => x.Id == uid);
+                if (u is null)
+                    return "??";
+                return u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? "??");
+            }
+            var updaterId = opRecordRepo.All
+                .Where(x => !x.Deleted && x.TargetType == OpRecordTargetType.WikiItem && x.ObjA == id)
+                .OrderByDescending(x => x.Created)
+                .Select(x => x.CreatorUserId)
+                .FirstOrDefault();
+            if (updaterId == 0)
+                updaterId = w.CreatorUserId;
+            int reportCount = commentRepo.All
+                .Count(x => !x.Deleted && x.TargetType == CommentTargetType.WikiReport && x.TargetObjId == id);
+            string status = "不隐藏";
+            if (w.Hidden || w.Sealed)
+                status = "隐藏";
+            else if (WikiAccessSettingService.DenyTourist(id))
+                status = "仅对游客隐藏";
+            errmsg = null;
+            return new WikiDetail()
+            {
+                Id = w.Id,
+                Title = w.Title ?? "",
+                UrlPathName = w.UrlPathName ?? "",
+                Creator = userName(w.CreatorUserId),
+                Created = Time(w.Created),
+                Owner = userName(w.OwnerUserId),
+                Updater = userName(updaterId),
+                LastActive = Time(w.LastActive),
+                ReportCount = reportCount,
+                Status = status,
+                Deleted = w.Deleted
+            };
+        }
+
+        public class UserDetail
+        {
+            public int Id { get; set; }
+            public string Name { get; set; } = "";
+            public string RawName { get; set; } = "";
+            public string Level { get; set; } = "";
+            public string LastOperation { get; set; } = "";
+            public string LastOperationTime { get; set; } = "";
+            public string LastWork { get; set; } = "";
+            public string LastWorkTime { get; set; } = "";
+            public string LastComment { get; set; } = "";
+            public string LastCommentTime { get; set; } = "";
+            public string Groups { get; set; } = "";
+            public bool Deleted { get; set; }
+        }
+
+        public class GroupDetail
+        {
+            public int Id { get; set; }
+            public string Name { get; set; } = "";
+            public string Owner { get; set; } = "";
+            public int MemberCount { get; set; }
+            public string Created { get; set; } = "";
+            public string LastOperation { get; set; } = "";
+            public string LastOperationTime { get; set; } = "";
+            public bool Deleted { get; set; }
+        }
+
+        public class WikiDetail
+        {
+            public int Id { get; set; }
+            public string Title { get; set; } = "";
+            public string UrlPathName { get; set; } = "";
+            public string Creator { get; set; } = "";
+            public string Created { get; set; } = "";
+            public string Owner { get; set; } = "";
+            public string Updater { get; set; } = "";
+            public string LastActive { get; set; } = "";
+            public int ReportCount { get; set; }
+            public string Status { get; set; } = "";
+            public bool Deleted { get; set; }
+        }
+    }
+}

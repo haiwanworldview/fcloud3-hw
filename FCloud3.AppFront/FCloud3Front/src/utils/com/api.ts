@@ -29,6 +29,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1290,6 +1291,60 @@ export class Api{
                     {})
                 if(res.success){
                     return res.data as SiteStatistics;
+                }
+            },
+        },
+        siteAnnouncement:{
+            get: async()=>{
+                const resp = await this.httpClient.request("/api/SiteAnnouncement/Get", "get")
+                if(resp.success){
+                    return resp.data as SiteAnnouncementData | null
+                }
+            },
+            saved: async()=>{
+                const resp = await this.httpClient.request("/api/SiteAnnouncement/Saved", "get")
+                if(resp.success){
+                    return resp.data as SiteAnnouncementData | null
+                }
+            },
+            set: async(startDate:string, endDate:string, content:string, link:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/SiteAnnouncement/Set",
+                    "postForm",
+                    {startDate, endDate, content, link},
+                    "通知已保存",
+                    true
+                )
+                return resp.success
+            },
+            clear: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/SiteAnnouncement/Clear",
+                    "postForm",
+                    {},
+                    "已清除当前通知",
+                    true
+                )
+                return resp.success
+            },
+        },
+        adminQuery:{
+            user: async(id:number)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/QueryUser", "get", {id})
+                if(resp.success){
+                    return resp.data as AdminUserDetail
+                }
+            },
+            group: async(id:number)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/QueryGroup", "get", {id})
+                if(resp.success){
+                    return resp.data as AdminGroupDetail
+                }
+            },
+            wiki: async(id:number)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/QueryWiki", "get", {id})
+                if(resp.success){
+                    return resp.data as AdminWikiDetail
                 }
             },
         },
