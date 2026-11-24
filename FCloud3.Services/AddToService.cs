@@ -31,6 +31,7 @@ namespace FCloud3.Services
             services.AddScoped<UserGroupService>();
             services.AddScoped<ApplicationService>();
             services.AddScoped<AdminQueryService>();
+            services.AddScoped<DailyLogService>();
             services.AddScoped<WikiViolationService>();
             services.AddScoped<IssueQueryService>();
             services.AddScoped<AuthGrantService>();

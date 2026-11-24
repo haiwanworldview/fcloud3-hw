@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem } from '@/models/etc/adminPanel';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
@@ -101,6 +101,52 @@ async function doQuery(){
         materialRes.value = (await api.etc.adminQuery.material(id)) ?? null;
     }
     querying.value = false;
+}
+
+
+/** 当日整合日志 */
+function localDateStr(d = new Date()){
+    const pad = (n:number)=> String(n).padStart(2,'0')
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
+}
+const dailyLogDate = ref(localDateStr())
+const dailyLogs = ref<DailyLogItem[]>([])
+const dailyLogLoading = ref(false)
+const dailyLogCategory = ref('all')
+const dailyLogKeyword = ref('')
+const dailyLogTabs = computed(()=>{
+    const count = (key:string)=> key==='all' ? dailyLogs.value.length : dailyLogs.value.filter(x=>x.Category===key).length
+    return [
+        {key:'all', label:'全部', count:count('all')},
+        {key:'operation', label:'操作记录', count:count('operation')},
+        {key:'comment', label:'评论与举报', count:count('comment')},
+        {key:'user', label:'账号', count:count('user')},
+        {key:'material', label:'素材', count:count('material')},
+        {key:'group', label:'用户组', count:count('group')}
+    ]
+})
+const filteredDailyLogs = computed(()=>{
+    const kw = dailyLogKeyword.value.trim().toLowerCase()
+    return dailyLogs.value.filter(x=>{
+        if(dailyLogCategory.value !== 'all' && x.Category !== dailyLogCategory.value)
+            return false
+        if(!kw)
+            return true
+        return [x.UserName, String(x.UserId), x.Action, x.Target, x.Detail, x.CategoryText]
+            .some(v=> (v ?? '').toLowerCase().includes(kw))
+    })
+})
+async function loadDailyLogs(){
+    if(!dailyLogDate.value)
+        return
+    dailyLogLoading.value = true
+    const data = await api.etc.adminQuery.dailyLog(dailyLogDate.value)
+    dailyLogs.value = data ?? []
+    dailyLogLoading.value = false
+}
+function changeDailyLogDate(){
+    dailyLogCategory.value = 'all'
+    loadDailyLogs()
 }
 
 /** 限制登录 */
@@ -232,6 +278,7 @@ watch(isAdmin, (v)=>{
         loadSavedAnnouncement();
         loadIssues();
         loadRestrictions();
+        loadDailyLogs();
     }
 }, {immediate:true})
 onUnmounted(()=>{
@@ -337,6 +384,42 @@ onUnmounted(()=>{
                     <tr><td>状况</td><td>{{ materialRes.Status }}</td></tr>
                     <tr><td>操作</td><td><button v-if="materialRes.Src" @click="openMaterialFile">查看素材文件</button><span v-else>—</span></td></tr>
                 </tbody></table>
+            </div>
+
+            <div class="card">
+                <h2>当日整合日志</h2>
+                <p class="hint">汇总当天全部写入类操作：词条与文件操作记录、评论和举报、账号注册、素材上传修改、用户组创建与加入。</p>
+                <div class="dailyLogToolbar">
+                    <input type="date" v-model="dailyLogDate" @change="changeDailyLogDate"/>
+                    <button :disabled="dailyLogLoading" @click="loadDailyLogs">{{ dailyLogLoading ? '加载中…' : '刷新' }}</button>
+                    <span class="dailyLogCount">共 {{ dailyLogs.length }} 条 · 当前显示 {{ filteredDailyLogs.length }} 条</span>
+                </div>
+                <div class="issueTabs">
+                    <button v-for="tab in dailyLogTabs" :key="tab.key"
+                        :class="{active: dailyLogCategory===tab.key}"
+                        @click="dailyLogCategory=tab.key">{{ tab.label }}（{{ tab.count }}）</button>
+                </div>
+                <div class="issueSearch">
+                    <input v-model="dailyLogKeyword" placeholder="按用户、ID、操作、对象或详情关键词筛选"/>
+                </div>
+                <div class="dailyLogTableWrap">
+                    <table v-if="filteredDailyLogs.length" class="issueTable dailyLogTable">
+                        <thead><tr>
+                            <th>时间</th><th>操作者</th><th>类别</th><th>操作</th><th>对象</th><th>详情</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr v-for="(item, idx) in filteredDailyLogs" :key="idx">
+                                <td class="dailyLogTime">{{ item.Time }}</td>
+                                <td>{{ item.UserName }}<div class="dailyLogUid">ID:{{ item.UserId }}</div></td>
+                                <td><span class="issueTag">{{ item.CategoryText }}</span></td>
+                                <td>{{ item.Action }}</td>
+                                <td>{{ item.Target }}</td>
+                                <td class="dailyLogDetail">{{ item.Detail || '—' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="issueEmpty">{{ dailyLogLoading ? '加载中…' : '当天没有操作记录' }}</div>
+                </div>
             </div>
 
             <div class="card">
@@ -587,6 +670,47 @@ h2{
     button{
         padding: 6px 16px;
         cursor: pointer;
+    }
+}
+.dailyLogToolbar{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    input[type=date]{
+        padding: 6px 8px;
+    }
+    .dailyLogCount{
+        color: #666;
+        font-size: 13px;
+    }
+}
+.dailyLogTableWrap{
+    max-height: 520px;
+    overflow: auto;
+    border-radius: 4px;
+}
+.dailyLogTable{
+    th{
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+    td{
+        vertical-align: top;
+    }
+    .dailyLogTime{
+        white-space: nowrap;
+        color: #555;
+    }
+    .dailyLogUid{
+        color: #888;
+        font-size: 12px;
+    }
+    .dailyLogDetail{
+        max-width: 320px;
+        word-break: break-word;
+        color: #555;
     }
 }
 .issueTable{

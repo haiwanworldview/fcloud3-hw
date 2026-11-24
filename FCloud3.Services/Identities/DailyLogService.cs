@@ -1,0 +1,239 @@
+using FCloud3.Entities.Identities;
+using FCloud3.Entities.Messages;
+using FCloud3.Repos.Identities;
+using FCloud3.Repos.Messages;
+using FCloud3.Repos.Wiki;
+using FCloud3.Repos.Files;
+
+namespace FCloud3.Services.Identities
+{
+    /// <summary>
+    /// 管理员操作的“当日整合日志”：汇总当天操作记录、评论、注册、素材、用户组等写入类操作
+    /// </summary>
+    public class DailyLogService(
+        OpRecordRepo opRecordRepo,
+        CommentRepo commentRepo,
+        UserRepo userRepo,
+        MaterialRepo materialRepo,
+        UserGroupRepo userGroupRepo,
+        UserToGroupRepo userToGroupRepo,
+        WikiItemRepo wikiItemRepo)
+    {
+        public class LogItem
+        {
+            public string Time { get; set; } = "";
+            public int UserId { get; set; }
+            public string UserName { get; set; } = "";
+            public string Category { get; set; } = "";
+            public string CategoryText { get; set; } = "";
+            public string Action { get; set; } = "";
+            public string Target { get; set; } = "";
+            public string Detail { get; set; } = "";
+            public long SortKey { get; set; }
+        }
+
+        private string UserName(int uid)
+        {
+            if (uid == 0) return "系统";
+            if (uid < 0) return "未知用户";
+            var u = userRepo.All.FirstOrDefault(x => x.Id == uid);
+            if (u is null) return $"ID:{uid}";
+            return u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? $"ID:{uid}");
+        }
+
+        private string WikiTitle(int wikiId)
+        {
+            var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == wikiId);
+            return w is null ? $"词条ID:{wikiId}" : $"{w.Title}（ID:{wikiId}）";
+        }
+
+        private string GroupName(int groupId)
+        {
+            var g = userGroupRepo.All.FirstOrDefault(x => x.Id == groupId);
+            return g is null ? $"用户组ID:{groupId}" : $"{g.Name}（ID:{groupId}）";
+        }
+
+        private static string OpTypeText(OpRecordOpType t) => t switch
+        {
+            OpRecordOpType.Create => "创建",
+            OpRecordOpType.Edit => "编辑",
+            OpRecordOpType.EditImportant => "重要修改",
+            OpRecordOpType.Remove => "删除",
+            _ => "操作"
+        };
+
+        private static string TargetTypeText(OpRecordTargetType t) => t switch
+        {
+            OpRecordTargetType.WikiItem => "词条",
+            OpRecordTargetType.WikiPara => "词条段落",
+            OpRecordTargetType.TextSection => "文本段",
+            OpRecordTargetType.FreeTable => "自由表格",
+            OpRecordTargetType.FileDir => "文件目录",
+            OpRecordTargetType.FileItem => "文件",
+            OpRecordTargetType.UserGroup => "用户组",
+            OpRecordTargetType.User => "用户",
+            _ => "对象"
+        };
+
+        public List<LogItem> List(DateTime day)
+        {
+            var start = day.Date;
+            var end = start.AddDays(1);
+            var items = new List<LogItem>();
+
+            // 1. 操作记录（词条、文件、账号等）
+            var ops = opRecordRepo.All
+                .Where(x => !x.Deleted && x.Created >= start && x.Created < end)
+                .ToList();
+            foreach (var op in ops)
+            {
+                string target = op.TargetType switch
+                {
+                    OpRecordTargetType.WikiItem => WikiTitle(op.ObjA),
+                    OpRecordTargetType.WikiPara => WikiTitle(op.ObjA),
+                    OpRecordTargetType.UserGroup => GroupName(op.ObjA),
+                    OpRecordTargetType.User => UserName(op.ObjA),
+                    _ => $"ID:{op.ObjA}"
+                };
+                items.Add(new LogItem
+                {
+                    Time = op.Created.ToString("HH:mm:ss"),
+                    SortKey = op.Created.Ticks,
+                    UserId = op.CreatorUserId,
+                    UserName = UserName(op.CreatorUserId),
+                    Category = "operation",
+                    CategoryText = TargetTypeText(op.TargetType),
+                    Action = $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}",
+                    Target = target,
+                    Detail = op.Content ?? ""
+                });
+            }
+
+            // 2. 评论、举报、违规提醒
+            var comments = commentRepo.All
+                .Where(x => x.Created >= start && x.Created < end)
+                .ToList();
+            foreach (var c in comments)
+            {
+                int wikiId = c.TargetObjId;
+                string action = "发表评论";
+                string categoryText = "评论";
+                if (c.TargetType == CommentTargetType.WikiReport)
+                {
+                    action = "举报词条";
+                    categoryText = "举报";
+                }
+                else if (c.TargetType == CommentTargetType.CommentReport)
+                {
+                    action = "举报评论";
+                    categoryText = "举报";
+                    var cmt = commentRepo.All.FirstOrDefault(x => x.Id == c.TargetObjId);
+                    wikiId = cmt?.TargetObjId ?? 0;
+                }
+                else if (c.TargetType == CommentTargetType.WikiReminder)
+                {
+                    action = "发送违规提醒";
+                    categoryText = "违规提醒";
+                }
+                else if (c.TargetType != CommentTargetType.Wiki)
+                {
+                    continue;
+                }
+                items.Add(new LogItem
+                {
+                    Time = c.Created.ToString("HH:mm:ss"),
+                    SortKey = c.Created.Ticks,
+                    UserId = c.CreatorUserId,
+                    UserName = UserName(c.CreatorUserId),
+                    Category = "comment",
+                    CategoryText = categoryText,
+                    Action = action,
+                    Target = wikiId > 0 ? WikiTitle(wikiId) : $"评论ID:{c.Id}",
+                    Detail = (c.Content ?? "") + (c.Deleted ? "（记录已删除）" : "")
+                });
+            }
+
+            // 3. 当天注册的账号
+            var newUsers = userRepo.All
+                .Where(x => x.Created >= start && x.Created < end)
+                .ToList();
+            foreach (var u in newUsers)
+            {
+                items.Add(new LogItem
+                {
+                    Time = u.Created.ToString("HH:mm:ss"),
+                    SortKey = u.Created.Ticks,
+                    UserId = u.Id,
+                    UserName = u.Name ?? $"ID:{u.Id}",
+                    Category = "user",
+                    CategoryText = "账号",
+                    Action = "注册账号",
+                    Target = $"{u.Name}（ID:{u.Id}）",
+                    Detail = $"等级：{UserTypes.Readable(u.Type)}" + (u.Deleted ? "，已注销" : "")
+                });
+            }
+
+            // 4. 素材上传与修改
+            var materials = materialRepo.All
+                .Where(x => (x.Created >= start && x.Created < end) || (x.Updated >= start && x.Updated < end))
+                .ToList();
+            foreach (var m in materials)
+            {
+                bool createdToday = m.Created >= start && m.Created < end;
+                var time = createdToday ? m.Created : m.Updated;
+                items.Add(new LogItem
+                {
+                    Time = time.ToString("HH:mm:ss"),
+                    SortKey = time.Ticks,
+                    UserId = m.CreatorUserId,
+                    UserName = UserName(m.CreatorUserId),
+                    Category = "material",
+                    CategoryText = "素材",
+                    Action = createdToday ? "上传素材" : "修改素材",
+                    Target = $"{m.Name}（ID:{m.Id}）",
+                    Detail = (m.Desc ?? "") + (m.Deleted ? "（素材已删除）" : "")
+                });
+            }
+
+            // 5. 用户组创建与成员加入
+            var groups = userGroupRepo.All
+                .Where(x => x.Created >= start && x.Created < end)
+                .ToList();
+            foreach (var g in groups)
+            {
+                items.Add(new LogItem
+                {
+                    Time = g.Created.ToString("HH:mm:ss"),
+                    SortKey = g.Created.Ticks,
+                    UserId = g.CreatorUserId,
+                    UserName = UserName(g.CreatorUserId),
+                    Category = "group",
+                    CategoryText = "用户组",
+                    Action = "创建用户组",
+                    Target = $"{g.Name}（ID:{g.Id}）",
+                    Detail = $"组长：{UserName(g.OwnerUserId)}"
+                });
+            }
+            var joins = userToGroupRepo.All
+                .Where(x => !x.Deleted && x.Created >= start && x.Created < end)
+                .ToList();
+            foreach (var j in joins)
+            {
+                items.Add(new LogItem
+                {
+                    Time = j.Created.ToString("HH:mm:ss"),
+                    SortKey = j.Created.Ticks,
+                    UserId = j.CreatorUserId,
+                    UserName = UserName(j.CreatorUserId),
+                    Category = "group",
+                    CategoryText = "用户组",
+                    Action = j.Type == UserToGroupType.Member ? "成员加入用户组" : "邀请用户加入用户组",
+                    Target = GroupName(j.GroupId),
+                    Detail = j.Type == UserToGroupType.Member ? UserName(j.UserId) : $"受邀用户：{UserName(j.UserId)}"
+                });
+            }
+
+            return items.OrderByDescending(x => x.SortKey).ToList();
+        }
+    }
+}

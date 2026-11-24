@@ -91,3 +91,15 @@ export interface LoginRestrictionItem{
     RestrictedAt:string
     Active:boolean
 }
+
+
+export interface DailyLogItem{
+    Time:string
+    UserId:number
+    UserName:string
+    Category:string
+    CategoryText:string
+    Action:string
+    Target:string
+    Detail:string
+}

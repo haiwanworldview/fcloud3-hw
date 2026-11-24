@@ -6,9 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FCloud3.App.Controllers.Identities
 {
-    public class AdminQueryController(AdminQueryService adminQueryService) : Controller
+    public class AdminQueryController(AdminQueryService adminQueryService, DailyLogService dailyLogService) : Controller
     {
         private readonly AdminQueryService _adminQueryService = adminQueryService;
+        private readonly DailyLogService _dailyLogService = dailyLogService;
 
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]
@@ -43,6 +44,16 @@ namespace FCloud3.App.Controllers.Identities
         {
             public int WikiId { get; set; }
             public string? Content { get; set; }
+        }
+
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult DailyLog(string? date)
+        {
+            DateTime day = DateTime.Today;
+            if (!string.IsNullOrWhiteSpace(date) && DateTime.TryParse(date, out var parsed))
+                day = parsed.Date;
+            return this.ApiResp(_dailyLogService.List(day));
         }
 
         [Authorize]
