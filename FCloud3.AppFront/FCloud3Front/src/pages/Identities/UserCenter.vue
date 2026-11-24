@@ -18,6 +18,7 @@ import { useFilesRoutesJump } from '../Files/routes/routesJump';
 import { useWikiRoutesJump } from '../Wiki/routes/routesJump';
 import { useFeVersionChecker } from '@/utils/feVersionCheck/feVersionCheck';
 import LocalStyles from './LocalStyles.vue';
+import NotFoundPage from '@/pages/NotFoundPage.vue';
 
 const props = defineProps<{
     username?:string
@@ -98,11 +99,7 @@ onUnmounted(()=>{
 </script>
 
 <template>
-    <div v-if="notFound" class="pageNotFound">
-        <h1>404 Not Found</h1>
-        <div class="pageNotFoundHint">该页面不存在</div>
-        <RouterLink to="/" class="pageNotFoundLink">点我退回首页</RouterLink>
-    </div>
+    <NotFoundPage v-if="notFound" />
     <div v-else-if="ok && user && user.Deactivated && !isAdminViewer" class="deactivatedBox">
         <h2>该账户已注销</h2>
         <div class="deactivatedHint">该用户已注销，仅管理员可查看注销前的资料。</div>

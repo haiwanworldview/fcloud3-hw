@@ -14,6 +14,7 @@ import { customScrollTo } from '@/utils/wikiView/customScrollTo'
 import { useLazyImgLoadWatcher } from '@/utils/wikiView/useLazyImgLoadWatcher'
 import { sanitizeWikiHtml } from '@/utils/wikiView/sanitizeWikiHtml'
 import Loading from '@/components/Loading.vue';
+import NotFoundPage from '@/pages/NotFoundPage.vue';
 import TitleTree from '@/components/Wiki/TitleTree.vue';
 import Comment from '@/components/Messages/Comment.vue';
 import { CommentTargetType, cmtTitleId } from '@/models/messages/comment';
@@ -611,11 +612,7 @@ onUnmounted(()=>{
 </script>
 
 <template>
-<div v-if="wikiNotFound" class="pageNotFound">
-    <h1>404 Not Found</h1>
-    <div class="pageNotFoundHint">该页面不存在</div>
-    <RouterLink to="/" class="pageNotFoundLink">点我退回首页</RouterLink>
-</div>
+<NotFoundPage v-if="wikiNotFound" />
 <div v-else class="wikiViewFrame">
     <div v-if="touristDenied && displayInfo" class="deniedBox">
         <h2>{{ displayInfo.Title }}</h2>
