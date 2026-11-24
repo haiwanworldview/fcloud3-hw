@@ -103,39 +103,39 @@ onUnmounted(()=>{
     <div v-if="loaded" class="notifs">
         <div v-for="n in notifs" class="n">
             <div v-if="n.Type == NotifType.CommentWiki">
-                <span class="s">{{ n.SName }}</span>
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 评论了你的词条
-                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 <span class="cmt">"{{ n.P2T }}"</span>
             </div>
             <div v-else-if="n.Type == NotifType.CommentWikiReply">
-                <span class="s">{{ n.SName }}</span>
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 回复了你在“
-                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 ”下的评论“
                 <span class="cmt">"{{ n.P2T }}"</span>
                 ”
             </div>
             <div v-else-if="n.Type == NotifType.WikiReport">
-                <span class="s">{{ n.SName }}</span>
-                举报了词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                举报了词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
                 <div class="report">举报内容：<span class="cmt">{{ n.P2T }}</span></div>
             </div>
             <div v-else-if="n.Type == NotifType.HighRiskAction" class="highRisk">
-                <span class="s">{{ n.SName }}</span>
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 <span class="hrAction">{{ n.P1T }}</span>
-                <span v-if="n.P2T" class="wikiTitle">“{{ n.P2T }}”</span>
+                <span v-if="n.P2T" class="wikiTitle">“{{ n.P2T }}”</span><span v-if="n.P2" class="idTag">（ID:{{ n.P2 }}）</span>
             </div>
             <div v-else-if="n.Type == NotifType.UserGroupInvite">
-                <span class="s">{{ n.SName }}</span>
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 邀请你加入“
-                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 ”用户组
             </div>
             <div v-else-if="n.Type == NotifType.GroupJoinRequest">
-                <span class="s">{{ n.SName }}</span>
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 申请加入“
-                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 ”用户组
                 <div v-if="n.CanAnswer" class="answerBar">
                     <button class="agreeBtn" @click="answerJoin(n, true)">同意</button>
@@ -144,7 +144,7 @@ onUnmounted(()=>{
                 <span v-else class="pendingHint">待组长审核</span>
             </div>
             <div v-else-if="n.Type == NotifType.MemberApply">
-                <span class="s">{{ n.SName }}</span>
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 申请成为会员
                 <div v-if="n.CanAnswer" class="answerBar">
                     <button class="agreeBtn" @click="answerMember(n, true)">同意</button>
@@ -154,7 +154,7 @@ onUnmounted(()=>{
             </div>
             <div v-else-if="n.Type == NotifType.GroupJoinResult">
                 你申请加入“
-                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span>
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 ”用户组的请求
                 <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
             </div>
@@ -209,6 +209,12 @@ onUnmounted(()=>{
 }
 .pendingHint{
     color: #b45309;
+}
+.idTag{
+    font-size: 12px;
+    color: #999;
+    margin-left: 3px;
+    font-weight: normal;
 }
 .report{
     margin-top: 4px;
