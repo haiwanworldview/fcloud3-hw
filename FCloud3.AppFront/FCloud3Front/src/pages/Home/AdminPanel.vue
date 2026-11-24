@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, IssueItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem } from '@/models/etc/adminPanel';
+import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
@@ -102,6 +103,47 @@ async function doQuery(){
     querying.value = false;
 }
 
+/** 限制登录 */
+const restrictionTarget = ref('');
+const restrictions = ref<LoginRestrictionItem[]>([]);
+const restrictionLoading = ref(false);
+const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
+async function loadRestrictions(){
+    restrictions.value = (await api.etc.security.listLoginRestrictions()) ?? [];
+}
+async function restrictLogin(){
+    const target = restrictionTarget.value.trim();
+    if(!target){
+        pop.value?.show('请输入目标用户ID或用户名','warning');
+        return;
+    }
+    if(!window.confirm(`确定限制用户“${target}”登录吗？限制后该用户会立即退出且无法登录。`))
+        return;
+    const verifyPwd = await highRisk.value?.requestPassword('限制用户登录');
+    if(!verifyPwd) return;
+    restrictionLoading.value = true;
+    const res = await api.etc.security.restrictLogin(target, verifyPwd);
+    restrictionLoading.value = false;
+    if(res){
+        restrictionTarget.value = '';
+        await loadRestrictions();
+        pop.value?.show(`已限制 ${res.Name}（ID:${res.Id}）登录`,'success');
+    }
+}
+async function unrestrictLogin(item:LoginRestrictionItem){
+    if(!window.confirm(`确定取消对 ${item.UserName}（ID:${item.UserId}）的限制登录吗？`))
+        return;
+    const verifyPwd = await highRisk.value?.requestPassword('取消限制登录');
+    if(!verifyPwd) return;
+    restrictionLoading.value = true;
+    const res = await api.etc.security.unrestrictLogin(String(item.UserId), verifyPwd);
+    restrictionLoading.value = false;
+    if(res){
+        await loadRestrictions();
+        pop.value?.show(`已取消 ${res.Name}（ID:${res.Id}）的限制登录`,'success');
+    }
+}
+
 /** 全部退出登录（仅超管） */
 const httpClient = injectHttp();
 const identityProvider = injectIdentityInfoProvider();
@@ -189,6 +231,7 @@ watch(isAdmin, (v)=>{
     if(v){
         loadSavedAnnouncement();
         loadIssues();
+        loadRestrictions();
     }
 }, {immediate:true})
 onUnmounted(()=>{
@@ -350,6 +393,28 @@ onUnmounted(()=>{
                 <div v-else class="issueEmpty">{{ issueLoading ? '加载中…' : '当前没有需要处理的问题' }}</div>
             </div>
 
+            <div v-if="isAdmin" class="card dangerCard">
+                <h2>限制登录</h2>
+                <p class="hint">限制指定用户登录。执行后该用户会立即退出，并且在取消限制前无法重新登录。属于高危操作，需要输入操作者密码确认。</p>
+                <div class="queryRow">
+                    <input v-model="restrictionTarget" placeholder="目标用户ID或用户名" @keyup.enter="restrictLogin"/>
+                    <button class="dangerBtn" :disabled="restrictionLoading" @click="restrictLogin">{{ restrictionLoading ? '处理中…' : '限制登录' }}</button>
+                </div>
+                <table v-if="restrictions.length" class="restrictionTable">
+                    <thead><tr><th>目标用户</th><th>用户ID</th><th>操作者</th><th>限制时间</th><th>操作</th></tr></thead>
+                    <tbody>
+                        <tr v-for="item in restrictions" :key="item.UserId">
+                            <td>{{ item.UserName }}</td>
+                            <td>{{ item.UserId }}</td>
+                            <td>{{ item.RestrictedByName }}（ID:{{ item.RestrictedBy }}）</td>
+                            <td>{{ item.RestrictedAt }}</td>
+                            <td><button @click="unrestrictLogin(item)">取消限制</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-else class="issueEmpty">当前没有被限制登录的用户</div>
+            </div>
+
             <div v-if="isSuperAdmin" class="card dangerCard">
                 <h2>全部退出登录</h2>
                 <p class="hint">让所有已登录用户立即失效并退回登录页。仅超级管理员可用，属于高危操作，需要输入密码确认。</p>
@@ -360,6 +425,7 @@ onUnmounted(()=>{
             </div>
         </template>
     </div>
+    <HighRiskPassword ref="highRisk"></HighRiskPassword>
 </template>
 
 <style scoped lang="scss">
@@ -606,6 +672,33 @@ h2{
 .dangerCard{
     border: 1px solid #fecaca;
     background-color: #fff7f7;
+}
+.restrictionTable{
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    font-size: 13px;
+    th{
+        background: #fef2f2;
+        color: #7f1d1d;
+        font-weight: 500;
+        padding: 8px;
+        border: 1px solid #fecaca;
+        text-align: left;
+    }
+    td{
+        border: 1px solid #fecaca;
+        padding: 8px;
+        word-break: break-all;
+    }
+    button{
+        padding: 3px 10px;
+        border: 1px solid #fca5a5;
+        background: white;
+        color: #b91c1c;
+        border-radius: 3px;
+        cursor: pointer;
+    }
 }
 .dangerBtn{
     background-color: #dc2626;

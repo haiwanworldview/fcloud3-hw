@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using FCloud3.App.Services.Utils;
 using FCloud3.Services.Identities;
+using FCloud3.Services.Etc;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 
@@ -35,6 +36,8 @@ namespace FCloud3.App.Controllers.Identities
             var u = _userService.TryMatchNamePwd(userName, password, out string? errmsg);
             if (u is null)
                 return this.ApiFailedResp(errmsg);
+            if (LoginRestrictionService.IsRestricted(u.Id))
+                return this.ApiFailedResp("该账号已被限制登录，请联系管理员");
 
             string domain = _config["Jwt:Domain"] ?? throw new Exception("未找到配置项Jwt:Domain");
             string secret = _config["Jwt:SecretKey"] ?? throw new Exception("未找到配置项Jwt:SecretKey");

@@ -29,6 +29,15 @@ namespace FCloud3.App.Services.Authentication
                     await context.Response.WriteAsync("{\"success\":false,\"code\":401,\"errmsg\":\"所有用户已退出登录，请重新登录\"}");
                     return;
                 }
+                var userIdClaim = context.User.Claims.FirstOrDefault(x => x.Type.Contains(Microsoft.IdentityModel.JsonWebTokens.JwtRegisteredClaimNames.NameId));
+                if (userIdClaim is not null && int.TryParse(userIdClaim.Value, out int userId)
+                    && LoginRestrictionService.IsTokenRevoked(userId, issuedAtMs))
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    context.Response.ContentType = "application/json; charset=utf-8";
+                    await context.Response.WriteAsync("{\"success\":false,\"code\":401,\"errmsg\":\"该账号已被限制登录，请联系管理员\"}");
+                    return;
+                }
             }
             await next(context);
         }

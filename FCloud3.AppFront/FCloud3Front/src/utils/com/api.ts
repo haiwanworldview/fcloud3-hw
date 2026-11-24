@@ -30,7 +30,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, IssueItem } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1400,6 +1400,36 @@ export class Api{
             },
         },
         security:{
+            listLoginRestrictions: async()=>{
+                const resp = await this.httpClient.request("/api/Security/ListLoginRestrictions", "get")
+                if(resp.success){
+                    return resp.data as LoginRestrictionItem[]
+                }
+            },
+            restrictLogin: async(target:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Security/RestrictLogin",
+                    "postForm",
+                    {target, verifyPwd},
+                    "已限制该用户登录",
+                    true
+                )
+                if(resp.success){
+                    return resp.data as {Id:number,Name:string}
+                }
+            },
+            unrestrictLogin: async(target:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Security/UnrestrictLogin",
+                    "postForm",
+                    {target, verifyPwd},
+                    "已取消限制登录",
+                    true
+                )
+                if(resp.success){
+                    return resp.data as {Id:number,Name:string}
+                }
+            },
             logoutAll: async(verifyPwd:string)=>{
                 const resp = await this.httpClient.request(
                     "/api/Security/LogoutAll",

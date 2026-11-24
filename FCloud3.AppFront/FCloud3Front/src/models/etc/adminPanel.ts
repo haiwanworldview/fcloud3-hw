@@ -82,3 +82,12 @@ export interface IssueItem{
     LastOperationTime:string
     UrlPathName:string
 }
+
+export interface LoginRestrictionItem{
+    UserId:number
+    UserName:string
+    RestrictedBy:number
+    RestrictedByName:string
+    RestrictedAt:string
+    Active:boolean
+}
