@@ -29,6 +29,7 @@ try
     builder.Services.AddFCloudServices(c);
     //添加app本身的功能，例如Controller
     builder.Services.AddAppServices(c);
+    builder.Services.AddHostedService<FCloud3.App.Services.WikiViolationAutoHideService>();
     //添加jwt鉴权(authentication)
     builder.Services.AddJwtAuthentication(c);
     //添加跨域配置
@@ -44,6 +45,7 @@ try
     //词条访问设置文件所在的基础目录（与 Data 目录同级）
     FCloud3.Services.Etc.WikiAccessSettingService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.SiteAnnouncementService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Wiki.WikiViolationService.BaseDir = app.Environment.ContentRootPath;
 
     //TransportPaint 素材/数据静态文件须在默认静态文件之前
     var tpOptions = app.Services.GetService<TransportPaintOptions>();

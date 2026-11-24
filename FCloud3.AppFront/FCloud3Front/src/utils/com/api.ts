@@ -12,6 +12,7 @@ import { FileDir } from "@/models/files/fileDir";
 import { QuickSearchResult } from '@/models/etc/quickSearch';
 import { UserGroup, UserGroupDetailResult, UserGroupListResult } from '@/models/identities/userGroup';
 import { WikiInDirLocationView, WikiItem } from '@/models/wiki/wikiItem';
+import type { WikiViolationView } from '@/models/wiki/wikiViolation';
 import { FreeTable, FreeTableMeta } from '@/models/table/freeTable';
 import { AuthGrant, AuthGrantOn, AuthGrantViewModel } from '@/models/identities/authGrant';
 import { WikiTemplate, WikiTemplateListItem, WikiTemplatePreviewResponse } from '@/models/wikiParsing/wikiTemplate';
@@ -1323,6 +1324,34 @@ export class Api{
                     "postForm",
                     {},
                     "已清除当前通知",
+                    true
+                )
+                return resp.success
+            },
+        },
+        wikiViolation:{
+            get: async(wikiId:number)=>{
+                const resp = await this.httpClient.request("/api/WikiViolation/Get", "get", {wikiId})
+                if(resp.success){
+                    return resp.data as WikiViolationView | null
+                }
+            },
+            set: async(wikiId:number, clause:string, description:string, hours:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/WikiViolation/Set",
+                    "postRaw",
+                    {WikiId:wikiId, Clause:clause, Description:description, Hours:hours},
+                    "违规提醒已发送",
+                    true
+                )
+                return resp.success
+            },
+            answer: async(notificationId:number, accept:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/WikiViolation/Answer",
+                    "postRaw",
+                    {NotificationId:notificationId, Accept:accept},
+                    accept ? "已消除违规" : "已退回重新更改",
                     true
                 )
                 return resp.success

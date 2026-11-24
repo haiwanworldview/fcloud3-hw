@@ -73,6 +73,12 @@ async function answerMember(n:NotifViewItem, accept:boolean){
         await reloadNotifs();
     }
 }
+async function answerViolation(n:NotifViewItem, accept:boolean){
+    const res = await api.etc.wikiViolation.answer(n.Id, accept);
+    if(res){
+        await reloadNotifs();
+    }
+}
 async function jumpToWiki(id:number){
     const info = await api.wiki.wikiItem.getInfoById(id);
     if(info){
@@ -123,9 +129,22 @@ onUnmounted(()=>{
             </div>
             <div v-else-if="n.Type == NotifType.WikiReminder">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
-                提醒你词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
-                存在违规
-                <div class="report">提醒内容：<span class="cmt">{{ n.P2T }}</span></div>
+                提醒：您的词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                已违规，{{ n.P2T }}
+            </div>
+            <div v-else-if="n.Type == NotifType.ViolationReview">
+                词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                已被修改，请确认违规是否已消除。
+                <div v-if="n.CanAnswer" class="answerBar">
+                    <button class="agreeBtn" @click="answerViolation(n, true)">消除</button>
+                    <button class="rejectBtn" @click="answerViolation(n, false)">退回重新更改</button>
+                </div>
+            </div>
+            <div v-else-if="n.Type == NotifType.ViolationResult">
+                你对词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                的违规整改
+                <span v-if="n.P2===1" class="agreeText">已消除</span>
+                <span v-else class="rejectText">已被退回，请继续修改</span>
             </div>
             <div v-else-if="n.Type == NotifType.HighRiskAction" class="highRisk">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>

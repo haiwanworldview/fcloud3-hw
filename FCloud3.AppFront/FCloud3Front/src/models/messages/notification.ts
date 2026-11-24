@@ -29,6 +29,8 @@ export enum NotifType
     MemberApplyResult = 24,
     WikiReport = 30,
     WikiReminder = 31,
+    ViolationReview = 32,
+    ViolationResult = 33,
     HighRiskAction = 40
 }
 

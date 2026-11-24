@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { WikiViolationView } from '@/models/wiki/wikiViolation';
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import { injectApi, injectIdentityInfoProvider, injectPop, injectWikiViewScrollMemory } from '@/provides';
 import { Api, fileDownloadLink } from '@/utils/com/api';
@@ -98,6 +99,7 @@ async function load(){
     if(data.value){
         setTitleTo(data.value.Title)
     }
+    await loadViolation();
 }
 
 const titles = useTemplateRef('titles')
@@ -477,28 +479,52 @@ async function submitReport(){
 // 词条违规提醒（管理/超管）
 const remindOpen = ref<boolean>(false)
 const remindWikiId = ref<number>(0)
-const remindContent = ref<string>("")
+const remindClause = ref<string>("")
+const remindDescription = ref<string>("")
+const remindHours = ref<number>(24)
 const remindSubmitting = ref<boolean>(false)
+const violation = ref<WikiViolationView | null>(null)
+
 function openReminder(){
     remindWikiId.value = displayInfo.value?.WikiId || 0
-    remindContent.value = ""
+    remindClause.value = ""
+    remindDescription.value = ""
+    remindHours.value = 24
     remindOpen.value = true
+}
+async function loadViolation(){
+    const id = displayInfo.value?.WikiId || 0
+    if(id <= 0){
+        violation.value = null
+        return
+    }
+    violation.value = await api.etc.wikiViolation.get(id) || null
 }
 async function submitReminder(){
     if(!remindWikiId.value){
         pop.value.show("词条ID无效", "failed")
         return
     }
-    if(!remindContent.value.trim()){
-        pop.value.show("请填写提醒内容", "failed")
+    const hours = Number(remindHours.value)
+    if(!remindDescription.value.trim()){
+        pop.value.show("请填写描述", "failed")
+        return
+    }
+    if(!Number.isInteger(hours) || hours < 1 || hours > 24){
+        pop.value.show("修改时限须为1到24小时", "failed")
         return
     }
     remindSubmitting.value = true
-    const ok = await api.etc.adminQuery.remindWiki(remindWikiId.value, remindContent.value.trim())
+    const ok = await api.etc.wikiViolation.set(
+        remindWikiId.value,
+        remindClause.value.trim(),
+        remindDescription.value.trim(),
+        hours
+    )
     remindSubmitting.value = false
     if(ok){
         remindOpen.value = false
-        remindContent.value = ""
+        await loadViolation()
     }
 }
 
@@ -604,6 +630,14 @@ onUnmounted(()=>{
         :class="{noCopy:data.OwnerId !== currentUser.Id && displayInfo.AllowCopy !== 1}" ref="wikiViewArea">
         <div class="invisible" v-html="styles"></div>
         <div class="invisible" ref="preScripts"></div>
+        <div v-if="violation && violation.HasViolation" class="violationBanner">
+            <div class="violationMain">
+                该词条已违规<span v-if="violation.Clause">，违反了“{{ violation.Clause }}”</span>，具体原因为“{{ violation.Description }}”，修改时限为{{ violation.Hours }}小时，请您尽快更改，超过时限未更改词条将被隐藏。
+            </div>
+            <div v-if="violation.Status==='review'" class="violationSub">词条已提交修改，等待管理员审核。</div>
+            <div v-else-if="violation.Status==='hidden'" class="violationSub">已超过修改时限，词条已被隐藏。</div>
+            <div class="violationDeadline">整改截止：{{ violation.Deadline }}<span v-if="violation.Status!=='hidden'">（剩余 {{ violation.RemainingHours }} 小时）</span></div>
+        </div>
         <div class="titleRow">
             <div class="titleActions">
                 <button v-if="currentUser.Type >= UserType.Member" class="reportBtn" @click="openReport">举报</button>
@@ -636,22 +670,30 @@ onUnmounted(()=>{
         </div>
         <div v-if="remindOpen" class="reportMask" @click.self="remindOpen=false">
             <div class="reportBox">
-                <h2>提醒词条</h2>
+                <h2>词条违规提醒</h2>
                 <div class="reportField">
                     <label>词条ID</label>
                     <input v-model.number="remindWikiId" type="number" readonly />
                 </div>
                 <div class="reportField">
-                    <label>提醒内容</label>
-                    <textarea v-model="remindContent" maxlength="256" rows="5"
-                        placeholder="请说明词条存在的违规问题，提醒所有者及时修改"></textarea>
-                    <div class="counter">{{ remindContent.length }}/256</div>
+                    <label>违反规则条款（选填）</label>
+                    <input v-model="remindClause" maxlength="100" placeholder="例如：第十条 禁止发布不实信息" />
+                </div>
+                <div class="reportField">
+                    <label>描述</label>
+                    <textarea v-model="remindDescription" maxlength="200" rows="4"
+                        placeholder="请说明具体的违规问题"></textarea>
+                    <div class="counter">{{ remindDescription.length }}/200</div>
+                </div>
+                <div class="reportField">
+                    <label>修改时限（小时，最多24小时）</label>
+                    <input v-model.number="remindHours" type="number" min="1" max="24" />
                 </div>
                 <div class="reportBtns">
                     <button class="remindOk" :disabled="remindSubmitting" @click="submitReminder">发送提醒</button>
                     <button class="cancel" @click="remindOpen=false">取消</button>
                 </div>
-                <div class="reportTip">发送后词条所有者与创建人会收到站内通知。</div>
+                <div class="reportTip">发送后词条拥有者会收到站内通知。</div>
             </div>
         </div>
         <PolysemySelector :description="displayInfo.Description" :items="displayInfo.PolysemyItems"></PolysemySelector>
@@ -1036,6 +1078,29 @@ onUnmounted(()=>{
         background-color: #fde68a;
         color: #92400e;
     }
+}
+.violationBanner{
+    margin: 10px auto 18px;
+    max-width: 860px;
+    padding: 12px 16px;
+    border: 1px solid #fca5a5;
+    background-color: #fef2f2;
+    border-radius: 8px;
+    color: #991b1b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+.violationMain{
+    font-weight: 600;
+}
+.violationSub{
+    margin-top: 6px;
+    color: #b91c1c;
+}
+.violationDeadline{
+    margin-top: 4px;
+    font-size: 13px;
+    color: #7f1d1d;
 }
 .titleActions{
     display: flex;

@@ -56,8 +56,6 @@ namespace FCloud3.Services.Messages
                     var reminderId = x.Param2;
                     var reminder = relatedComments.Find(c => c.Id == reminderId);
                     var reminderBrief = reminder?.Content ?? "";
-                    if (reminderBrief.Length > 50)
-                        reminderBrief = reminderBrief[..50] + "...";
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         wikiId, wikiTitle, reminderId, reminderBrief);
                 }
@@ -131,6 +129,21 @@ namespace FCloud3.Services.Messages
                     var accept = x.Param2 == 1;
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         0, "", x.Param2, accept ? "已同意" : "已拒绝");
+                }
+                if (x.Type == NotifType.ViolationReview)
+                {
+                    var wikiId = x.Param1;
+                    var wikiTitle = wikiItemRepo.CachedItemById(x.Param1)?.Title ?? "";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        wikiId, wikiTitle, 0, "", curType >= UserType.Admin);
+                }
+                if (x.Type == NotifType.ViolationResult)
+                {
+                    var wikiId = x.Param1;
+                    var wikiTitle = wikiItemRepo.CachedItemById(x.Param1)?.Title ?? "";
+                    var accepted = x.Param2 == 1;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        wikiId, wikiTitle, x.Param2, accepted ? "已消除" : "已退回重新更改");
                 }
                 if (x.Type == NotifType.HighRiskAction)
                 {
