@@ -32,7 +32,7 @@ function toggleFold(){
         <img src="/hw.png" alt="fcloudLogo" />
         <div class="logoText">
             <div class="logoText1">
-                海岏团队
+                海岏架空设计团队
             </div>
             <div class="logoText2">
                 Haiwan VSG
@@ -104,7 +104,7 @@ function toggleFold(){
         gap: 0px;
         color: gv.$slate-800;
         .logoText1{
-            font-size: 17px;
+            font-size: 12px;
             font-weight: 600;
         }
         .logoText2{
