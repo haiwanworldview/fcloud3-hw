@@ -31,7 +31,7 @@ function toggleFold(){
         <img src="/hw.png" alt="fcloudLogo" />
         <div class="logoText">
             <div class="logoText1">
-                海岏架空设计团队
+                海岏团队
             </div>
             <div class="logoText2">
                 Haiwan VSG
