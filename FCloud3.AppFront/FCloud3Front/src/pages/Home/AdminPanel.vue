@@ -474,7 +474,10 @@ onUnmounted(()=>{
                             </td>
                             <td>
                                 <div>{{ item.Detail }}</div>
-                                <div v-if="item.User" class="issueUser">相关用户：{{ item.User }}</div>
+                                <div v-if="item.Category==='hiddenComment' && item.HiddenById" class="issueUser">
+                                    隐藏操作者：{{ item.HiddenBy }}（用户ID:{{ item.HiddenById }}）
+                                </div>
+                                <div v-else-if="item.User" class="issueUser">相关用户：{{ item.User }}</div>
                             </td>
                             <td class="issueTime">{{ item.LastOperationTime }}</td>
                             <td class="issueOps">

@@ -91,6 +91,8 @@ export interface IssueItem{
     Content:string
     Detail:string
     User:string
+    HiddenBy:string
+    HiddenById:number
     Status:string
     LastOperationTime:string
     UrlPathName:string

@@ -27,6 +27,8 @@ namespace FCloud3.Services.Identities
             public string Content { get; set; } = "";
             public string Detail { get; set; } = "";
             public string User { get; set; } = "";
+            public string HiddenBy { get; set; } = "";
+            public int HiddenById { get; set; }
             public string Status { get; set; } = "";
             public string LastOperationTime { get; set; } = "";
             public string UrlPathName { get; set; } = "";
@@ -182,7 +184,8 @@ namespace FCloud3.Services.Identities
                     Title = wiki.Title ?? "",
                     Content = Trim(c.Content, 100),
                     Detail = "该评论已被隐藏，仅管理/超管可见",
-                    User = UserName(c.HiddenByUser),
+                    HiddenBy = UserName(c.HiddenByUser),
+                    HiddenById = c.HiddenByUser,
                     Status = "已隐藏",
                     LastOperationTime = c.Updated.ToString("yyyy-MM-dd HH:mm"),
                     UrlPathName = wiki.UrlPathName ?? ""
