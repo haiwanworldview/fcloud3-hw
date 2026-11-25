@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail } from '@/models/etc/adminPanel';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
@@ -66,22 +66,28 @@ async function clearAnnouncement(){
 }
 
 /** ID 查询 */
-const queryType = ref<'user'|'group'|'wiki'|'material'>('user');
+const queryType = ref<'user'|'group'|'wiki'|'material'|'file'>('user');
 const queryId = ref<string>('');
 const querying = ref(false);
 const userRes = ref<AdminUserDetail|null>(null);
 const groupRes = ref<AdminGroupDetail|null>(null);
 const wikiRes = ref<AdminWikiDetail|null>(null);
 const materialRes = ref<AdminMaterialDetail|null>(null);
+const fileRes = ref<AdminFileDetail|null>(null);
 function resetResult(){
     userRes.value = null;
     groupRes.value = null;
     wikiRes.value = null;
     materialRes.value = null;
+    fileRes.value = null;
 }
 function openMaterialFile(){
     if(materialRes.value?.Src)
         window.open(materialRes.value.Src, '_blank')
+}
+function openFile(){
+    if(fileRes.value?.Src)
+        window.open(fileRes.value.Src, '_blank')
 }
 async function doQuery(){
     const id = Number(queryId.value);
@@ -97,8 +103,10 @@ async function doQuery(){
         groupRes.value = (await api.etc.adminQuery.group(id)) ?? null;
     }else if(queryType.value === 'wiki'){
         wikiRes.value = (await api.etc.adminQuery.wiki(id)) ?? null;
-    }else{
+    }else if(queryType.value === 'material'){
         materialRes.value = (await api.etc.adminQuery.material(id)) ?? null;
+    }else{
+        fileRes.value = (await api.etc.adminQuery.file(id)) ?? null;
     }
     querying.value = false;
 }
@@ -329,6 +337,7 @@ onUnmounted(()=>{
                     <label><input type="radio" value="group" v-model="queryType" @change="resetResult"/> 用户组</label>
                     <label><input type="radio" value="wiki" v-model="queryType" @change="resetResult"/> 词条</label>
                     <label><input type="radio" value="material" v-model="queryType" @change="resetResult"/> 素材</label>
+                    <label><input type="radio" value="file" v-model="queryType" @change="resetResult"/> 文件</label>
                 </div>
                 <div class="queryRow">
                     <input v-model="queryId" type="number" min="1" placeholder="输入 ID" @keyup.enter="doQuery"/>
@@ -383,6 +392,17 @@ onUnmounted(()=>{
                     <tr><td>存储路径</td><td>{{ materialRes.StorePathName || '—' }}</td></tr>
                     <tr><td>状况</td><td>{{ materialRes.Status }}</td></tr>
                     <tr><td>操作</td><td><button v-if="materialRes.Src" @click="openMaterialFile">查看素材文件</button><span v-else>—</span></td></tr>
+                </tbody></table>
+
+                <table v-else-if="fileRes" class="resultTable"><tbody>
+                    <tr><td>文件名称</td><td>{{ fileRes.Name || '（无名称）' }}</td></tr>
+                    <tr><td>文件 ID</td><td>{{ fileRes.Id }}</td></tr>
+                    <tr><td>创建人</td><td>{{ fileRes.Creator }}</td></tr>
+                    <tr><td>创建时间</td><td>{{ fileRes.Created }}</td></tr>
+                    <tr><td>最后更新</td><td>{{ fileRes.Updated }}</td></tr>
+                    <tr><td>存储路径</td><td>{{ fileRes.StorePathName || '—' }}</td></tr>
+                    <tr><td>状况</td><td>{{ fileRes.Status }}</td></tr>
+                    <tr><td>操作</td><td><button v-if="fileRes.Src" @click="openFile">查看素材文件</button><span v-else>—</span></td></tr>
                 </tbody></table>
             </div>
 

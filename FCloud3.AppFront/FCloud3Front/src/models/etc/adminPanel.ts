@@ -61,11 +61,24 @@ export interface AdminMaterialDetail{
     Deleted:boolean
 }
 
+export interface AdminFileDetail{
+    Id:number
+    Name:string
+    Src:string
+    StorePathName:string
+    Creator:string
+    Created:string
+    Updated:string
+    Status:string
+    Deleted:boolean
+}
+
 export enum AdminQueryType{
     User = 'user',
     Group = 'group',
     Wiki = 'wiki',
-    Material = 'material'
+    Material = 'material',
+    File = 'file'
 }
 
 export interface IssueItem{

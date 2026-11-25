@@ -20,6 +20,7 @@ namespace FCloud3.Services.Identities
         UserToGroupRepo userToGroupRepo,
         WikiItemRepo wikiItemRepo,
         MaterialRepo materialRepo,
+        FileItemRepo fileItemRepo,
         IStorage storage,
         CommentRepo commentRepo,
         OpRecordRepo opRecordRepo,
@@ -179,6 +180,34 @@ namespace FCloud3.Services.Identities
             };
         }
 
+        public FileDetail? QueryFile(int id, out string? errmsg)
+        {
+            var f = fileItemRepo.All.FirstOrDefault(x => x.Id == id);
+            if (f is null)
+            {
+                errmsg = "找不到指定文件";
+                return null;
+            }
+            var creator = userRepo.All.FirstOrDefault(x => x.Id == f.CreatorUserId);
+            string creatorName = creator is null
+                ? "??"
+                : (creator.Deleted ? $"{creator.Name}（已注销）" : (creator.Name ?? "??"));
+            string src = string.IsNullOrWhiteSpace(f.StorePathName) ? "" : storage.FullUrl(f.StorePathName);
+            errmsg = null;
+            return new FileDetail()
+            {
+                Id = f.Id,
+                Name = f.DisplayName ?? "",
+                Src = src,
+                StorePathName = f.StorePathName ?? "",
+                Creator = creatorName,
+                Created = Time(f.Created),
+                Updated = Time(f.Updated),
+                Status = f.Deleted ? "已删除" : "正常",
+                Deleted = f.Deleted
+            };
+        }
+
         public WikiDetail? QueryWiki(int id, out string? errmsg)
         {
             var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == id);
@@ -258,6 +287,19 @@ namespace FCloud3.Services.Identities
             public int Id { get; set; }
             public string Name { get; set; } = "";
             public string Desc { get; set; } = "";
+            public string Src { get; set; } = "";
+            public string StorePathName { get; set; } = "";
+            public string Creator { get; set; } = "";
+            public string Created { get; set; } = "";
+            public string Updated { get; set; } = "";
+            public string Status { get; set; } = "";
+            public bool Deleted { get; set; }
+        }
+
+        public class FileDetail
+        {
+            public int Id { get; set; }
+            public string Name { get; set; } = "";
             public string Src { get; set; } = "";
             public string StorePathName { get; set; } = "";
             public string Creator { get; set; } = "";
