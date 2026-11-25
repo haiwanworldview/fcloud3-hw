@@ -72,9 +72,6 @@ namespace FCloud3.Services.Etc
                     TargetUserName = (targetUserName ?? "").Trim(),
                     Time = now.ToString("yyyy-MM-dd HH:mm:ss")
                 });
-                // 仅保留近一年记录，避免文件无限增长
-                var cutoff = now.AddDays(-365);
-                list.RemoveAll(x => DateTime.TryParse(x.Time, out var t) && t < cutoff);
                 Save();
             }
         }
