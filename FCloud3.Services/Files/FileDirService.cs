@@ -10,6 +10,7 @@ using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
 using FCloud3.Services.Identities;
+using FCloud3.Services.Etc;
 
 namespace FCloud3.Services.Files
 {
@@ -170,6 +171,9 @@ namespace FCloud3.Services.Files
             
 
                 var filesQ = _fileItemRepo.GetByDirId(getUsingId);
+                var hiddenFiles = ContentHiddenService.GetHiddenIds(ContentHiddenKind.FileItem);
+                if (hiddenFiles.Count > 0)
+                    filesQ = filesQ.Where(x => !hiddenFiles.Contains(x.Id));
                 filesQ = _fileItemRepo.IndexFilterOrder(filesQ, q, keyReplaceForFileItem);
                 contents.AddRange(filesQ.Select(x => 
                     new FileDirContentItem(x.Id, x.CreatorUserId, FileDirContentItemType.FileItem, x.Updated)).ToList());
@@ -242,10 +246,12 @@ namespace FCloud3.Services.Files
                 return null;
             }
 
+            var hiddenFileIds = ContentHiddenService.GetHiddenIds(ContentHiddenKind.FileItem);
             var homelessFiles =
                 from f in _fileItemRepo.Existing
                 where f.InDir == 0
                 where f.CreatorUserId == userId
+                where !hiddenFileIds.Contains(f.Id)
                 select f;
             static string keyReplaceForFileItem(string k)
             {

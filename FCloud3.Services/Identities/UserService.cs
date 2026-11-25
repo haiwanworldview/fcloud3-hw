@@ -327,6 +327,63 @@ namespace FCloud3.Services.Identities
             _repo.SetLastUpdateToNow();
         }
 
+        /// <summary>
+        /// 管理员按用户ID重置密码（格式校验与操作记录）
+        /// </summary>
+        public bool AdminSetPassword(int id, string? pwd, out string? errmsg)
+        {
+            pwd = (pwd ?? "").Trim();
+            if (!PwdRegex().IsMatch(pwd))
+            {
+                errmsg = PasswordRuleText;
+                return false;
+            }
+            var u = _repo.GetById(id);
+            if (u is null)
+            {
+                errmsg = "找不到指定用户";
+                return false;
+            }
+            return ResetPwd(id, pwd, out errmsg);
+        }
+
+        /// <summary>
+        /// 管理员按用户ID修改用户名
+        /// </summary>
+        public bool AdminRename(int id, string? name, out string? errmsg)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0)
+            {
+                errmsg = "用户名不能为空";
+                return false;
+            }
+            if (!UsernameRegex().IsMatch(name))
+            {
+                errmsg = UsernameRuleText;
+                return false;
+            }
+            var u = _repo.GetById(id);
+            if (u is null)
+            {
+                errmsg = "找不到指定用户";
+                return false;
+            }
+            if (u.Name == name)
+            {
+                errmsg = null;
+                return true;
+            }
+            string oldName = u.Name ?? "";
+            u.Name = name;
+            if (!_repo.TryUpdate(u, out errmsg))
+                return false;
+            _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, id, 0,
+                $"将用户名 {oldName} 改为 {name}");
+            errmsg = null;
+            return true;
+        }
+
         public bool SetUserType(int id, UserType targetType, UserType operatingUserType, out string? errmsg)
         {
             var u = _repo.GetById(id);

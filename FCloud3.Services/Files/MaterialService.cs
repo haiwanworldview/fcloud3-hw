@@ -3,6 +3,7 @@ using FCloud3.Repos.Etc.Index;
 using FCloud3.Repos.Files;
 using FCloud3.Services.Files.Storage.Abstractions;
 using FCloud3.Services.Wiki;
+using FCloud3.Services.Etc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Processing;
 
@@ -19,6 +20,9 @@ namespace FCloud3.Services.Files
         {
             bool anySearch = q.Search is { } && q.Search.Count > 0;
             IQueryable<Material> from = anySearch ? materialRepo.Existing : materialRepo.ExistingExceptHidden;
+            var hiddenIds = ContentHiddenService.GetHiddenIds(ContentHiddenKind.Material);
+            if (hiddenIds.Count > 0)
+                from = from.Where(x => !hiddenIds.Contains(x.Id));
             if (onlyMine)
             {
                 var userId = userIdProvider.Get();

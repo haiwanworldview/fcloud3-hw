@@ -74,6 +74,13 @@ const groupRes = ref<AdminGroupDetail|null>(null);
 const wikiRes = ref<AdminWikiDetail|null>(null);
 const materialRes = ref<AdminMaterialDetail|null>(null);
 const fileRes = ref<AdminFileDetail|null>(null);
+const userNewName = ref('');
+const userNewPwd = ref('');
+const userNewType = ref(1);
+const wikiNewTitle = ref('');
+const wikiNewUrl = ref('');
+const wikiRemindContent = ref('');
+const adminActing = ref(false);
 function resetResult(){
     userRes.value = null;
     groupRes.value = null;
@@ -99,10 +106,20 @@ async function doQuery(){
     querying.value = true;
     if(queryType.value === 'user'){
         userRes.value = (await api.etc.adminQuery.user(id)) ?? null;
+        if(userRes.value){
+            userNewName.value = userRes.value.RawName;
+            userNewType.value = userRes.value.Type;
+            userNewPwd.value = '';
+        }
     }else if(queryType.value === 'group'){
         groupRes.value = (await api.etc.adminQuery.group(id)) ?? null;
     }else if(queryType.value === 'wiki'){
         wikiRes.value = (await api.etc.adminQuery.wiki(id)) ?? null;
+        if(wikiRes.value){
+            wikiNewTitle.value = wikiRes.value.Title;
+            wikiNewUrl.value = wikiRes.value.UrlPathName;
+            wikiRemindContent.value = '';
+        }
     }else if(queryType.value === 'material'){
         materialRes.value = (await api.etc.adminQuery.material(id)) ?? null;
     }else{
@@ -169,6 +186,136 @@ const restrictionTarget = ref('');
 const restrictions = ref<LoginRestrictionItem[]>([]);
 const restrictionLoading = ref(false);
 const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
+async function getAdminPwd(action:string){
+    return await highRisk.value?.requestPassword(action);
+}
+async function reloadQuery(){
+    if(userRes.value || wikiRes.value || materialRes.value || fileRes.value)
+        await doQuery();
+}
+async function changeUserName(){
+    if(!userRes.value) return;
+    const name = userNewName.value.trim();
+    if(!name){ pop.value?.show('请输入新用户名','warning'); return }
+    if(name === userRes.value.RawName){ pop.value?.show('用户名没有变化','warning'); return }
+    if(!window.confirm(`确定将用户 ${userRes.value.Name}（ID:${userRes.value.Id}）的用户名改为“${name}”吗？`)) return;
+    const pwd = await getAdminPwd('修改用户名');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.renameUser(userRes.value.Id, name, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function changeUserPwd(){
+    if(!userRes.value) return;
+    if(!userNewPwd.value){ pop.value?.show('请输入新密码','warning'); return }
+    if(!window.confirm(`确定重置用户 ${userRes.value.Name}（ID:${userRes.value.Id}）的密码吗？`)) return;
+    const pwd = await getAdminPwd('重置用户密码');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.resetUserPwd(userRes.value.Id, userNewPwd.value, pwd))
+        userNewPwd.value = '';
+    adminActing.value = false;
+}
+async function changeUserType(){
+    if(!userRes.value) return;
+    if(userNewType.value === userRes.value.Type){ pop.value?.show('用户等级没有变化','warning'); return }
+    const typeText = ({0:'游客',1:'会员',8:'管理',9:'超管'} as Record<number,string>)[userNewType.value] || String(userNewType.value)
+    if(!window.confirm(`确定将用户 ${userRes.value.Name}（ID:${userRes.value.Id}）的等级改为“${typeText}”吗？`)) return;
+    const pwd = await getAdminPwd('修改用户等级');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.setUserType(userRes.value.Id, userNewType.value, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function toggleWikiSealed(){
+    if(!wikiRes.value) return;
+    const target = !wikiRes.value.Sealed;
+    if(!window.confirm(`确定${target?'隐藏':'解除隐藏'}词条“${wikiRes.value.Title}（ID:${wikiRes.value.Id}）”吗？`)) return;
+    const pwd = await getAdminPwd(target?'隐藏词条':'解除隐藏词条');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.setWikiSealed(wikiRes.value.Id, target, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function changeWikiTitle(){
+    if(!wikiRes.value) return;
+    const title = wikiNewTitle.value.trim();
+    if(!title){ pop.value?.show('请输入新词条名称','warning'); return }
+    if(title === wikiRes.value.Title){ pop.value?.show('词条名称没有变化','warning'); return }
+    if(!window.confirm(`确定将词条“${wikiRes.value.Title}（ID:${wikiRes.value.Id}）”改名为“${title}”吗？`)) return;
+    const pwd = await getAdminPwd('修改词条名称');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.renameWiki(wikiRes.value.Id, title, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function changeWikiUrl(){
+    if(!wikiRes.value) return;
+    const url = wikiNewUrl.value.trim();
+    if(!url){ pop.value?.show('请输入新词条链接','warning'); return }
+    if(url === wikiRes.value.UrlPathName){ pop.value?.show('词条链接没有变化','warning'); return }
+    if(!window.confirm(`确定将词条“${wikiRes.value.Title}（ID:${wikiRes.value.Id}）”的链接由“${wikiRes.value.UrlPathName}”改为“${url}”吗？`)) return;
+    const pwd = await getAdminPwd('修改词条链接');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.setWikiUrlPath(wikiRes.value.Id, url, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function sendWikiReminder(){
+    if(!wikiRes.value) return;
+    const content = wikiRemindContent.value.trim();
+    if(!content){ pop.value?.show('请输入提醒内容','warning'); return }
+    if(!window.confirm(`确定向词条“${wikiRes.value.Title}（ID:${wikiRes.value.Id}）”的拥有者发送提醒吗？`)) return;
+    if(await api.etc.adminQuery.remindWiki(wikiRes.value.Id, content))
+        wikiRemindContent.value = '';
+}
+async function toggleMaterialHidden(){
+    if(!materialRes.value) return;
+    const target = !materialRes.value.Hidden;
+    if(!window.confirm(`确定${target?'隐藏':'取消隐藏'}素材“${materialRes.value.Name}（ID:${materialRes.value.Id}）”吗？`)) return;
+    const pwd = await getAdminPwd(target?'隐藏素材':'取消隐藏素材');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.setMaterialHidden(materialRes.value.Id, target, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function removeMaterial(){
+    if(!materialRes.value) return;
+    if(!window.confirm(`确定永久删除素材“${materialRes.value.Name}（ID:${materialRes.value.Id}）”吗？\n存储文件也会被删除，此操作不可恢复。`)) return;
+    const pwd = await getAdminPwd('删除素材');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.deleteMaterial(materialRes.value.Id, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function toggleFileHidden(){
+    if(!fileRes.value) return;
+    const target = !fileRes.value.Hidden;
+    if(!window.confirm(`确定${target?'隐藏':'取消隐藏'}文件“${fileRes.value.Name}（ID:${fileRes.value.Id}）”吗？`)) return;
+    const pwd = await getAdminPwd(target?'隐藏文件':'取消隐藏文件');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.setFileHidden(fileRes.value.Id, target, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
+async function removeFile(){
+    if(!fileRes.value) return;
+    if(!window.confirm(`确定永久删除文件“${fileRes.value.Name}（ID:${fileRes.value.Id}）”吗？\n存储文件也会被删除，此操作不可恢复。`)) return;
+    const pwd = await getAdminPwd('删除文件');
+    if(!pwd) return;
+    adminActing.value = true;
+    if(await api.etc.adminQuery.deleteFile(fileRes.value.Id, pwd))
+        await reloadQuery();
+    adminActing.value = false;
+}
 async function loadRestrictions(){
     restrictions.value = (await api.etc.security.listLoginRestrictions()) ?? [];
 }
@@ -412,6 +559,82 @@ onUnmounted(()=>{
                     <tr><td>状况</td><td>{{ fileRes.Status }}</td></tr>
                     <tr><td>操作</td><td><button v-if="fileRes.Src" @click="openFile">查看素材文件</button><span v-else>—</span></td></tr>
                 </tbody></table>
+
+                <div v-if="userRes" class="adminOpsPanel">
+                    <h3>用户管理操作</h3>
+                    <div v-if="userRes.Deleted" class="issueEmpty">该账号已注销，不能执行管理操作</div>
+                    <template v-else>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改用户名</span>
+                            <input v-model="userNewName" placeholder="新用户名"/>
+                            <button :disabled="adminActing" @click="changeUserName">保存用户名</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改密码</span>
+                            <input type="password" v-model="userNewPwd" placeholder="新密码：字母开头，6~18位"/>
+                            <button :disabled="adminActing" @click="changeUserPwd">重置密码</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改等级</span>
+                            <select v-model.number="userNewType">
+                                <option value="0">游客</option>
+                                <option value="1">会员</option>
+                                <option value="8">管理</option>
+                                <option value="9">超管</option>
+                            </select>
+                            <button :disabled="adminActing" @click="changeUserType">保存等级</button>
+                        </div>
+                    </template>
+                </div>
+
+                <div v-if="wikiRes" class="adminOpsPanel">
+                    <h3>词条管理操作</h3>
+                    <div v-if="wikiRes.Deleted" class="issueEmpty">该词条已删除，不能执行管理操作</div>
+                    <template v-else>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">隐藏状态</span>
+                            <span class="adminOpsStatus">当前：{{ wikiRes.Status }}</span>
+                            <button class="dangerBtn" :disabled="adminActing" @click="toggleWikiSealed">{{ wikiRes.Sealed ? '解除隐藏词条' : '隐藏词条' }}</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">提醒词条</span>
+                            <input v-model="wikiRemindContent" placeholder="提醒内容（发送给词条拥有者）"/>
+                            <button :disabled="adminActing" @click="sendWikiReminder">提醒词条</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改词条名</span>
+                            <input v-model="wikiNewTitle" placeholder="新词条名称"/>
+                            <button :disabled="adminActing" @click="changeWikiTitle">保存词条名</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改词条链接</span>
+                            <input v-model="wikiNewUrl" placeholder="新链接路径"/>
+                            <button :disabled="adminActing" @click="changeWikiUrl">保存链接</button>
+                        </div>
+                    </template>
+                </div>
+
+                <div v-if="materialRes" class="adminOpsPanel">
+                    <h3>素材管理操作</h3>
+                    <div v-if="materialRes.Deleted" class="issueEmpty">该素材已删除，不能执行管理操作</div>
+                    <div v-else class="adminOpsRow">
+                        <span class="adminOpsLabel">隐藏状态</span>
+                        <span class="adminOpsStatus">当前：{{ materialRes.Status }}</span>
+                        <button :disabled="adminActing" @click="toggleMaterialHidden">{{ materialRes.Hidden ? '取消隐藏素材' : '隐藏素材' }}</button>
+                        <button class="dangerBtn" :disabled="adminActing" @click="removeMaterial">删除素材</button>
+                    </div>
+                </div>
+
+                <div v-if="fileRes" class="adminOpsPanel">
+                    <h3>文件管理操作</h3>
+                    <div v-if="fileRes.Deleted" class="issueEmpty">该文件已删除，不能执行管理操作</div>
+                    <div v-else class="adminOpsRow">
+                        <span class="adminOpsLabel">隐藏状态</span>
+                        <span class="adminOpsStatus">当前：{{ fileRes.Status }}</span>
+                        <button :disabled="adminActing" @click="toggleFileHidden">{{ fileRes.Hidden ? '取消隐藏文件' : '隐藏文件' }}</button>
+                        <button class="dangerBtn" :disabled="adminActing" @click="removeFile">删除文件</button>
+                    </div>
+                </div>
             </div>
 
             <div class="card">
@@ -675,6 +898,41 @@ h2{
         width: 160px;
         padding: 6px 8px;
     }
+}
+.adminOpsPanel{
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed #d8dbe0;
+    h3{
+        font-size: 15px;
+        margin: 0 0 10px;
+        color: #333;
+    }
+}
+.adminOpsRow{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 9px;
+    flex-wrap: wrap;
+    input{
+        width: 260px;
+        padding: 6px 8px;
+    }
+    select{
+        padding: 6px 8px;
+    }
+}
+.adminOpsLabel{
+    width: 96px;
+    color: #555;
+    font-size: 13px;
+    flex: none;
+}
+.adminOpsStatus{
+    color: #666;
+    font-size: 13px;
+    min-width: 100px;
 }
 .resultTable{
     width: 100%;

@@ -8,6 +8,8 @@ using FCloud3.Repos.Files;
 using FCloud3.Services.Files.Storage.Abstractions;
 using FCloud3.Services.Etc;
 using FCloud3.Services.Messages;
+using FCloud3.Services.Files;
+using FCloud3.Services.Wiki;
 
 namespace FCloud3.Services.Identities
 {
@@ -21,6 +23,10 @@ namespace FCloud3.Services.Identities
         WikiItemRepo wikiItemRepo,
         MaterialRepo materialRepo,
         FileItemRepo fileItemRepo,
+        UserService userService,
+        WikiItemService wikiItemService,
+        MaterialService materialService,
+        FileItemService fileItemService,
         IStorage storage,
         CommentRepo commentRepo,
         OpRecordRepo opRecordRepo,
@@ -68,6 +74,7 @@ namespace FCloud3.Services.Identities
                 Id = u.Id,
                 Name = u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? ""),
                 RawName = u.Name ?? "",
+                Type = (int)u.Type,
                 Level = level,
                 LastOperation = lastOp?.Content ?? "",
                 LastOperationTime = Time(lastOp?.Created ?? u.Updated),
@@ -175,7 +182,8 @@ namespace FCloud3.Services.Identities
                 Creator = creatorName,
                 Created = Time(m.Created),
                 Updated = Time(m.Updated),
-                Status = m.Deleted ? "已删除" : "正常",
+                Hidden = ContentHiddenService.IsHidden(ContentHiddenKind.Material, m.Id),
+                Status = m.Deleted ? "已删除" : (ContentHiddenService.IsHidden(ContentHiddenKind.Material, m.Id) ? "已隐藏" : "正常"),
                 Deleted = m.Deleted
             };
         }
@@ -203,9 +211,130 @@ namespace FCloud3.Services.Identities
                 Creator = creatorName,
                 Created = Time(f.Created),
                 Updated = Time(f.Updated),
-                Status = f.Deleted ? "已删除" : "正常",
+                Hidden = ContentHiddenService.IsHidden(ContentHiddenKind.FileItem, f.Id),
+                Status = f.Deleted ? "已删除" : (ContentHiddenService.IsHidden(ContentHiddenKind.FileItem, f.Id) ? "已隐藏" : "正常"),
                 Deleted = f.Deleted
             };
+        }
+
+        public bool AdminResetUserPwd(int id, string? pwd, out string? errmsg)
+            => userService.AdminSetPassword(id, pwd, out errmsg);
+
+        public bool AdminRenameUser(int id, string? name, out string? errmsg)
+            => userService.AdminRename(id, name, out errmsg);
+
+        public bool AdminSetUserType(int id, UserType type, UserType operatorType, out string? errmsg)
+            => userService.SetUserType(id, type, operatorType, out errmsg);
+
+        public bool AdminSetWikiSealed(int id, bool sealedFlag, out string? errmsg)
+            => wikiItemService.SetSealed(id, sealedFlag, out errmsg);
+
+        public bool AdminSetWikiTitle(int id, string? title, out string? errmsg)
+        {
+            var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == id);
+            if (w is null)
+            {
+                errmsg = "找不到指定词条";
+                return false;
+            }
+            title = (title ?? "").Trim();
+            if (title.Length == 0)
+            {
+                errmsg = "词条名称不能为空";
+                return false;
+            }
+            if (title.Length > WikiItem.titleMaxLength)
+            {
+                errmsg = $"词条名称最多{WikiItem.titleMaxLength}字";
+                return false;
+            }
+            if (title == w.Title)
+            {
+                errmsg = null;
+                return true;
+            }
+            return wikiItemService.EditInfo(id, title, w.Description, w.UrlPathName,
+                w.AllowCopy, w.CoverFileId, out errmsg);
+        }
+
+        public bool AdminSetWikiUrlPath(int id, string? urlPathName, out string? errmsg)
+        {
+            var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == id);
+            if (w is null)
+            {
+                errmsg = "找不到指定词条";
+                return false;
+            }
+            urlPathName = (urlPathName ?? "").Trim();
+            if (urlPathName.Length == 0)
+            {
+                errmsg = "词条链接不能为空";
+                return false;
+            }
+            if (urlPathName.Length > WikiItem.urlPathNameMaxLength)
+            {
+                errmsg = $"词条链接最多{WikiItem.urlPathNameMaxLength}字符";
+                return false;
+            }
+            if (urlPathName == w.UrlPathName)
+            {
+                errmsg = null;
+                return true;
+            }
+            return wikiItemService.EditInfo(id, w.Title, w.Description, urlPathName,
+                w.AllowCopy, w.CoverFileId, out errmsg);
+        }
+
+        public bool AdminSetMaterialHidden(int id, bool hidden, out string? errmsg)
+        {
+            var m = materialRepo.All.FirstOrDefault(x => x.Id == id);
+            if (m is null)
+            {
+                errmsg = "找不到指定素材";
+                return false;
+            }
+            if (m.Deleted)
+            {
+                errmsg = "已删除的素材不能设置隐藏";
+                return false;
+            }
+            ContentHiddenService.SetHidden(ContentHiddenKind.Material, id, hidden);
+            errmsg = null;
+            return true;
+        }
+
+        public bool AdminDeleteMaterial(int id, out string? errmsg)
+        {
+            if (!materialService.Delete(id, out errmsg))
+                return false;
+            ContentHiddenService.SetHidden(ContentHiddenKind.Material, id, false);
+            return true;
+        }
+
+        public bool AdminSetFileHidden(int id, bool hidden, out string? errmsg)
+        {
+            var f = fileItemRepo.All.FirstOrDefault(x => x.Id == id);
+            if (f is null)
+            {
+                errmsg = "找不到指定文件";
+                return false;
+            }
+            if (f.Deleted)
+            {
+                errmsg = "已删除的文件不能设置隐藏";
+                return false;
+            }
+            ContentHiddenService.SetHidden(ContentHiddenKind.FileItem, id, hidden);
+            errmsg = null;
+            return true;
+        }
+
+        public bool AdminDeleteFile(int id, out string? errmsg)
+        {
+            if (!fileItemService.Delete(id, out errmsg))
+                return false;
+            ContentHiddenService.SetHidden(ContentHiddenKind.FileItem, id, false);
+            return true;
         }
 
         public WikiDetail? QueryWiki(int id, out string? errmsg)
@@ -250,6 +379,8 @@ namespace FCloud3.Services.Identities
                 LastActive = Time(w.LastActive),
                 ReportCount = reportCount,
                 Status = status,
+                Hidden = w.Hidden,
+                Sealed = w.Sealed,
                 Deleted = w.Deleted
             };
         }
@@ -259,6 +390,7 @@ namespace FCloud3.Services.Identities
             public int Id { get; set; }
             public string Name { get; set; } = "";
             public string RawName { get; set; } = "";
+            public int Type { get; set; }
             public string Level { get; set; } = "";
             public string LastOperation { get; set; } = "";
             public string LastOperationTime { get; set; } = "";
@@ -293,6 +425,7 @@ namespace FCloud3.Services.Identities
             public string Created { get; set; } = "";
             public string Updated { get; set; } = "";
             public string Status { get; set; } = "";
+            public bool Hidden { get; set; }
             public bool Deleted { get; set; }
         }
 
@@ -306,6 +439,7 @@ namespace FCloud3.Services.Identities
             public string Created { get; set; } = "";
             public string Updated { get; set; } = "";
             public string Status { get; set; } = "";
+            public bool Hidden { get; set; }
             public bool Deleted { get; set; }
         }
 
@@ -321,6 +455,8 @@ namespace FCloud3.Services.Identities
             public string LastActive { get; set; } = "";
             public int ReportCount { get; set; }
             public string Status { get; set; } = "";
+            public bool Hidden { get; set; }
+            public bool Sealed { get; set; }
             public bool Deleted { get; set; }
         }
     }

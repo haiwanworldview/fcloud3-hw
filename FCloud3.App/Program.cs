@@ -48,6 +48,7 @@ try
     FCloud3.Services.Etc.GlobalLogoutService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.LoginRestrictionService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.SecurityActionLogService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Etc.ContentHiddenService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Wiki.WikiViolationService.BaseDir = app.Environment.ContentRootPath;
 
     //TransportPaint 素材/数据静态文件须在默认静态文件之前

@@ -1472,6 +1472,46 @@ export class Api{
                     return resp.data as AdminFileDetail
                 }
             },
+            resetUserPwd: async(id:number, pwd:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/ResetUserPwd", "postForm", {id, pwd, verifyPwd}, "密码已重置", true)
+                return resp.success
+            },
+            renameUser: async(id:number, name:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/RenameUser", "postForm", {id, name, verifyPwd}, "用户名已修改", true)
+                return resp.success
+            },
+            setUserType: async(id:number, type:number, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/SetUserType", "postForm", {id, type, verifyPwd}, "用户等级已修改", true)
+                return resp.success
+            },
+            setWikiSealed: async(id:number, sealedFlag:boolean, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/SetWikiSealed", "postForm", {id, sealedFlag, verifyPwd}, sealedFlag ? "词条已隐藏" : "词条已解除隐藏", true)
+                return resp.success
+            },
+            renameWiki: async(id:number, title:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/RenameWiki", "postForm", {id, title, verifyPwd}, "词条名称已修改", true)
+                return resp.success
+            },
+            setWikiUrlPath: async(id:number, urlPathName:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/SetWikiUrlPath", "postForm", {id, urlPathName, verifyPwd}, "词条链接已修改", true)
+                return resp.success
+            },
+            setMaterialHidden: async(id:number, hidden:boolean, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/SetMaterialHidden", "postForm", {id, hidden, verifyPwd}, hidden ? "素材已隐藏" : "素材已取消隐藏", true)
+                return resp.success
+            },
+            deleteMaterial: async(id:number, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/DeleteMaterial", "postForm", {id, verifyPwd}, "素材已删除", true)
+                return resp.success
+            },
+            setFileHidden: async(id:number, hidden:boolean, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/SetFileHidden", "postForm", {id, hidden, verifyPwd}, hidden ? "文件已隐藏" : "文件已取消隐藏", true)
+                return resp.success
+            },
+            deleteFile: async(id:number, verifyPwd:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/DeleteFile", "postForm", {id, verifyPwd}, "文件已删除", true)
+                return resp.success
+            },
             dailyLog: async(date:string)=>{
                 const resp = await this.httpClient.request("/api/AdminQuery/DailyLog", "get", {date})
                 if(resp.success){

@@ -12,6 +12,7 @@ export interface AdminUserDetail{
     Id:number
     Name:string
     RawName:string
+    Type:number
     Level:string
     LastOperation:string
     LastOperationTime:string
@@ -45,6 +46,8 @@ export interface AdminWikiDetail{
     LastActive:string
     ReportCount:number
     Status:string
+    Hidden:boolean
+    Sealed:boolean
     Deleted:boolean
 }
 
@@ -58,6 +61,7 @@ export interface AdminMaterialDetail{
     Created:string
     Updated:string
     Status:string
+    Hidden:boolean
     Deleted:boolean
 }
 
@@ -70,6 +74,7 @@ export interface AdminFileDetail{
     Created:string
     Updated:string
     Status:string
+    Hidden:boolean
     Deleted:boolean
 }
 
