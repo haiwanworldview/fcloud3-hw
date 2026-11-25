@@ -410,7 +410,7 @@ onUnmounted(()=>{
                         <tbody>
                             <tr v-for="(item, idx) in filteredDailyLogs" :key="idx">
                                 <td class="dailyLogTime">{{ item.Time }}</td>
-                                <td>{{ item.UserName }}<div class="dailyLogUid">ID:{{ item.UserId }}</div></td>
+                                <td>{{ item.UserName }}<div class="dailyLogUid">用户ID:{{ item.UserId }}</div></td>
                                 <td><span class="issueTag">{{ item.CategoryText }}</span></td>
                                 <td>{{ item.Action }}</td>
                                 <td>{{ item.Target }}</td>

@@ -37,20 +37,20 @@ namespace FCloud3.Services.Identities
             if (uid == 0) return "系统";
             if (uid < 0) return "未知用户";
             var u = userRepo.All.FirstOrDefault(x => x.Id == uid);
-            if (u is null) return $"ID:{uid}";
-            return u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? $"ID:{uid}");
+            if (u is null) return $"用户ID:{uid}";
+            return u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? $"用户ID:{uid}");
         }
 
         private string WikiTitle(int wikiId)
         {
             var w = wikiItemRepo.All.FirstOrDefault(x => x.Id == wikiId);
-            return w is null ? $"词条ID:{wikiId}" : $"{w.Title}（ID:{wikiId}）";
+            return w is null ? $"词条ID:{wikiId}" : $"{w.Title}（词条ID:{wikiId}）";
         }
 
         private string GroupName(int groupId)
         {
             var g = userGroupRepo.All.FirstOrDefault(x => x.Id == groupId);
-            return g is null ? $"用户组ID:{groupId}" : $"{g.Name}（ID:{groupId}）";
+            return g is null ? $"用户组ID:{groupId}" : $"{g.Name}（用户组ID:{groupId}）";
         }
 
         private static string OpTypeText(OpRecordOpType t) => t switch
@@ -92,8 +92,12 @@ namespace FCloud3.Services.Identities
                     OpRecordTargetType.WikiItem => WikiTitle(op.ObjA),
                     OpRecordTargetType.WikiPara => WikiTitle(op.ObjA),
                     OpRecordTargetType.UserGroup => GroupName(op.ObjA),
-                    OpRecordTargetType.User => UserName(op.ObjA),
-                    _ => $"ID:{op.ObjA}"
+                    OpRecordTargetType.User => $"用户：{UserName(op.ObjA)}（用户ID:{op.ObjA}）",
+                    OpRecordTargetType.FileDir => $"文件目录ID:{op.ObjA}",
+                    OpRecordTargetType.FileItem => $"文件ID:{op.ObjA}",
+                    OpRecordTargetType.TextSection => $"文本段ID:{op.ObjA}",
+                    OpRecordTargetType.FreeTable => $"自由表格ID:{op.ObjA}",
+                    _ => $"对象ID:{op.ObjA}"
                 };
                 items.Add(new LogItem
                 {
@@ -164,11 +168,11 @@ namespace FCloud3.Services.Identities
                     Time = u.Created.ToString("HH:mm:ss"),
                     SortKey = u.Created.Ticks,
                     UserId = u.Id,
-                    UserName = u.Name ?? $"ID:{u.Id}",
+                    UserName = u.Name ?? $"用户ID:{u.Id}",
                     Category = "user",
                     CategoryText = "账号",
                     Action = "注册账号",
-                    Target = $"{u.Name}（ID:{u.Id}）",
+                    Target = $"{u.Name}（用户ID:{u.Id}）",
                     Detail = $"等级：{UserTypes.Readable(u.Type)}" + (u.Deleted ? "，已注销" : "")
                 });
             }
@@ -190,7 +194,7 @@ namespace FCloud3.Services.Identities
                     Category = "material",
                     CategoryText = "素材",
                     Action = createdToday ? "上传素材" : "修改素材",
-                    Target = $"{m.Name}（ID:{m.Id}）",
+                    Target = $"{m.Name}（素材ID:{m.Id}）",
                     Detail = (m.Desc ?? "") + (m.Deleted ? "（素材已删除）" : "")
                 });
             }
@@ -210,8 +214,8 @@ namespace FCloud3.Services.Identities
                     Category = "group",
                     CategoryText = "用户组",
                     Action = "创建用户组",
-                    Target = $"{g.Name}（ID:{g.Id}）",
-                    Detail = $"组长：{UserName(g.OwnerUserId)}"
+                    Target = $"{g.Name}（用户组ID:{g.Id}）",
+                    Detail = $"组长：{UserName(g.OwnerUserId)}（用户ID:{g.OwnerUserId}）"
                 });
             }
             var joins = userToGroupRepo.All
@@ -229,7 +233,7 @@ namespace FCloud3.Services.Identities
                     CategoryText = "用户组",
                     Action = j.Type == UserToGroupType.Member ? "成员加入用户组" : "邀请用户加入用户组",
                     Target = GroupName(j.GroupId),
-                    Detail = j.Type == UserToGroupType.Member ? UserName(j.UserId) : $"受邀用户：{UserName(j.UserId)}"
+                    Detail = j.Type == UserToGroupType.Member ? $"成员：{UserName(j.UserId)}（用户ID:{j.UserId}）" : $"受邀用户：{UserName(j.UserId)}（用户ID:{j.UserId}）"
                 });
             }
 
