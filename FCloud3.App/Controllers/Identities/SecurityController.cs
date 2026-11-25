@@ -16,6 +16,7 @@ namespace FCloud3.App.Controllers.Identities
         public IActionResult LogoutAll()
         {
             GlobalLogoutService.LogoutAll();
+            SecurityActionLogService.RecordLogoutAll(userInfo.Id, userInfo.Name);
             return this.ApiResp();
         }
 
@@ -38,6 +39,7 @@ namespace FCloud3.App.Controllers.Identities
                 return this.ApiFailedResp("不能限制当前登录账号");
             if (!LoginRestrictionService.Restrict(user.Id, user.Name ?? "", userInfo.Id, userInfo.Name, out errmsg))
                 return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordRestrict(userInfo.Id, userInfo.Name, user.Id, user.Name);
             return this.ApiResp(new { user.Id, user.Name });
         }
 
@@ -51,6 +53,7 @@ namespace FCloud3.App.Controllers.Identities
                 return this.ApiFailedResp(errmsg);
             if (!LoginRestrictionService.Unrestrict(user.Id, out errmsg))
                 return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordUnrestrict(userInfo.Id, userInfo.Name, user.Id, user.Name);
             return this.ApiResp(new { user.Id, user.Name });
         }
 

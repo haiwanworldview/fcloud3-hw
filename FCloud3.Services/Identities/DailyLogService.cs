@@ -4,6 +4,7 @@ using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
 using FCloud3.Repos.Files;
+using FCloud3.Services.Etc;
 
 namespace FCloud3.Services.Identities
 {
@@ -234,6 +235,42 @@ namespace FCloud3.Services.Identities
                     Action = j.Type == UserToGroupType.Member ? "成员加入用户组" : "邀请用户加入用户组",
                     Target = GroupName(j.GroupId),
                     Detail = j.Type == UserToGroupType.Member ? $"成员：{UserName(j.UserId)}（用户ID:{j.UserId}）" : $"受邀用户：{UserName(j.UserId)}（用户ID:{j.UserId}）"
+                });
+            }
+
+            // 6. 高危安全操作（全部退出登录、限制登录、取消限制登录）
+            foreach (var a in SecurityActionLogService.List(day))
+            {
+                if (!DateTime.TryParse(a.Time, out var time))
+                    continue;
+                string action = a.Action switch
+                {
+                    "logoutAll" => "全部退出登录",
+                    "restrict" => "限制用户登录",
+                    "unrestrict" => "取消限制登录",
+                    _ => "安全操作"
+                };
+                string target = a.Action == "logoutAll"
+                    ? "全站所有用户"
+                    : $"{a.TargetUserName}（用户ID:{a.TargetUserId}）";
+                string detail = a.Action switch
+                {
+                    "logoutAll" => "使全站此前签发的登录凭证全部失效",
+                    "restrict" => "目标用户立即退出，取消限制前无法登录",
+                    "unrestrict" => "恢复目标用户的登录权限",
+                    _ => ""
+                };
+                items.Add(new LogItem
+                {
+                    Time = time.ToString("HH:mm:ss"),
+                    SortKey = time.Ticks,
+                    UserId = a.OperatorId,
+                    UserName = string.IsNullOrWhiteSpace(a.OperatorName) ? "未知用户" : a.OperatorName,
+                    Category = "security",
+                    CategoryText = "安全操作",
+                    Action = action,
+                    Target = target,
+                    Detail = detail
                 });
             }
 
