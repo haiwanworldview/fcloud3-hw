@@ -120,6 +120,7 @@ function localDateStr(d = new Date()){
 const dailyLogDate = ref(localDateStr())
 const dailyLogs = ref<DailyLogItem[]>([])
 const dailyLogLoading = ref(false)
+const dailyLogCollapsed = ref(false)
 const dailyLogCategory = ref('all')
 const dailyLogKeyword = ref('')
 const dailyLogTabs = computed(()=>{
@@ -225,7 +226,8 @@ async function logoutAllUsers(){
 const issues = ref<IssueItem[]>([]);
 const issueCategory = ref<string>('all');
 const issueKeyword = ref<string>('');
-const issueLoading = ref(false);
+const issueLoading = ref(false)
+const issueCollapsed = ref(false);
 const issueTabs = computed(()=>[
     { key:'all', label:'全部', count: issues.value.length },
     { key:'hiddenWiki', label:'被隐藏的词条', count: issues.value.filter(x=>x.Category==='hiddenWiki').length },
@@ -407,7 +409,11 @@ onUnmounted(()=>{
             </div>
 
             <div class="card">
-                <h2>当日整合日志</h2>
+                <div class="cardHeader">
+                    <h2>当日整合日志</h2>
+                    <button class="collapseBtn" @click="dailyLogCollapsed=!dailyLogCollapsed">{{ dailyLogCollapsed ? '展开' : '收起' }}</button>
+                </div>
+                <div v-show="!dailyLogCollapsed">
                 <p class="hint">汇总当天全部写入类操作：词条与文件操作记录、评论和举报、账号注册、素材上传修改、用户组创建与加入。</p>
                 <div class="dailyLogToolbar">
                     <input type="date" v-model="dailyLogDate" @change="changeDailyLogDate"/>
@@ -440,10 +446,15 @@ onUnmounted(()=>{
                     </table>
                     <div v-else class="issueEmpty">{{ dailyLogLoading ? '加载中…' : '当天没有操作记录' }}</div>
                 </div>
+                </div>
             </div>
 
             <div class="card">
-                <h2>查看问题</h2>
+                <div class="cardHeader">
+                    <h2>查看问题</h2>
+                    <button class="collapseBtn" @click="issueCollapsed=!issueCollapsed">{{ issueCollapsed ? '展开' : '收起' }}</button>
+                </div>
+                <div v-show="!issueCollapsed">
                 <p class="hint">汇总被隐藏的词条、违规词条、被举报的词条和评论、被隐藏的评论，可按类别和关键词筛选。</p>
                 <div class="issueTabs">
                     <button v-for="tab in issueTabs" :key="tab.key"
@@ -497,6 +508,7 @@ onUnmounted(()=>{
                     </tbody>
                 </table>
                 <div v-else class="issueEmpty">{{ issueLoading ? '加载中…' : '当前没有需要处理的问题' }}</div>
+                </div>
             </div>
 
             <div v-if="isAdmin" class="card dangerCard">
@@ -554,6 +566,29 @@ h2{
     border-radius: 8px;
     padding: 16px;
     margin-bottom: 18px;
+}
+.cardHeader{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    h2{
+        margin: 0;
+    }
+}
+.collapseBtn{
+    background: #fff;
+    border: 1px solid #d1d5db;
+    color: #555;
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+    &:hover{
+        background: #eef0f3;
+    }
 }
 .hint{
     color: #666;
