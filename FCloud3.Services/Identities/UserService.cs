@@ -197,6 +197,57 @@ namespace FCloud3.Services.Identities
             return u;
         }
 
+        /// <summary>
+        /// 登录时可使用用户名、用户ID或已绑定邮箱
+        /// </summary>
+        public User? TryMatchLoginPwd(string? identifier, string pwd, out string? errmsg)
+        {
+            errmsg = null;
+            identifier = (identifier ?? "").Trim();
+            if (identifier.Length == 0)
+            {
+                errmsg = "请填写用户名、用户ID或邮箱";
+                return null;
+            }
+            User? u = null;
+            bool byId = int.TryParse(identifier, out int uid) && uid > 0;
+            bool byEmail = identifier.Contains('@');
+            if (byId)
+            {
+                u = _repo.GetByIdIncludingDeleted(uid);
+                if (u is null)
+                {
+                    errmsg = "用户ID不存在";
+                    return null;
+                }
+            }
+            else if (byEmail)
+            {
+                string emailLower = identifier.ToLowerInvariant();
+                u = _repo.All.FirstOrDefault(x => x.Email != null && x.Email.ToLower() == emailLower);
+                if (u is null)
+                {
+                    errmsg = "该邮箱未绑定任何账号";
+                    return null;
+                }
+            }
+            else
+            {
+                return TryMatchNamePwd(identifier, pwd, out errmsg);
+            }
+            if (u.Deleted)
+            {
+                errmsg = "该账户已注销，无法登录";
+                return null;
+            }
+            if (u.PwdEncrypted != _userPwdEncryption.Run(pwd))
+            {
+                errmsg = "密码错误";
+                return null;
+            }
+            return u;
+        }
+
         public static bool BasicInfoCheck(string? name,string pwd,string? desc, out string? errmsg,bool allowEmptyPwd=false)
         {
             errmsg = null;

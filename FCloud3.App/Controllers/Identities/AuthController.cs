@@ -33,7 +33,7 @@ namespace FCloud3.App.Controllers.Identities
 
             if (userName is null || password is null)
                 return this.ApiFailedResp("请填写用户名和密码");
-            var u = _userService.TryMatchNamePwd(userName, password, out string? errmsg);
+            var u = _userService.TryMatchLoginPwd(userName, password, out string? errmsg);
             if (u is null)
                 return this.ApiFailedResp(errmsg);
             if (LoginRestrictionService.IsRestricted(u.Id))

@@ -23,6 +23,7 @@ const { checkAndPop } = useFeVersionChecker()
 
 const userName = ref<string>("")
 const password = ref<string>("")
+const useAltLogin = ref<boolean>(false)
 const needExpire = ref<number>(72);
 const setExpire = ref<boolean>(false);
 const failedGuide = ref<string>();
@@ -36,10 +37,19 @@ const { jumpToRegister } = useIdentityRoutesJump();
 const notifCountStore = useNotifCountStore()
 
 async function Login(){
+    const identifier = userName.value.trim()
+    if(!identifier){
+        pop.value.show('请输入用户名、用户ID或邮箱', 'failed')
+        return
+    }
+    if(useAltLogin.value && !/^\d+$/.test(identifier) && !identifier.includes('@')){
+        pop.value.show('已勾选ID/邮箱登录，请输入用户ID或邮箱', 'failed')
+        return
+    }
     authLocalConfig.expireHours = needExpire.value;
     saveLocalConfig(authLocalConfig);
     const token = await api.identites.auth.login({
-        userName:userName.value,
+        userName:identifier,
         password:password.value,
         expHours:needExpire.value
     })
@@ -111,10 +121,14 @@ onUnmounted(()=>{
     </div>
     <div>
         <table><tbody>
+            <tr class="altModeRow">
+                <td><input id="altLogin" v-model="useAltLogin" type="checkbox"/></td>
+                <td><label for="altLogin">使用用户ID或邮箱登录</label></td>
+            </tr>
             <tr>
-                <td>昵称</td>
+                <td>{{ useAltLogin ? '账号' : '昵称' }}</td>
                 <td>
-                    <input v-model="userName" type="text"/>
+                    <input v-model="userName" type="text" :placeholder="useAltLogin ? '用户ID或邮箱' : '用户名'"/>
                 </td>
             </tr>
             <tr>
@@ -181,6 +195,25 @@ td{
 }
 input{
     background-color: #eee;
+}
+#altLogin{
+    width: 16px;
+    height: 16px;
+    vertical-align: middle;
+    cursor: pointer;
+}
+.altModeRow td:first-child{
+    text-align: right;
+    padding-right: 6px;
+}
+.altModeRow td:last-child{
+    text-align: left;
+    padding-left: 6px;
+}
+.altModeRow label{
+    cursor: pointer;
+    font-size: 15px;
+    color: #666;
 }
 .needExpire{
     text-align: center;
