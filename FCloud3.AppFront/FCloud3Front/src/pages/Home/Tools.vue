@@ -25,6 +25,17 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
+        <h2>海岏架空设计团队交流QQ群</h2>
+        <div class="intro">加入海岏交流群，与群友讨论，有疑问也可以向群友请教</div>
+        <div class="links">
+            <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=y9zuFvI363xVf8KJ6the2TGqDyKV1uogpyQSZT0YHrJ%2BSoVlbhupP7FrFZCZckcn&busi_data=eyJncm91cENvZGUiOiIxMDg1MTA3NDQ0IiwidG9rZW4iOiI0ZlV4c25YMnZFVjU1RzZBRTY0bDFUVXBXclh5U3oxa3Z5cnpMMVVxYkc5L1Ryc2FuMStNSUZpMWtleEVkSXZLIiwidWluIjoiMzg5MTU1ODgzNSJ9&data=gJ3MYvajfOfC3OQkjCf1iXm0RbpQeoRsDjbw32FBqFFrEegZSd0FJi2lGHs-j0F6M-xIO6k59i8x1mOeHdlSgw&svctype=4&tempid=h5_group_info" target="_blank">
+                <button class="ok">进入一群</button></a>
+            <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=ZpRBGWNoHNxHwMYbkbm3G8cgqgztF7LENEdIHDHUB%2FDNvhn7DRYm9oKRKVXddujX&busi_data=eyJncm91cENvZGUiOiIxMTA0NjU2NDgxIiwidG9rZW4iOiJQbnc1YTVxZmEwbkZDSVF6SEh2ZFZpV2pobWNOMHpPR0h6alo1OXBCYWp3Rm43YW14T3FjckMrNzJPMnpycVVEIiwidWluIjoiMzg5MTU1ODgzNSJ9&data=1CWlRJ1M1JdypHyru-9nGL0BGEDWGybHj28mAyjBI1AeCM84D0dN9bDpJwYwJAsoZrk0susqFaY1dVn00eSZIg&svctype=4&tempid=h5_group_info" target="_blank">
+                <button class="ok">进入二群</button></a>
+        </div>
+        <div class="note">需要QQ账号方可加入</div>
+    </div>
+    <div class="toolItem">
         <h2>第三代海岏私服APP--海岏之庭</h2>
         <div class="author">代码贡献 chip127 web-to-app团队</div>
         <div class="intro">海岏私服的集成式安卓APP，更方便快捷地在您的安卓手机上使用海岏私服，<i>目前已经不再支持最新更新，欢迎期待第四代海岏私服APP</i></div>
