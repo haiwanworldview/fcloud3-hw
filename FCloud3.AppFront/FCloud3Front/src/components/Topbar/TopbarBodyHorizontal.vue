@@ -6,9 +6,15 @@ const router = useRouter();
 defineProps<{
     data: TopbarModel
 }>();
+function navigate(link: string){
+    if(/^https?:\/\//i.test(link))
+        window.open(link, '_blank', 'noopener,noreferrer');
+    else
+        router.push(link);
+}
 function clickHandler(item: TopbarModelItem){
     if(item.Link)
-        router.push(item.Link);
+        navigate(item.Link);
 }
 </script>
 <template>
@@ -18,7 +24,7 @@ function clickHandler(item: TopbarModelItem){
             {{ i.Title }}
         </div>
         <div v-if="i.SubItems" class="topbarSubItemList">
-            <div v-for="si in i.SubItems" @click="router.push(si.Link)">
+            <div v-for="si in i.SubItems" @click="navigate(si.Link)">
                 {{ si.Title }}
             </div>
         </div>

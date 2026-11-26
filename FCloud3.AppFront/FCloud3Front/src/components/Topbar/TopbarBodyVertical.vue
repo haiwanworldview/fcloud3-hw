@@ -14,13 +14,19 @@ const { jumpToNotifs } = useMessageRoutesJump();
 const props = defineProps<{
     data: TopbarModel
 }>();
+function navigate(link: string){
+    if(/^https?:\/\//i.test(link))
+        window.open(link, '_blank', 'noopener,noreferrer');
+    else
+        router.push(link);
+}
 function clickHandler(item: TopbarModelItem){
     if(item.SubItems){
         item.IsActive = !item.IsActive;
         return;
     }
     if(item.Link){
-        router.push(item.Link);
+        navigate(item.Link);
         folded.value = true;
     }
 }
@@ -67,7 +73,7 @@ let swl: SwipeListener|undefined
             <img v-show="i.SubItems" :src="foldImg" :class="{activeSubFoldImg:i.IsActive}"/>
         </div>
         <div v-if="i.SubItems && i.IsActive" class="topbarSubItemList">
-            <div v-for="si in i.SubItems" @click="router.push(si.Link);toggleFold('fold')">
+            <div v-for="si in i.SubItems" @click="navigate(si.Link);toggleFold('fold')">
                 {{ si.Title }}
             </div>
         </div>
