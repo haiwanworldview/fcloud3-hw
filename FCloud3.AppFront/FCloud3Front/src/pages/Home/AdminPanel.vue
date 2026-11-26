@@ -503,6 +503,7 @@ onUnmounted(()=>{
                     <tr><td>用户名称</td><td>{{ userRes.Name }}</td></tr>
                     <tr><td>用户 ID</td><td>{{ userRes.Id }}</td></tr>
                     <tr><td>等级</td><td>{{ userRes.Level }}</td></tr>
+                    <tr><td>邮箱</td><td>{{ userRes.Email || '未绑定' }}</td></tr>
                     <tr><td>最后操作</td><td>{{ userRes.LastOperation || '—' }}<span v-if="userRes.LastOperationTime" class="time">（{{ userRes.LastOperationTime }}）</span></td></tr>
                     <tr><td>最后作品</td><td>{{ userRes.LastWork || '—' }}<span v-if="userRes.LastWorkTime" class="time">（{{ userRes.LastWorkTime }}）</span></td></tr>
                     <tr><td>最后评论</td><td>{{ userRes.LastComment || '—' }}<span v-if="userRes.LastCommentTime" class="time">（{{ userRes.LastCommentTime }}）</span></td></tr>

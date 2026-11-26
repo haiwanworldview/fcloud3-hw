@@ -76,6 +76,7 @@ namespace FCloud3.Services.Identities
                 RawName = u.Name ?? "",
                 Type = (int)u.Type,
                 Level = level,
+                Email = u.Email ?? "",
                 LastOperation = lastOp?.Content ?? "",
                 LastOperationTime = Time(lastOp?.Created ?? u.Updated),
                 LastWork = lastWork is null ? "" : $"{lastWork.Title}（{(lastWork.Type == LatestWorkService.LatestWorkType.Wiki ? "词条" : "文件")}）",
@@ -392,6 +393,7 @@ namespace FCloud3.Services.Identities
             public string RawName { get; set; } = "";
             public int Type { get; set; }
             public string Level { get; set; } = "";
+            public string Email { get; set; } = "";
             public string LastOperation { get; set; } = "";
             public string LastOperationTime { get; set; } = "";
             public string LastWork { get; set; } = "";

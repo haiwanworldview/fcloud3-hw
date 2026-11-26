@@ -14,6 +14,7 @@ export interface AdminUserDetail{
     RawName:string
     Type:number
     Level:string
+    Email:string
     LastOperation:string
     LastOperationTime:string
     LastWork:string
