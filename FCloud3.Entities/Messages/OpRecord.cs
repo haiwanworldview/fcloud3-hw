@@ -47,6 +47,7 @@ namespace FCloud3.Entities.Messages
         FileDir = 30,
         FileItem = 31,
         UserGroup = 40,
-        User = 41
+        User = 41,
+        SiteAnnouncement = 50
     }
 }

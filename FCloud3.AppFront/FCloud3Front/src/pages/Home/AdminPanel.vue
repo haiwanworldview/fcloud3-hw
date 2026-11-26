@@ -149,6 +149,7 @@ const dailyLogTabs = computed(()=>{
         {key:'user', label:'账号', count:count('user')},
         {key:'email', label:'邮箱绑定', count:count('email')},
         {key:'passwordreset', label:'密码重置', count:count('passwordreset')},
+        {key:'announcement', label:'公告', count:count('announcement')},
         {key:'material', label:'素材', count:count('material')},
         {key:'group', label:'用户组', count:count('group')},
         {key:'security', label:'安全操作', count:count('security')}
@@ -646,7 +647,7 @@ onUnmounted(()=>{
                     <button class="collapseBtn" @click="dailyLogCollapsed=!dailyLogCollapsed">{{ dailyLogCollapsed ? '展开' : '收起' }}</button>
                 </div>
                 <div v-show="!dailyLogCollapsed">
-                <p class="hint">默认查看当天，可切换任意日期。汇总写入类操作：词条与文件操作记录、评论和举报、账号注册、邮箱绑定、自助重置密码、素材上传修改、用户组操作，以及全部退出登录、限制/取消限制登录等安全操作。</p>
+                <p class="hint">默认查看当天，可切换任意日期。汇总写入类操作：词条与文件操作记录、评论和举报、账号注册、邮箱绑定、自助重置密码、公告保存与清除、素材上传修改、用户组操作，以及全部退出登录、限制/取消限制登录等安全操作。</p>
                 <div class="dailyLogToolbar">
                     <input type="date" v-model="dailyLogDate" @change="changeDailyLogDate"/>
                     <button @click="goToday">今天</button>

@@ -73,6 +73,7 @@ namespace FCloud3.Services.Identities
             OpRecordTargetType.FileItem => "文件",
             OpRecordTargetType.UserGroup => "用户组",
             OpRecordTargetType.User => "用户",
+            OpRecordTargetType.SiteAnnouncement => "全屏公告",
             _ => "对象"
         };
 
@@ -98,6 +99,7 @@ namespace FCloud3.Services.Identities
                     OpRecordTargetType.FileItem => $"文件ID:{op.ObjA}",
                     OpRecordTargetType.TextSection => $"文本段ID:{op.ObjA}",
                     OpRecordTargetType.FreeTable => $"自由表格ID:{op.ObjA}",
+                    OpRecordTargetType.SiteAnnouncement => "全屏公告",
                     _ => $"对象ID:{op.ObjA}"
                 };
                 string content = op.Content ?? "";
@@ -109,11 +111,16 @@ namespace FCloud3.Services.Identities
                 bool isPasswordReset = op.TargetType == OpRecordTargetType.User
                     && content.Contains("已经使用[")
                     && content.Contains("]重置密码");
-                string logCategory = isPasswordReset ? "passwordreset" : (isEmailLog ? "email" : "operation");
-                string logCategoryText = isPasswordReset ? "密码重置" : (isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType));
-                string logAction = isPasswordReset
-                    ? "自助重置密码"
-                    : (isEmailLog ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱") : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}");
+                bool isAnnouncement = op.TargetType == OpRecordTargetType.SiteAnnouncement;
+                string logCategory = isAnnouncement ? "announcement"
+                    : (isPasswordReset ? "passwordreset" : (isEmailLog ? "email" : "operation"));
+                string logCategoryText = isAnnouncement ? "公告"
+                    : (isPasswordReset ? "密码重置" : (isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType)));
+                string logAction = isAnnouncement
+                    ? (op.OpType == OpRecordOpType.Remove ? "清除公告" : "保存公告")
+                    : (isPasswordReset
+                        ? "自助重置密码"
+                        : (isEmailLog ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱") : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}"));
                 items.Add(new LogItem
                 {
                     Time = op.Created.ToString("HH:mm:ss"),
