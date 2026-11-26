@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue'
 import { getTopbarModel } from './topbarModel';
-import foldImg from '@/assets/fold.svg';
+import itemsImg from '@/assets/items.svg';
 import { TopbarModel } from './topbarModel';
 import TopbarBodyHorizontal from './TopbarBodyHorizontal.vue';
 import TopbarBodyVertical from './TopbarBodyVertical.vue';
@@ -59,7 +59,7 @@ function toggleFold(){
         </template>
         <a class="noticeBtn" href="http://hwr.whjmctshb.com/#/w/notice-20261025" target="_blank" rel="noopener noreferrer">重要通知</a>
         <div class="foldBtn">
-            <img :src="foldImg" @click="toggleFold"/>
+            <img :src="itemsImg" @click="toggleFold"/>
             <div v-show="unreadNotifCount>0" class="notifDot"></div>
         </div>
     </div>

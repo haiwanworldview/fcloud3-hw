@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import foldImg from '@/assets/fold.svg';
 import { useRouter } from 'vue-router';
 import { TopbarModel, TopbarModelItem } from './topbarModel';
 import { ref } from 'vue';
@@ -63,7 +64,7 @@ let swl: SwipeListener|undefined
     <div v-for="i in data.Items" class="topbarItem">
         <div class="topbarText" @click="clickHandler(i)">
             <span>{{ i.Title }}</span>
-            <img v-show="i.SubItems" src="/message.png" :class="{activeSubFoldImg:i.IsActive}"/>
+            <img v-show="i.SubItems" :src="foldImg" :class="{activeSubFoldImg:i.IsActive}"/>
         </div>
         <div v-if="i.SubItems && i.IsActive" class="topbarSubItemList">
             <div v-for="si in i.SubItems" @click="router.push(si.Link);toggleFold('fold')">
@@ -120,7 +121,7 @@ $topbar-body-vert-width: 200px;
     img{
         width: 14px;
         height: 14px;
-        transform: rotate(90deg);
+        transform: rotate(-90deg);
         object-fit: contain;
         transition: 0.2s;
     }
