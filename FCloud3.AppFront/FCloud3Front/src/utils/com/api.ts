@@ -107,11 +107,20 @@ export class Api{
                     return true
                 }
             },
-            bindEmail: async(email:string, verifyPwd:string)=>{
+            sendBindEmailCode: async(email:string)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/SendBindEmailCode",
+                    "postForm",
+                    {email},
+                    "验证码已发送，请查收邮件",
+                    true)
+                return res.success
+            },
+            bindEmail: async(email:string, code:string, verifyPwd:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/BindEmail",
                     "postForm",
-                    {email, verifyPwd},
+                    {email, code, verifyPwd},
                     "邮箱已保存",
                     true)
                 return res.success

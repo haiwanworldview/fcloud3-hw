@@ -73,31 +73,70 @@ async function editUserInfo(){
 
 const emailInput = ref('')
 const boundEmail = ref('')
+const emailCode = ref('')
 const bindingEmail = ref(false)
-async function bindEmail(){
-    if(!user.value || bindingEmail.value) return
+const sendingCode = ref(false)
+const codeCooldown = ref(0)
+let codeCooldownTimer: number | undefined
+
+function checkedEmail(){
+    if(!user.value) return null
     const email = emailInput.value.trim()
     if(!email){
         pop.value.show('请输入邮箱', 'failed')
-        return
+        return null
     }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 128){
         pop.value.show('邮箱格式不正确', 'failed')
+        return null
+    }
+    if(email.toLowerCase() === boundEmail.value.toLowerCase()){
+        pop.value.show('该邮箱已绑定到当前账号', 'info')
+        return null
+    }
+    return email.toLowerCase()
+}
+function startCodeCooldown(){
+    codeCooldown.value = 60
+    const tick = ()=>{
+        codeCooldown.value--
+        if(codeCooldown.value > 0){
+            codeCooldownTimer = window.setTimeout(tick, 1000)
+        }
+    }
+    codeCooldownTimer = window.setTimeout(tick, 1000)
+}
+async function sendBindCode(){
+    if(sendingCode.value || codeCooldown.value > 0) return
+    const email = checkedEmail()
+    if(!email) return
+    sendingCode.value = true
+    const ok = await api.identites.user.sendBindEmailCode(email)
+    sendingCode.value = false
+    if(ok){
+        emailCode.value = ''
+        startCodeCooldown()
+    }
+}
+async function bindEmail(){
+    if(!user.value || bindingEmail.value) return
+    const email = checkedEmail()
+    if(!email) return
+    if(!/^\d{6}$/.test(emailCode.value.trim())){
+        pop.value.show('请输入6位数字验证码', 'failed')
         return
     }
-    const current = boundEmail.value.toLowerCase()
-    if(email.toLowerCase() === current){
-        pop.value.show('邮箱未变化', 'info')
-        return
-    }
-    const verifyPwd = await highRisk.value?.requestPassword(current ? '更换绑定邮箱' : '绑定邮箱')
+    const verifyPwd = await highRisk.value?.requestPassword(boundEmail.value ? '更换绑定邮箱' : '绑定邮箱')
     if(!verifyPwd) return
     bindingEmail.value = true
-    const ok = await api.identites.user.bindEmail(email, verifyPwd)
+    const ok = await api.identites.user.bindEmail(email, emailCode.value.trim(), verifyPwd)
     bindingEmail.value = false
     if(ok){
-        boundEmail.value = email.toLowerCase()
-        emailInput.value = boundEmail.value
+        boundEmail.value = email
+        emailInput.value = email
+        emailCode.value = ''
+        codeCooldown.value = 0
+        if(codeCooldownTimer) window.clearTimeout(codeCooldownTimer)
     }
 }
 
@@ -289,10 +328,17 @@ onMounted(async()=>{
             <p class="emailCurrent">当前邮箱：<b>{{ boundEmail || '未绑定' }}</b></p>
             <div class="emailRow">
                 <input class="emailInput" v-model="emailInput" type="email" maxlength="128"
-                    placeholder="name@example.com" autocomplete="email" @keyup.enter="bindEmail"/>
+                    placeholder="name@example.com" autocomplete="email"/>
+                <button :disabled="sendingCode || codeCooldown > 0" @click="sendBindCode">
+                    {{ sendingCode ? '发送中…' : (codeCooldown > 0 ? `重新发送(${codeCooldown}s)` : '发送验证码') }}
+                </button>
+            </div>
+            <div class="emailCodeRow">
+                <input class="codeInput" v-model="emailCode" maxlength="6" inputmode="numeric"
+                    placeholder="6位验证码" autocomplete="one-time-code" @keyup.enter="bindEmail"/>
                 <button :disabled="bindingEmail" @click="bindEmail">{{ bindingEmail ? '保存中…' : '保存邮箱' }}</button>
             </div>
-            <p class="emailHint">绑定或更换邮箱需要验证当前账号密码，邮箱不会在公开资料中显示。</p>
+            <p class="emailHint">验证码会发送至填写的邮箱，10分钟内有效；绑定或更换邮箱还需要验证当前账号密码。邮箱不会在公开资料中显示。</p>
         </div>
         <h1>设置头像</h1>
         <div class="section">
@@ -374,6 +420,18 @@ onMounted(async()=>{
 .emailInput{
     width: 260px !important;
     max-width: 100%;
+}
+.emailCodeRow{
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+.codeInput{
+    width: 120px !important;
+    max-width: 100%;
+    letter-spacing: 2px;
 }
 .emailHint{
     margin: 10px 0 0;

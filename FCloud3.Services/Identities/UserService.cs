@@ -20,7 +20,9 @@ namespace FCloud3.Services.Identities
         IStorage storage,
         IOperatingUserIdProvider operatingUserIdProvider,
         WikiItemRepo wikiItemRepo,
-        NotificationService notificationService)
+        NotificationService notificationService,
+        EmailSenderService emailSenderService,
+        EmailBindCodeService emailBindCodeService)
     {
         private readonly UserRepo _repo = repo;
         private readonly MaterialRepo _materialRepo = materialRepo;
@@ -30,6 +32,8 @@ namespace FCloud3.Services.Identities
         private readonly IOperatingUserIdProvider _operatingUserIdProvider = operatingUserIdProvider;
         private readonly WikiItemRepo _wikiItemRepo = wikiItemRepo;
         private readonly NotificationService _notificationService = notificationService;
+        private readonly EmailSenderService _emailSenderService = emailSenderService;
+        private readonly EmailBindCodeService _emailBindCodeService = emailBindCodeService;
 
         [GeneratedRegex("^[\\u4E00-\\u9FA5A-Za-z0-9_]+$")]
         private static partial Regex UsernameRegex();
@@ -347,11 +351,9 @@ namespace FCloud3.Services.Identities
             return true;
         }
 
-        /// <summary>
-        /// 绑定或更换当前账号邮箱
-        /// </summary>
-        public bool BindEmail(int uid, string? email, out string? errmsg)
+        private bool NormalizeEmail(string? email, out string normalized, out string? errmsg)
         {
+            normalized = "";
             errmsg = null;
             email = (email ?? "").Trim();
             if (email.Length == 0)
@@ -364,46 +366,85 @@ namespace FCloud3.Services.Identities
                 errmsg = "邮箱长度不能超过128个字符";
                 return false;
             }
-            MailAddress addr;
             try
             {
-                addr = new MailAddress(email);
+                var addr = new MailAddress(email);
+                if (!string.Equals(addr.Address, email, StringComparison.OrdinalIgnoreCase))
+                {
+                    errmsg = "邮箱格式不正确";
+                    return false;
+                }
+                normalized = addr.Address.ToLowerInvariant();
+                return true;
             }
             catch
             {
                 errmsg = "邮箱格式不正确";
                 return false;
             }
-            if (!string.Equals(addr.Address, email, StringComparison.OrdinalIgnoreCase))
+        }
+
+        /// <summary>
+        /// 发送邮箱绑定验证码，验证码10分钟内有效
+        /// </summary>
+        public async Task<(bool ok, string? errmsg)> SendBindEmailCode(int uid, string? email)
+        {
+            if (!NormalizeEmail(email, out string normalized, out string? errmsg))
+                return (false, errmsg);
+            var u = _repo.GetById(uid);
+            if (u is null)
+                return (false, "找不到指定用户");
+            if (string.Equals(u.Email, normalized, StringComparison.OrdinalIgnoreCase))
+                return (false, "该邮箱已绑定到当前账号");
+            if (_repo.Existing.Any(x => x.Id != uid && x.Email != null && x.Email.ToLower() == normalized))
+                return (false, "该邮箱已被其他账号绑定");
+            if (!_emailSenderService.IsConfigured())
+                return (false, "邮件服务尚未配置，请联系管理员");
+
+            string? code = _emailBindCodeService.Create(uid, normalized, out errmsg);
+            if (code is null)
+                return (false, errmsg);
+            bool sent = await _emailSenderService.SendBindCodeAsync(normalized, u.Name ?? "用户", code);
+            if (!sent)
             {
-                errmsg = "邮箱格式不正确";
-                return false;
+                _emailBindCodeService.Discard(uid, normalized);
+                return (false, "验证码邮件发送失败，请稍后重试");
             }
-            email = addr.Address.ToLowerInvariant();
+            return (true, null);
+        }
+
+        /// <summary>
+        /// 绑定或更换当前账号邮箱，需要验证码
+        /// </summary>
+        public bool BindEmail(int uid, string? email, string? code, out string? errmsg)
+        {
+            if (!NormalizeEmail(email, out string normalized, out errmsg))
+                return false;
             var u = _repo.GetById(uid);
             if (u is null)
             {
                 errmsg = "找不到指定用户";
                 return false;
             }
-            if (string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase))
-            {
+            if (string.Equals(u.Email, normalized, StringComparison.OrdinalIgnoreCase))
                 return true;
-            }
             if (_repo.Existing.Any(x => x.Id != uid && x.Email != null
-                    && x.Email.ToLower() == email))
+                    && x.Email.ToLower() == normalized))
             {
                 errmsg = "该邮箱已被其他账号绑定";
                 return false;
             }
+            if (!_emailBindCodeService.ValidateAndConsume(uid, normalized, code, out errmsg))
+                return false;
+
             string? oldEmail = u.Email;
-            u.Email = email;
+            u.Email = normalized;
             if (!_repo.TryUpdate(u, out errmsg))
                 return false;
             _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, uid, 0,
                 string.IsNullOrEmpty(oldEmail)
-                    ? $"为 {u.Name}({u.Id}) 绑定邮箱 {email}"
-                    : $"将 {u.Name}({u.Id}) 的邮箱由 {oldEmail} 改为 {email}");
+                    ? $"为 {u.Name}({u.Id}) 绑定邮箱 {normalized}"
+                    : $"将 {u.Name}({u.Id}) 的邮箱由 {oldEmail} 改为 {normalized}");
             return true;
         }
 

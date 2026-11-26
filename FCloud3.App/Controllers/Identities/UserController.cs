@@ -92,13 +92,25 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         /// <summary>
+        /// 发送绑定邮箱验证码
+        /// </summary>
+        [Authorize]
+        public async Task<IActionResult> SendBindEmailCode(string? email)
+        {
+            var (ok, errmsg) = await _userService.SendBindEmailCode(_user.Id, email);
+            if (!ok)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
         /// 绑定或更换当前账号邮箱
         /// </summary>
         [Authorize]
         [PasswordConfirmed]
-        public IActionResult BindEmail(string? email)
+        public IActionResult BindEmail(string? email, string? code)
         {
-            if (!_userService.BindEmail(_user.Id, email, out string? errmsg))
+            if (!_userService.BindEmail(_user.Id, email, code, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp();
         }
