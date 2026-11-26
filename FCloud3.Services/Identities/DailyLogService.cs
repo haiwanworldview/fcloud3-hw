@@ -100,17 +100,25 @@ namespace FCloud3.Services.Identities
                     OpRecordTargetType.FreeTable => $"自由表格ID:{op.ObjA}",
                     _ => $"对象ID:{op.ObjA}"
                 };
+                string content = op.Content ?? "";
+                bool isEmailBind = op.TargetType == OpRecordTargetType.User
+                    && content.Contains("绑定邮箱");
+                bool isEmailChange = op.TargetType == OpRecordTargetType.User
+                    && content.Contains("的邮箱由");
+                bool isEmailLog = isEmailBind || isEmailChange;
                 items.Add(new LogItem
                 {
                     Time = op.Created.ToString("HH:mm:ss"),
                     SortKey = op.Created.Ticks,
                     UserId = op.CreatorUserId,
                     UserName = UserName(op.CreatorUserId),
-                    Category = "operation",
-                    CategoryText = TargetTypeText(op.TargetType),
-                    Action = $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}",
+                    Category = isEmailLog ? "email" : "operation",
+                    CategoryText = isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType),
+                    Action = isEmailLog
+                        ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱")
+                        : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}",
                     Target = target,
-                    Detail = op.Content ?? ""
+                    Detail = content
                 });
             }
 
