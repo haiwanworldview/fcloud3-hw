@@ -32,7 +32,8 @@ export enum NotifType
     ViolationReview = 32,
     ViolationResult = 33,
     CommentReport = 34,
-    HighRiskAction = 40
+    HighRiskAction = 40,
+    PasswordReset = 41
 }
 
 export interface NotificationGetRequest

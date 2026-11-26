@@ -162,6 +162,24 @@ namespace FCloud3.Services.Messages
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         wikiId, wikiTitle, x.Param2, accepted ? "已消除" : "已退回重新更改");
                 }
+                if (x.Type == NotifType.PasswordReset)
+                {
+                    int resetUserId = x.Param1;
+                    var resetLog = opRecordRepo.All
+                        .Where(r => !r.Deleted
+                            && r.TargetType == OpRecordTargetType.User
+                            && r.ObjA == resetUserId
+                            && r.Content != null
+                            && r.Content.Contains("已经使用[")
+                            && r.Content.Contains("]重置密码")
+                            && r.Created <= x.Created)
+                        .OrderByDescending(r => r.Created)
+                        .FirstOrDefault();
+                    string resetText = resetLog?.Content
+                        ?? $"用户[{UserName(resetUserId)}][{resetUserId}]已经使用[绑定的邮箱]重置密码。";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        resetUserId, UserName(resetUserId), 0, resetText);
+                }
                 if (x.Type == NotifType.HighRiskAction)
                 {
                     var kind = x.Param1;
@@ -373,6 +391,29 @@ namespace FCloud3.Services.Messages
                     Receiver = adminId,
                     Param1 = kind,
                     Param2 = objectId,
+                    Read = false
+                });
+            }
+        }
+
+        /// <summary>
+        /// 自助重置密码：给所有管理/超管发通知
+        /// </summary>
+        public void PasswordReset(int userId)
+        {
+            var admins = userRepo.Existing
+                .Where(x => x.Type >= UserType.Admin)
+                .Select(x => x.Id)
+                .ToList();
+            foreach (var adminId in admins)
+            {
+                notificationRepo.Add(new Notification()
+                {
+                    Sender = 0,
+                    Type = NotifType.PasswordReset,
+                    Receiver = adminId,
+                    Param1 = userId,
+                    Param2 = 0,
                     Read = false
                 });
             }

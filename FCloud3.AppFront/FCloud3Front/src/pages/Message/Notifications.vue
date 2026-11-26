@@ -152,6 +152,9 @@ onUnmounted(()=>{
                 <span v-if="n.P2===1" class="agreeText">已消除</span>
                 <span v-else class="rejectText">已被退回，请继续修改</span>
             </div>
+            <div v-else-if="n.Type == NotifType.PasswordReset" class="highRisk">
+                <span class="hrAction">{{ n.P2T }}</span>
+            </div>
             <div v-else-if="n.Type == NotifType.HighRiskAction" class="highRisk">
                 <template v-if="n.P1 === 2 || n.P1 === 5">
                     <span class="hrAction">{{ n.P1T }}</span>

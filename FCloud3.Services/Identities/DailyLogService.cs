@@ -106,17 +106,23 @@ namespace FCloud3.Services.Identities
                 bool isEmailChange = op.TargetType == OpRecordTargetType.User
                     && content.Contains("的邮箱由");
                 bool isEmailLog = isEmailBind || isEmailChange;
+                bool isPasswordReset = op.TargetType == OpRecordTargetType.User
+                    && content.Contains("已经使用[")
+                    && content.Contains("]重置密码");
+                string logCategory = isPasswordReset ? "passwordreset" : (isEmailLog ? "email" : "operation");
+                string logCategoryText = isPasswordReset ? "密码重置" : (isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType));
+                string logAction = isPasswordReset
+                    ? "自助重置密码"
+                    : (isEmailLog ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱") : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}");
                 items.Add(new LogItem
                 {
                     Time = op.Created.ToString("HH:mm:ss"),
                     SortKey = op.Created.Ticks,
                     UserId = op.CreatorUserId,
                     UserName = UserName(op.CreatorUserId),
-                    Category = isEmailLog ? "email" : "operation",
-                    CategoryText = isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType),
-                    Action = isEmailLog
-                        ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱")
-                        : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}",
+                    Category = logCategory,
+                    CategoryText = logCategoryText,
+                    Action = logAction,
                     Target = target,
                     Detail = content
                 });

@@ -145,6 +145,9 @@ onUnmounted(()=>{
                 <img src="/login_230X48.png" alt="QQ登录">
             </a>
         </div>
+        <div class="forgotRow">
+            <button class="forgotBtn" @click="router.push('/ForgotPassword')">忘记密码?</button>
+        </div>
         <div class="needExpire">
             <div @click="setExpire=!setExpire" style="cursor: pointer;">选择记住本次登录的时限</div>
             <select v-show="setExpire" v-model="needExpire">
@@ -247,6 +250,20 @@ input{
     display: block;
     height: 36px;
     width: auto;
+}
+.forgotRow{
+    text-align: center;
+    margin-top: 10px;
+}
+.forgotBtn{
+    background-color: transparent;
+    color: #2563eb;
+    padding: 4px 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+.forgotBtn:hover{
+    text-decoration: underline;
 }
 button.logout{
     background-color: gray;

@@ -22,7 +22,8 @@ namespace FCloud3.Services.Identities
         WikiItemRepo wikiItemRepo,
         NotificationService notificationService,
         EmailSenderService emailSenderService,
-        EmailBindCodeService emailBindCodeService)
+        EmailBindCodeService emailBindCodeService,
+        PasswordResetCodeService passwordResetCodeService)
     {
         private readonly UserRepo _repo = repo;
         private readonly MaterialRepo _materialRepo = materialRepo;
@@ -34,6 +35,7 @@ namespace FCloud3.Services.Identities
         private readonly NotificationService _notificationService = notificationService;
         private readonly EmailSenderService _emailSenderService = emailSenderService;
         private readonly EmailBindCodeService _emailBindCodeService = emailBindCodeService;
+        private readonly PasswordResetCodeService _passwordResetCodeService = passwordResetCodeService;
 
         [GeneratedRegex("^[\\u4E00-\\u9FA5A-Za-z0-9_]+$")]
         private static partial Regex UsernameRegex();
@@ -411,6 +413,74 @@ namespace FCloud3.Services.Identities
                 return (false, "验证码邮件发送失败，请稍后重试");
             }
             return (true, null);
+        }
+
+        private User? FindUserForEmailReset(string? userName, string normalizedEmail)
+        {
+            userName = (userName ?? "").Trim();
+            if (userName.Length == 0)
+                return null;
+            var u = _repo.Existing.FirstOrDefault(x => x.Name == userName);
+            if (u is null || u.Email is null)
+                return null;
+            return string.Equals(u.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase) ? u : null;
+        }
+
+        /// <summary>
+        /// 自助重置密码：向用户绑定邮箱发送验证码
+        /// </summary>
+        public async Task<(bool ok, string? errmsg)> SendPasswordResetCode(string? userName, string? email)
+        {
+            if (!NormalizeEmail(email, out string normalized, out string? errmsg))
+                return (false, errmsg);
+            var u = FindUserForEmailReset(userName, normalized);
+            if (u is null)
+                return (false, "用户名与绑定邮箱不匹配，或该账号未绑定邮箱");
+            if (!_emailSenderService.IsConfigured())
+                return (false, "邮件服务尚未配置，请联系管理员");
+
+            string? code = _passwordResetCodeService.Create(u.Id, normalized, out errmsg);
+            if (code is null)
+                return (false, errmsg);
+            bool sent = await _emailSenderService.SendPasswordResetCodeAsync(normalized, u.Name ?? "用户", code);
+            if (!sent)
+            {
+                _passwordResetCodeService.Discard(u.Id, normalized);
+                return (false, "验证码邮件发送失败，请稍后重试");
+            }
+            return (true, null);
+        }
+
+        /// <summary>
+        /// 自助重置密码：用户名、绑定邮箱、验证码必须完全匹配
+        /// </summary>
+        public bool ResetPasswordByEmail(string? userName, string? email, string? code, string? newPwd, out string? errmsg)
+        {
+            if (!NormalizeEmail(email, out string normalized, out errmsg))
+                return false;
+            newPwd = (newPwd ?? "").Trim();
+            if (!PwdRegex().IsMatch(newPwd))
+            {
+                errmsg = PasswordRuleText;
+                return false;
+            }
+            var u = FindUserForEmailReset(userName, normalized);
+            if (u is null)
+            {
+                errmsg = "用户名与绑定邮箱不匹配，或该账号未绑定邮箱";
+                return false;
+            }
+            if (!_passwordResetCodeService.ValidateAndConsume(u.Id, normalized, code, out errmsg))
+                return false;
+
+            u.PwdEncrypted = _userPwdEncryption.Run(newPwd);
+            if (!_repo.TryUpdate(u, out errmsg))
+                return false;
+
+            string notice = $"用户[{u.Name}][{u.Id}]已经使用[{normalized}]重置密码。";
+            _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, u.Id, 0, notice);
+            _notificationService.PasswordReset(u.Id);
+            return true;
         }
 
         /// <summary>

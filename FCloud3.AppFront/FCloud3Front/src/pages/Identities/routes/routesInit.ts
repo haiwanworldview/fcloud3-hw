@@ -1,6 +1,7 @@
 import { Router } from "vue-router";
 import { addToRouter } from "@/utils/routerAdd";
 import Login from "../Login.vue"
+import ForgotPassword from "../ForgotPassword.vue"
 import UserGroupIndex from "../UserGroupIndex.vue";
 import UserList from "../UserList.vue";
 import UserCenter from "../UserCenter.vue";
@@ -14,6 +15,11 @@ export function addIdentities(r:Router){
 }
 
 const routes = [
+    {
+        path:"/ForgotPassword",
+        component:ForgotPassword,
+        name:"forgotPassword"
+    },
     {
         path:"/Login/:backAfterSuccess?",
         component:Login,

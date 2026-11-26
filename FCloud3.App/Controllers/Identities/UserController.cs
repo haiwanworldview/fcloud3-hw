@@ -81,6 +81,29 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp(new { Pending = pending });
         }
 
+        /// <summary>
+        /// 自助重置密码：发送邮箱验证码（无需登录）
+        /// </summary>
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 3)]
+        public async Task<IActionResult> SendPasswordResetCode(string? userName, string? email)
+        {
+            var (ok, errmsg) = await _userService.SendPasswordResetCode(userName, email);
+            if (!ok)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 自助重置密码：用户名、绑定邮箱、验证码匹配后重置（无需登录）
+        /// </summary>
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 5)]
+        public IActionResult ResetPasswordByEmail(string? userName, string? email, string? code, string? newPwd)
+        {
+            if (!_userService.ResetPasswordByEmail(userName, email, code, newPwd, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
         [Authorize]
         public IActionResult Edit()
         {

@@ -60,6 +60,24 @@ export class Api{
                     return res.data["token"] as string;
                 }
             },
+            sendPasswordResetCode: async(userName:string, email:string)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/SendPasswordResetCode",
+                    "postForm",
+                    {userName, email},
+                    "验证码已发送，请查收邮件",
+                    true)
+                return res.success
+            },
+            resetPasswordByEmail: async(userName:string, email:string, code:string, newPwd:string)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/ResetPasswordByEmail",
+                    "postForm",
+                    {userName, email, code, newPwd},
+                    "密码已重置，请使用新密码登录",
+                    true)
+                return res.success
+            },
             identityTest: async()=>{
                 var res = await this.httpClient.request(
                     "/api/Auth/IdentityTest",
