@@ -85,10 +85,22 @@ namespace FCloud3.App.Controllers.Identities
         public IActionResult Edit()
         {
             int uid = _user.Id;
-            UserComModel? model = _userService.GetById(uid);
+            UserComModel? model = _userService.GetById(uid, includeEmail: true);
             if(model is null)
                 return this.ApiFailedResp("找不到指定用户");
             return this.ApiResp(model);
+        }
+
+        /// <summary>
+        /// 绑定或更换当前账号邮箱
+        /// </summary>
+        [Authorize]
+        [PasswordConfirmed]
+        public IActionResult BindEmail(string? email)
+        {
+            if (!_userService.BindEmail(_user.Id, email, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
         }
 
         [Authorize]

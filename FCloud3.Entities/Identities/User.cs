@@ -15,6 +15,8 @@ namespace FCloud3.Entities.Identities
         public UserType Type { get; set; }
         [MaxLength(64)]
         public string? Desc { get; set; }
+        [MaxLength(128)]
+        public string? Email { get; set; }
         /// <summary>
         /// 用户的“上次活跃”时间，用于显示在页面上，区别于模型的更新时间
         /// </summary>

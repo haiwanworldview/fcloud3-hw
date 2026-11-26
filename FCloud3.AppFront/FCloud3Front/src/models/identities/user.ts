@@ -6,6 +6,7 @@ export interface User{
     Pwd:string,
     AvatarSrc:string,
     Desc:string|null,
+    Email?:string|null,
     Deactivated?:boolean
 }
 

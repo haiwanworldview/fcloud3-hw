@@ -30,6 +30,7 @@ const props = defineProps<{
 }>();
 watch(props, (newVal)=>{
     user.value = newVal.user;
+    emailInput.value = newVal.user.Email || '';
 })
 
 const editedNameOrPwd = ref<boolean>(false)
@@ -67,6 +68,36 @@ async function editUserInfo(){
         else{
             pop.value.show("请填写用户名","failed");
         }
+    }
+}
+
+const emailInput = ref('')
+const boundEmail = ref('')
+const bindingEmail = ref(false)
+async function bindEmail(){
+    if(!user.value || bindingEmail.value) return
+    const email = emailInput.value.trim()
+    if(!email){
+        pop.value.show('请输入邮箱', 'failed')
+        return
+    }
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 128){
+        pop.value.show('邮箱格式不正确', 'failed')
+        return
+    }
+    const current = boundEmail.value.toLowerCase()
+    if(email.toLowerCase() === current){
+        pop.value.show('邮箱未变化', 'info')
+        return
+    }
+    const verifyPwd = await highRisk.value?.requestPassword(current ? '更换绑定邮箱' : '绑定邮箱')
+    if(!verifyPwd) return
+    bindingEmail.value = true
+    const ok = await api.identites.user.bindEmail(email, verifyPwd)
+    bindingEmail.value = false
+    if(ok){
+        boundEmail.value = email.toLowerCase()
+        emailInput.value = boundEmail.value
     }
 }
 
@@ -201,6 +232,11 @@ onMounted(async()=>{
     pop = injectPop();
     api = injectApi();
     user.value = props.user
+    const self = await api.identites.user.edit()
+    if(self){
+        boundEmail.value = self.Email || ''
+        emailInput.value = boundEmail.value
+    }
     const info = await identityInfoProvider.getIdentityInfo()
     const type = info.Type ?? UserType.Tourist
     myType.value = type
@@ -247,6 +283,16 @@ onMounted(async()=>{
                     </td>
                 </tr>
             </tbody></table>
+        </div>
+        <h1>邮箱绑定</h1>
+        <div class="section emailSection">
+            <p class="emailCurrent">当前邮箱：<b>{{ boundEmail || '未绑定' }}</b></p>
+            <div class="emailRow">
+                <input class="emailInput" v-model="emailInput" type="email" maxlength="128"
+                    placeholder="name@example.com" autocomplete="email" @keyup.enter="bindEmail"/>
+                <button :disabled="bindingEmail" @click="bindEmail">{{ bindingEmail ? '保存中…' : '保存邮箱' }}</button>
+            </div>
+            <p class="emailHint">绑定或更换邮箱需要验证当前账号密码，邮箱不会在公开资料中显示。</p>
         </div>
         <h1>设置头像</h1>
         <div class="section">
@@ -314,6 +360,26 @@ onMounted(async()=>{
         border-radius: 50%;
         border: 2px solid #eee
     }
+}
+.emailCurrent{
+    margin: 0 0 10px;
+    color: #475569;
+}
+.emailRow{
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.emailInput{
+    width: 260px !important;
+    max-width: 100%;
+}
+.emailHint{
+    margin: 10px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
 }
 .wikiExportBtn{
     display: block;

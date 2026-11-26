@@ -107,6 +107,15 @@ export class Api{
                     return true
                 }
             },
+            bindEmail: async(email:string, verifyPwd:string)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/BindEmail",
+                    "postForm",
+                    {email, verifyPwd},
+                    "邮箱已保存",
+                    true)
+                return res.success
+            },
             requestMember:async()=>{
                 const resp = await this.httpClient.request(
                     "/api/User/RequestMember",

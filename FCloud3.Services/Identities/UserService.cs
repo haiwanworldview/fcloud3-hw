@@ -7,6 +7,7 @@ using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Messages;
 using FCloud3.Services.Files.Storage.Abstractions;
+using System.Net.Mail;
 using System.Text.RegularExpressions;
 
 namespace FCloud3.Services.Identities
@@ -38,7 +39,7 @@ namespace FCloud3.Services.Identities
         private static partial Regex PwdRegex();
         private const string PasswordRuleText = "密码以字母开头，长度在6~18之间，只能包含字母、数字和下划线";
 
-        public UserComModel? GetById(int id)
+        public UserComModel? GetById(int id, bool includeEmail = false)
         {
             var u = _repo.GetById(id);
             if(u is null)
@@ -56,6 +57,7 @@ namespace FCloud3.Services.Identities
                 AvatarSrc = avatarUrl,
                 Type = u.Type,
                 Desc = u.Desc,
+                Email = includeEmail ? u.Email : null,
                 Deactivated = u.Deleted
             };
         }
@@ -294,6 +296,66 @@ namespace FCloud3.Services.Identities
             return true;
         }
 
+        /// <summary>
+        /// 绑定或更换当前账号邮箱
+        /// </summary>
+        public bool BindEmail(int uid, string? email, out string? errmsg)
+        {
+            errmsg = null;
+            email = (email ?? "").Trim();
+            if (email.Length == 0)
+            {
+                errmsg = "请输入邮箱";
+                return false;
+            }
+            if (email.Length > 128)
+            {
+                errmsg = "邮箱长度不能超过128个字符";
+                return false;
+            }
+            MailAddress addr;
+            try
+            {
+                addr = new MailAddress(email);
+            }
+            catch
+            {
+                errmsg = "邮箱格式不正确";
+                return false;
+            }
+            if (!string.Equals(addr.Address, email, StringComparison.OrdinalIgnoreCase))
+            {
+                errmsg = "邮箱格式不正确";
+                return false;
+            }
+            email = addr.Address.ToLowerInvariant();
+            var u = _repo.GetById(uid);
+            if (u is null)
+            {
+                errmsg = "找不到指定用户";
+                return false;
+            }
+            if (string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (_repo.Existing.Any(x => x.Id != uid && x.Email != null
+                    && x.Email.ToLower() == email))
+            {
+                errmsg = "该邮箱已被其他账号绑定";
+                return false;
+            }
+            string? oldEmail = u.Email;
+            u.Email = email;
+            if (!_repo.TryUpdate(u, out errmsg))
+                return false;
+            _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, uid, 0,
+                string.IsNullOrEmpty(oldEmail)
+                    ? $"为 {u.Name}({u.Id}) 绑定邮箱 {email}"
+                    : $"将 {u.Name}({u.Id}) 的邮箱由 {oldEmail} 改为 {email}");
+            return true;
+        }
+
         public bool ResetPwd(int id, string? pwd, out string? errmsg)
         {
             if (string.IsNullOrEmpty(pwd))
@@ -445,6 +507,8 @@ namespace FCloud3.Services.Identities
             public int AvatarMaterialId { get; set; }
             public string? AvatarSrc { get; set; }
             public string? Desc { get; set; }
+            /// <summary>仅本人编辑资料时返回，避免公开资料泄露邮箱</summary>
+            public string? Email { get; set; }
             public UserType Type { get; set; }
             /// <summary>账户是否已注销</summary>
             public bool Deactivated { get; set; }
