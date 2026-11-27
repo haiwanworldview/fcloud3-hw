@@ -154,6 +154,11 @@ namespace FCloud3.Services.Identities
                 errmsg = "该账户已注销";
                 return false;
             }
+            if (u.Type >= UserType.StationMaster)
+            {
+                errmsg = "站长账号固定为 admin，不能注销";
+                return false;
+            }
             var ownedWikis = _wikiItemRepo.Existing.Where(x => x.OwnerUserId == uid).ToList();
             foreach (var w in ownedWikis)
             {

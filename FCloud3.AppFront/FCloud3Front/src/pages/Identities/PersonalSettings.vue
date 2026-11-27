@@ -398,9 +398,12 @@ onMounted(async()=>{
             <button class="logoutBtn" @click="logout">退出登录</button>
         </div>
         <h1 class="dangerTitle">注销账户</h1>
-        <div class="section dangerSection">
+        <div class="section dangerSection" v-if="myType < UserType.StationMaster">
             <p class="dangerHint">注销后将无法再登录，用户ID会被保留且不会被其他人占用；你的全部词条将自动隐藏，拥有者显示为“该用户已注销”。此操作不可恢复。</p>
             <button class="dangerBtn" :disabled="deactivating" @click="deactivateAccount">{{ deactivating?'注销中…':'注销账户' }}</button>
+        </div>
+        <div class="section dangerSection" v-else>
+            <p class="dangerHint">站长账号固定为 admin，不能注销。</p>
         </div>
         <HighRiskPassword ref="highRisk"></HighRiskPassword>
     </div>
