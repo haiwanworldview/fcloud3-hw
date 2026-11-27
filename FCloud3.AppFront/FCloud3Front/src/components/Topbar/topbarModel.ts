@@ -101,10 +101,6 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                 ]
             },
             {
-                Title: "关于",
-                Link: "/About"
-            },
-            {
                 Title: "更多",
                 SubItems: [
                     {
@@ -130,6 +126,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "海岏文库",
                         Link: "/FicKit/Article"
+                    },
+                    {
+                        Title: "关于",
+                        Link: "/About"
                     }
                 ]
             }
