@@ -4,7 +4,7 @@ import { injectApi } from '@/provides';
 import { Api } from '@/utils/com/api';
 import Index, { IndexColumn } from '@/components/Index/Index.vue';
 import { IndexResult } from '@/components/Index';
-import { UserIndexItem, getUserIndexItemsFromIndexResult } from '@/models/identities/user';
+import { UserIndexItem, UserType, getUserIndexItemsFromIndexResult } from '@/models/identities/user';
 import SideBar from '@/components/SideBar.vue';
 import ToUserOperation from './ToUserOperation.vue';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
@@ -62,7 +62,7 @@ onUnmounted(()=>{
                     <img :src="u.Avatar"/>
                     <div class="unameBox">
                         <div class="uname">
-                            <span :class="{deactivatedName: u.Deleted}">{{ u.Name }}</span>
+                            <span :class="{deactivatedName: u.Deleted, stationMasterName: u.TypeEnum === UserType.StationMaster}">{{ u.Name }}</span>
                             <span v-if="u.Deleted" class="deactivatedBadge">已注销</span>
                         </div>
                         <div class="uid">ID: {{ u.Id }}</div>
@@ -126,6 +126,10 @@ td{
 }
 .deactivatedName{
     color: #94a3b8;
+}
+.stationMasterName{
+    color: #dc2626;
+    font-weight: 600;
 }
 .deactivatedBadge{
     color: #dc2626;

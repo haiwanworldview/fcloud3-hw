@@ -35,7 +35,8 @@ namespace FCloud3.Entities.Identities
         Tourist = 0,
         Member = 1,
         Admin = 8,
-        SuperAdmin = 9
+        SuperAdmin = 9,
+        StationMaster = 10
     }
 
     public static class UserTypes
@@ -52,6 +53,8 @@ namespace FCloud3.Entities.Identities
                     return "管理";
                 case UserType.SuperAdmin:
                     return "超管";
+                case UserType.StationMaster:
+                    return "站长";
                 default:
                     return "??";
             }

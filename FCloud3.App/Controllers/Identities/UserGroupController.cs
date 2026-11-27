@@ -69,7 +69,7 @@ namespace FCloud3.App.Controllers.Identities
         public IActionResult AddUserToGroup(int groupId, int userId)
         {
             var type = _userService.GetCurrentUserType();
-            bool needAudit = type != UserType.SuperAdmin;
+            bool needAudit = type < UserType.SuperAdmin;
             var res = _userGroupService.AddUserToGroup(userId, groupId, needAudit, out string? errmsg);
             if (!res)
                 return this.ApiFailedResp(errmsg);

@@ -18,6 +18,7 @@ const { jumpToViewWiki, jumpToViewWikiCmt } = useWikiParsingRoutesJump();
 
 const isAdmin = computed(()=> (idenStore.iden.Type ?? 0) >= UserType.Admin)
 const isSuperAdmin = computed(()=> (idenStore.iden.Type ?? 0) >= UserType.SuperAdmin)
+const isStationMaster = computed(()=> (idenStore.iden.Type ?? 0) >= UserType.StationMaster)
 const isLoggedIn = computed(()=> idenStore.iden.Id > 0)
 
 /** 全屏通知 */
@@ -146,6 +147,7 @@ const fileRes = ref<AdminFileDetail|null>(null);
 const userNewName = ref('');
 const userNewPwd = ref('');
 const userNewType = ref(1);
+const canEditUserType = computed(()=> isStationMaster.value || (userRes.value?.Type ?? 0) < UserType.StationMaster)
 const wikiNewTitle = ref('');
 const wikiNewUrl = ref('');
 const wikiRemindContent = ref('');
@@ -293,7 +295,7 @@ async function changeUserPwd(){
 async function changeUserType(){
     if(!userRes.value) return;
     if(userNewType.value === userRes.value.Type){ pop.value?.show('用户等级没有变化','warning'); return }
-    const typeText = ({0:'游客',1:'会员',8:'管理',9:'超管'} as Record<number,string>)[userNewType.value] || String(userNewType.value)
+    const typeText = ({0:'游客',1:'会员',8:'管理',9:'超管',10:'站长'} as Record<number,string>)[userNewType.value] || String(userNewType.value)
     if(!window.confirm(`确定将用户 ${userRes.value.Name}（ID:${userRes.value.Id}）的等级改为“${typeText}”吗？`)) return;
     const pwd = await getAdminPwd('修改用户等级');
     if(!pwd) return;
@@ -686,15 +688,20 @@ onUnmounted(()=>{
                             <input type="password" v-model="userNewPwd" placeholder="新密码：字母开头，6~18位"/>
                             <button :disabled="adminActing" @click="changeUserPwd">重置密码</button>
                         </div>
-                        <div class="adminOpsRow">
+                        <div class="adminOpsRow" v-if="canEditUserType">
                             <span class="adminOpsLabel">更改等级</span>
                             <select v-model.number="userNewType">
                                 <option value="0">游客</option>
                                 <option value="1">会员</option>
                                 <option value="8">管理</option>
                                 <option value="9">超管</option>
+                                <option v-if="isStationMaster" value="10">站长</option>
                             </select>
                             <button :disabled="adminActing" @click="changeUserType">保存等级</button>
+                        </div>
+                        <div class="adminOpsRow" v-else>
+                            <span class="adminOpsLabel">更改等级</span>
+                            <span class="adminOpsStatus">站长等级只能由站长调整</span>
                         </div>
                     </template>
                 </div>

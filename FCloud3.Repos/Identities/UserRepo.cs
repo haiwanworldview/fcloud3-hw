@@ -51,6 +51,23 @@ namespace FCloud3.Repos.Identities
             return true;
         }
 
+        /// <summary>
+        /// 用户名为 admin 的账号固定为站长等级，应用启动时校正历史数据
+        /// </summary>
+        public int EnforceAdminStationMaster()
+        {
+            var admins = Existing.AsEnumerable()
+                .Where(x => x.Name?.Trim().Equals("admin", StringComparison.OrdinalIgnoreCase) == true
+                    && x.Type != UserType.StationMaster)
+                .ToList();
+            foreach (var u in admins)
+            {
+                u.Type = UserType.StationMaster;
+                base.Update(u);
+            }
+            return admins.Count;
+        }
+
         public void SetLastUpdateToNow()
         {
             int uid = _userIdProvider.Get();

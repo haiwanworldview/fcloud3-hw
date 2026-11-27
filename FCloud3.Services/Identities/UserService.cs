@@ -40,6 +40,10 @@ namespace FCloud3.Services.Identities
         private readonly PasswordResetCodeService _passwordResetCodeService = passwordResetCodeService;
         private readonly HighRiskEmailCodeService _highRiskEmailCodeService = highRiskEmailCodeService;
 
+        public const string StationMasterUserName = "admin";
+        public static bool IsStationMasterName(string? name)
+            => name?.Trim().Equals(StationMasterUserName, StringComparison.OrdinalIgnoreCase) == true;
+
         [GeneratedRegex("^[\\u4E00-\\u9FA5A-Za-z0-9_]+$")]
         private static partial Regex UsernameRegex();
         private const string UsernameRuleText = "用户名只能包含汉字、字母、数字、下划线";
@@ -297,6 +301,11 @@ namespace FCloud3.Services.Identities
             pwd ??= "";
             if (!BasicInfoCheck(name, pwd, null, out errmsg))
                 return false;
+            if (IsStationMasterName(name))
+            {
+                errmsg = "admin 为站长专用用户名，不能注册";
+                return false;
+            }
             if (!InviteCodeService.Check(inviteCode, out var usedInvite, out errmsg))
                 return false;
 
@@ -403,6 +412,19 @@ namespace FCloud3.Services.Identities
                 return false;
 
             bool nameChanged = name != u.Name;
+            if (nameChanged)
+            {
+                if (IsStationMasterName(u.Name))
+                {
+                    errmsg = "站长的用户名固定为 admin，不能修改";
+                    return false;
+                }
+                if (IsStationMasterName(name))
+                {
+                    errmsg = "admin 为站长专用用户名，其他成员不能使用";
+                    return false;
+                }
+            }
             u.Name = name;
             if (!string.IsNullOrEmpty(pwd))
                 u.PwdEncrypted = _userPwdEncryption.Run(pwd);
@@ -658,6 +680,16 @@ namespace FCloud3.Services.Identities
                 errmsg = null;
                 return true;
             }
+            if (IsStationMasterName(u.Name))
+            {
+                errmsg = "站长的用户名固定为 admin，不能修改";
+                return false;
+            }
+            if (IsStationMasterName(name))
+            {
+                errmsg = "admin 为站长专用用户名，其他成员不能使用";
+                return false;
+            }
             string oldName = u.Name ?? "";
             u.Name = name;
             if (!_repo.TryUpdate(u, out errmsg))
@@ -674,6 +706,21 @@ namespace FCloud3.Services.Identities
             if(u is null)
             {
                 errmsg = "找不到指定用户";
+                return false;
+            }
+            if (IsStationMasterName(u.Name) && targetType != UserType.StationMaster)
+            {
+                errmsg = "用户名为 admin 的账号固定为站长等级，不能调整";
+                return false;
+            }
+            if (targetType == UserType.StationMaster && operatingUserType < UserType.StationMaster)
+            {
+                errmsg = "只有站长可以将成员设为站长";
+                return false;
+            }
+            if (u.Type == UserType.StationMaster && operatingUserType < UserType.StationMaster)
+            {
+                errmsg = "只有站长可以调整站长等级";
                 return false;
             }
             if(u.Type >= UserType.Admin || targetType >= UserType.Admin)
@@ -714,6 +761,8 @@ namespace FCloud3.Services.Identities
                 return "管理";
             if(type == UserType.SuperAdmin)
                 return "超管";
+            if(type == UserType.StationMaster)
+                return "站长";
             return "未知";
         }
 

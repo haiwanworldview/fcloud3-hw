@@ -96,7 +96,7 @@ namespace FCloud3.App.Controllers.Sys
                 User u1 = new User()
                 {
                     Name = initUserName,
-                    Type = UserType.SuperAdmin,
+                    Type = UserType.StationMaster,
                     PwdEncrypted = new UserPwdEncryption().Run(initPassword)
                 };
                 _context.Users.AddRange(u1);

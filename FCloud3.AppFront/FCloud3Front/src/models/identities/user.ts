@@ -14,7 +14,8 @@ export enum UserType{
     Tourist = 0,
     Member = 1,
     Admin = 8,
-    SuperAdmin = 9
+    SuperAdmin = 9,
+    StationMaster = 10
 }
 
 export interface UserIndexItem{
@@ -64,6 +65,8 @@ export function userTypeText(type: UserType): { type: string, color: string } {
         return {type: "管理", color: "#990"}
     }else if(type == UserType.SuperAdmin){
         return {type: "超管", color: "#930"}
+    }else if(type == UserType.StationMaster){
+        return {type: "站长", color: "#dc2626"}
     }else{
         return {type: "未知", color: "#aaa"}
     }

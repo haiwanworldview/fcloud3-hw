@@ -1,4 +1,5 @@
 using FCloud3.Repos;
+using FCloud3.Repos.Identities;
 using FCloud3.App.Services;
 using FCloud3.App.Services.Logging;
 using FCloud3.Services;
@@ -41,6 +42,21 @@ try
     builder.SetupFicKitTransportPaint();
 
     var app = builder.Build();
+
+    // 历史数据校正：用户名为 admin 的账号固定为站长
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            var count = scope.ServiceProvider.GetRequiredService<UserRepo>().EnforceAdminStationMaster();
+            if (count > 0)
+                Log.Information("已将 {Count} 个 admin 账号校正为站长等级", count);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "校正 admin 站长等级失败（数据库可能尚未初始化）");
+        }
+    }
 
     //词条访问设置文件所在的基础目录（与 Data 目录同级）
     FCloud3.Services.Etc.WikiAccessSettingService.BaseDir = app.Environment.ContentRootPath;
