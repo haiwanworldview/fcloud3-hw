@@ -23,7 +23,8 @@ namespace FCloud3.Services.Identities
         NotificationService notificationService,
         EmailSenderService emailSenderService,
         EmailBindCodeService emailBindCodeService,
-        PasswordResetCodeService passwordResetCodeService)
+        PasswordResetCodeService passwordResetCodeService,
+        HighRiskEmailCodeService highRiskEmailCodeService)
     {
         private readonly UserRepo _repo = repo;
         private readonly MaterialRepo _materialRepo = materialRepo;
@@ -36,6 +37,7 @@ namespace FCloud3.Services.Identities
         private readonly EmailSenderService _emailSenderService = emailSenderService;
         private readonly EmailBindCodeService _emailBindCodeService = emailBindCodeService;
         private readonly PasswordResetCodeService _passwordResetCodeService = passwordResetCodeService;
+        private readonly HighRiskEmailCodeService _highRiskEmailCodeService = highRiskEmailCodeService;
 
         [GeneratedRegex("^[\\u4E00-\\u9FA5A-Za-z0-9_]+$")]
         private static partial Regex UsernameRegex();
@@ -309,6 +311,53 @@ namespace FCloud3.Services.Identities
         }
 
         /// <summary>
+        /// 高危操作：向当前用户绑定邮箱发送验证码
+        /// </summary>
+        public async Task<(bool ok, string? errmsg)> SendHighRiskActionEmailCode(int uid)
+        {
+            var u = _repo.GetById(uid);
+            if (u is null)
+                return (false, "找不到指定用户");
+            string? email = u.Email?.Trim();
+            if (string.IsNullOrEmpty(email))
+                return (false, "当前账号未绑定邮箱，请使用密码验证");
+            if (!_emailSenderService.IsConfigured())
+                return (false, "邮件服务尚未配置，请使用密码验证");
+
+            string? code = _highRiskEmailCodeService.Create(uid, email, out string? errmsg);
+            if (code is null)
+                return (false, errmsg);
+            bool sent = await _emailSenderService.SendHighRiskActionCodeAsync(email, u.Name ?? "用户", code);
+            if (!sent)
+            {
+                _highRiskEmailCodeService.Discard(uid, email);
+                return (false, "验证码邮件发送失败，请稍后重试");
+            }
+            return (true, null);
+        }
+
+        /// <summary>
+        /// 高危操作：邮箱验证码验证通过后签发一次性验证令牌
+        /// </summary>
+        public bool VerifyHighRiskActionEmailCode(int uid, string? code, out string? token, out string? errmsg)
+        {
+            token = null;
+            var u = _repo.GetById(uid);
+            if (u is null)
+            {
+                errmsg = "找不到指定用户";
+                return false;
+            }
+            string? email = u.Email?.Trim();
+            if (string.IsNullOrEmpty(email))
+            {
+                errmsg = "当前账号未绑定邮箱，请使用密码验证";
+                return false;
+            }
+            return _highRiskEmailCodeService.ValidateAndConsume(uid, email, code, out token, out errmsg);
+        }
+
+        /// <summary>
         /// 核对当前登录用户的原密码（高危操作前的二次验证）
         /// </summary>
         public bool VerifyPwd(int uid, string? pwd, out string? errmsg)
@@ -325,6 +374,8 @@ namespace FCloud3.Services.Identities
                 errmsg = "账户状态异常，无法验证";
                 return false;
             }
+            if (pwd.StartsWith(HighRiskEmailCodeService.TokenPrefix, StringComparison.Ordinal))
+                return _highRiskEmailCodeService.ValidateToken(uid, pwd, out errmsg);
             if (u.PwdEncrypted != _userPwdEncryption.Run(pwd))
             {
                 errmsg = "密码错误，请重输";

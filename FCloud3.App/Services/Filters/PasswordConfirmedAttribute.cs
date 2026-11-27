@@ -33,7 +33,7 @@ namespace FCloud3.App.Services.Filters
                 pwd ??= request.Query["verifyPwd"];
                 if (string.IsNullOrEmpty(pwd))
                 {
-                    context.Result = new ApiResponse(null, false, "请输入密码进行验证").BuildResult();
+                    context.Result = new ApiResponse(null, false, "请先完成密码或邮箱验证码验证").BuildResult();
                     return;
                 }
                 if (!userService.VerifyPwd(userInfo.Id, pwd, out string? errmsg))

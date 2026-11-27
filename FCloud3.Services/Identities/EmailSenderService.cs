@@ -32,6 +32,14 @@ namespace FCloud3.Services.Identities
             return await SendAsync(toEmail, "海岏团队邮箱绑定验证码", body, "邮箱绑定");
         }
 
+        public async Task<bool> SendHighRiskActionCodeAsync(string toEmail, string userName, string code)
+        {
+            string body = $"您好，{userName}。您正在验证海岏团队的高危操作身份。" +
+                          $"验证码是{code}，验证码在10分钟内有效。" +
+                          "如非本人操作，请忽略本邮件。";
+            return await SendAsync(toEmail, "海岏团队高危操作验证码", body, "高危操作验证");
+        }
+
         public async Task<bool> SendPasswordResetCodeAsync(string toEmail, string userName, string code)
         {
             string body = $"您好，{userName}。您正在使用本邮箱重置您在海岏团队的密码。" +

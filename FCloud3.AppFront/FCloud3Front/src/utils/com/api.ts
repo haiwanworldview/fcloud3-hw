@@ -114,6 +114,28 @@ export class Api{
                     undefined,undefined,true)
                 return res.success
             },
+            sendHighRiskActionEmailCode: async()=>{
+                var res = await this.httpClient.request(
+                    "/api/User/SendHighRiskActionEmailCode",
+                    "postForm",
+                    {},
+                    undefined,
+                    undefined,
+                    true)
+                return res.success
+            },
+            verifyHighRiskActionEmailCode: async(code:string)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/VerifyHighRiskActionEmailCode",
+                    "postForm",
+                    {code},
+                    undefined,
+                    undefined,
+                    true)
+                if(res.success){
+                    return res.data as string
+                }
+            },
             editExe: async(user:User, verifyPwd?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/EditExe",

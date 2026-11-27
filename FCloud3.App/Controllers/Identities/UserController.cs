@@ -165,6 +165,31 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp(u);
         }
 
+        /// <summary>
+        /// 高危操作：发送邮箱验证码
+        /// </summary>
+        [Authorize]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 3)]
+        public async Task<IActionResult> SendHighRiskActionEmailCode()
+        {
+            var (ok, errmsg) = await _userService.SendHighRiskActionEmailCode(_user.Id);
+            if (!ok)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 高危操作：验证邮箱验证码并返回一次性验证令牌
+        /// </summary>
+        [Authorize]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 5)]
+        public IActionResult VerifyHighRiskActionEmailCode(string? code)
+        {
+            if (!_userService.VerifyHighRiskActionEmailCode(_user.Id, code, out string? token, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp((object?)token);
+        }
+
         [Authorize]
         public IActionResult VerifyPwd(string? password)
         {

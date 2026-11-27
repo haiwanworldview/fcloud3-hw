@@ -358,20 +358,16 @@ async function unrestrictLogin(item:LoginRestrictionItem){
 /** 全部退出登录（仅超管） */
 const httpClient = injectHttp();
 const identityProvider = injectIdentityInfoProvider();
-const logoutAllPwd = ref('');
 const loggingOutAll = ref(false);
 async function logoutAllUsers(){
-    if(!logoutAllPwd.value){
-        pop.value?.show('请输入密码','warning');
-        return;
-    }
     if(!window.confirm('此操作会让所有已登录用户立即退出登录（包括你本人），确定继续？'))
         return;
+    const verify = await highRisk.value?.requestPassword('全部退出登录');
+    if(!verify) return;
     loggingOutAll.value = true;
-    const ok = await api.etc.security.logoutAll(logoutAllPwd.value);
+    const ok = await api.etc.security.logoutAll(verify);
     loggingOutAll.value = false;
     if(ok){
-        logoutAllPwd.value = '';
         httpClient.clearToken();
         identityProvider.clearCache();
         jumpToLogin(false);
@@ -769,9 +765,8 @@ onUnmounted(()=>{
 
             <div v-if="isSuperAdmin" class="card dangerCard">
                 <h2>全部退出登录</h2>
-                <p class="hint">让所有已登录用户立即失效并退回登录页。仅超级管理员可用，属于高危操作，需要输入密码确认。</p>
+                <p class="hint">让所有已登录用户立即失效并退回登录页。仅超级管理员可用，属于高危操作，需要完成密码或邮箱验证码验证。</p>
                 <div class="queryRow">
-                    <input type="password" v-model="logoutAllPwd" placeholder="输入你的密码" @keyup.enter="logoutAllUsers"/>
                     <button class="dangerBtn" :disabled="loggingOutAll" @click="logoutAllUsers">{{ loggingOutAll ? '处理中…' : '全部退出登录' }}</button>
                 </div>
             </div>
