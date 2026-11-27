@@ -140,7 +140,7 @@ function toggleFold(){
     align-items: center;
     .noticeBtn{
         display: inline-block;
-        padding: 7px 18px;
+        padding: 6px 16px;
         background: rgba(28,63,109,0.72);
         border: 1px solid rgba(90,130,220,0.65);
         border-radius: 13px;
