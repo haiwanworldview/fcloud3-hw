@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_B737-800_mske7yli_0_01",
+      "name": "B737-800",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______10.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_CFM56_mske7ylh_0_00",
+      "name": "CFM56",
+      "files": {
+        "left": "engines/______9.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

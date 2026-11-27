@@ -383,8 +383,4 @@ FodyWeavers.xsd
 # default data storage
 /FCloud3.App/Data
 
-# TransportPaint 素材（由 FCloud3.AppFront/tp-assets 同步物化，不进 git）
-/FCloud3.App/Assets
-
-# TransportPaint 前端页面（由 @fickit/transportpaint 包复制生成，不进 git）
-/FCloud3.AppFront/FCloud3Front/public/transportpaint
+# TransportPaint 素材与前端页面随仓库提交，部署后默认可用

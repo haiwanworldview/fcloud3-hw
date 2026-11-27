@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 上杭. All rights reserved.
+  未经本作者事先书面许可，不得以任何形式或方式复制、修改、分发、
+  再许可、销售本软件及其副本，或将其用于任何商业或非商业用途。
+  如需授权，请联系：3034378164@qq.com
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>模板PNG生成器</title>
+<style>
+body{font-family:"Microsoft YaHei",sans-serif;background:#1a1d2e;color:#ddd;padding:20px;text-align:center}
+h1{color:#f0f0f0;margin-bottom:8px}
+.sub{font-size:13px;color:#889;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1100px;margin:0 auto}
+.card{background:#222640;border-radius:12px;padding:16px;border:1px solid #333}
+.card h3{color:#5b9cf5;margin-bottom:8px}
+canvas{display:block;margin:0 auto 12px;background:#252836;border-radius:6px;max-width:100%}
+.btn{display:inline-block;padding:8px 20px;background:#5b9cf5;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit;margin:4px}
+.btn:hover{background:#4a8de4}
+.note{font-size:11px;color:#889;margin-top:12px}
+</style>
+
+<script src="tp-boot.js"></script>
+</head>
+<body>
+<h1>📐 标定工具 — 共享部件自动定位</h1>
+<p class="sub">上传与视图同尺寸的标定图（图上用固定色号色块标出部件位置），自动识别色块并生成锚点，保存到该模板的 calib.json。<br>
+色号表（内置，由 shared_parts/types.json 注册表驱动，可新增自定义类型与色号）：#FF0000 前轮 / #00FF00 后轮（左右视图；红→frontWheels，绿→rearWheels 分开存）· #0000FF 后视镜（左右视图，也可前脸）· #FFFF00 车顶设备（四视图均可）· #FF00FF 车头 side（左右视图，也可前脸）· #00FFFF 车尾 side（左右视图，也可尾部）· #800080 车门（左右视图，多个色块=多扇车门）。<br>
+色块外接矩形中心 = 部件绘制位置，宽高 = 显示尺寸。底图可透明或白色，识别时忽略背景。</p>
+
+<div class="card" style="max-width:1100px;margin:0 auto;text-align:left">
+  <div style="background:#222640;border:1px solid #3a4a6a;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:12px;color:#ccc;line-height:1.7">
+    <b style="color:#f0c040">📖 使用指南</b><br>
+    · <b>标定方式</b>：两种任选——「🔍 识别色块」用色块图自动识别；「🖱 拖拽编辑」直接在 detail 底图上拖框（更精确，可选类型/设拉伸/设锚定）。<br>
+    · <b>车顶分段拉伸（所有模板通用，无需铰接开关）</b>：车顶小图做成「前段+中段+后段」一张图（素材左端=前段/车头方向）。拖拽编辑选中车顶锚点后，点「🎯 素材三段标定」，在<b>部件素材图</b>上水平拖一个框：<b>框内=中段（可拉伸）</b>、<b>框左外=前段</b>、<b>框右外=后段</b>——直接换算素材像素；渲染时中段自动拉伸到<b>黄色标定区域（锚点）长度</b>（即车身车顶长），10m/12m/18m 共用一张车顶图。独立「🛡 车顶三段标定」页面（admin 入口）按素材级保存，多版本一次生效。<br>
+    · <b>铰接车断开布局（可选）</b>：版本勾选「铰接车」后，把车顶标成<b>两个锚点</b>——前段选 part=「前段」+hAnchor=「贴左」，后段选 part=「后段」+hAnchor=「贴右」，中间另标「铰接棚」类型锚点，天然断开。<br>
+    · <b>同系列自动派生</b>：标定一个变体后，给贴端部件设 hAnchor（车头/后视镜=贴左、车尾=贴右、车顶分段=前贴左后贴右），点「📐 派生到同系列」→ 勾选目标变体 → 执行，自动按车身长度生成其他变体的标定（车轮勿设 hAnchor）。<br>
+    · 保存需管理员登录（/fickit-demo/）。
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+    <div><label style="display:block;font-size:12px;color:#889;margin-bottom:4px">模板</label><select id="calibTemplate" style="min-width:170px;padding:7px 10px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd"></select></div>
+    <div><label style="display:block;font-size:12px;color:#889;margin-bottom:4px">版本</label><select id="calibVariant" style="min-width:150px;padding:7px 10px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd;display:none"></select></div>
+    <div><label style="display:block;font-size:12px;color:#889;margin-bottom:4px">视图</label><select id="calibView" style="padding:7px 10px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd">
+      <option value="left">左侧 left</option>
+      <option value="right">右侧 right</option>
+      <option value="front">前脸 front</option>
+      <option value="back">尾部 back</option>
+    </select></div>
+    <div><label style="display:block;font-size:12px;color:#889;margin-bottom:4px">标定图 PNG（可多张叠加，重叠部件拆分到不同图）</label><div id="calibSlots"></div><button class="btn" id="calibAddImg" style="padding:3px 10px;font-size:12px">+ 添加一张</button></div>
+    <button class="btn" id="calibScanBtn">🔍 识别色块</button>
+    <button class="btn" id="calibDragBtn">🖱 拖拽编辑</button>
+    <button class="btn" id="calibDeriveBtn" title="把当前变体的标定按 hAnchor 规则派生到同组其他变体（同系列不同长度）">📐 派生到同系列</button>
+    <button class="btn" id="calibSaveBtn">💾 保存标定（需管理员）</button>
+  </div>
+  <div id="calibDragBar" style="display:none;background:#222640;border:1px solid #333;border-radius:8px;padding:8px 12px;margin-bottom:8px">
+    <span style="font-size:12px;color:#889;margin-right:8px">拖拽编辑：选类型后在画布上拖框创建；点击选中可移动/缩放/删除；拖动时自动吸附对齐线</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
+      <div><label style="display:block;font-size:11px;color:#889">部件类型</label><select id="calibDragType" style="padding:5px 8px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd"></select></div>
+      <div><label style="display:block;font-size:11px;color:#889">水平锚定 hAnchor（派生用）</label><select id="calibDragAnchor" style="padding:5px 8px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd">
+        <option value="">无（按比例缩放）</option>
+        <option value="left">贴左（距左边缘固定）</option>
+        <option value="right">贴右（距右边缘固定）</option>
+        <option value="center">居中</option>
+      </select></div>
+      <div><label style="display:block;font-size:11px;color:#889">拉伸左端 px（源图不变形区）</label><input type="number" id="calibDragStL" value="0" min="0" style="width:70px;padding:5px 6px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd"></div>
+      <div><label style="display:block;font-size:11px;color:#889">拉伸右端 px</label><input type="number" id="calibDragStR" value="0" min="0" style="width:70px;padding:5px 6px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd"></div>
+      <div><label style="display:block;font-size:11px;color:#889">拉伸模式</label><select id="calibDragStMode" style="padding:5px 8px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd">
+        <option value="stretch">拉伸中段</option>
+        <option value="tile">平铺中段</option>
+      </select></div>
+      <div><label style="display:block;font-size:11px;color:#889">分段 part（铰接车车顶）</label><select id="calibDragPart" style="padding:5px 8px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd">
+        <option value="">整段（full）</option>
+        <option value="front">前段（左端+中段拉伸）</option>
+        <option value="rear">后段（中段拉伸+右端）</option>
+      </select></div>
+      <button class="btn" id="calibDragStretchBtn" style="padding:4px 10px;font-size:11px" title="选中锚点后点此，在「部件素材图」上水平拖框定义三段：框内=中段（可拉伸）、框左外=前段、框右外=后段（素材像素，自动写入锚点 stretch）">🎯 素材三段标定</button>
+      <button class="btn" id="calibDragDel" style="padding:4px 10px;font-size:11px">🗑 删除选中</button>
+      <span id="calibDragSel" style="font-size:11px;color:#5b9cf5"></span>
+    </div>
+    <!-- [TP] 素材三段可视化标定：在部件素材图（如 roof 小图）上拖框定义前/中/后段 -->
+    <div id="calibSrcBar" style="display:none;margin-top:8px;border-top:1px dashed #3a4a6a;padding-top:8px">
+      <div style="font-size:12px;color:#f0c040;margin-bottom:4px">🎯 素材三段标定 — 在下面「部件素材图」上水平拖一个框：<b>框内=中段（可拉伸）</b>，<b>框左外=前段</b>，<b>框右外=后段</b>（素材宽 <span id="calibSrcW" style="color:#5b9cf5">-</span>px）</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <canvas id="calibSrcCanvas" width="640" height="80" style="background:#1a1d2e;border:1px solid #333;border-radius:6px;cursor:crosshair"></canvas>
+        <div style="font-size:11px;color:#889;line-height:1.8">
+          <div>左端(前段) px：<b id="calibSrcL" style="color:#5b9cf5">0</b></div>
+          <div>右端(后段) px：<b id="calibSrcR" style="color:#5b9cf5">0</b></div>
+          <div>素材文件：<span id="calibSrcFile" style="color:#aaa">-</span></div>
+          <div style="color:#667">黄色区域（锚点）长度 = 车身车顶长，渲染时中段自动拉伸到该长度</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="calibDeriveBar" style="display:none;background:#222640;border:1px solid #333;border-radius:8px;padding:8px 12px;margin-bottom:8px">
+    <span style="font-size:12px;color:#889">派生标定：把当前变体（<b id="calibDeriveSrc"></b>）已标定的锚点，按各锚点的 hAnchor 规则复制到目标变体（同系列不同长度）。车轮等轴距相关部件请勿设 hAnchor（会按比例缩放）。</span>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap" id="calibDeriveTargets"></div>
+    <button class="btn" id="calibDeriveGo" style="padding:4px 12px;font-size:12px">▶ 执行派生</button>
+  </div>
+  <div id="calibMsg" style="font-size:12px;color:#889;min-height:18px;margin-bottom:8px"></div>
+  <canvas id="calibCanvas" width="900" height="420" style="background:#252836;border-radius:6px;max-width:100%"></canvas>
+  <div style="margin-top:12px">
+    <table id="calibTable" style="width:100%;font-size:12px;border-collapse:collapse">
+      <thead><tr style="color:#5b9cf5;text-align:left"><th style="padding:6px">类型</th><th>色号</th><th>来源图</th><th>中心X</th><th>中心Y</th><th>宽w</th><th>高h</th><th>操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+
+<script>
+// ============ 标定工具：色块识别 + 锚点保存 ============
+(function(){
+  var tplSel=document.getElementById('calibTemplate'),variantSel=document.getElementById('calibVariant'),viewSel=document.getElementById('calibView');
+  var slotsEl=document.getElementById('calibSlots'),addBtn=document.getElementById('calibAddImg'),scanBtn=document.getElementById('calibScanBtn'),saveBtn=document.getElementById('calibSaveBtn');
+  var msgEl=document.getElementById('calibMsg'),cv=document.getElementById('calibCanvas'),cctx=cv.getContext('2d');
+  var tbody=document.getElementById('calibTable').querySelector('tbody');
+  // [TP] 色号表由部件类型注册表（shared_parts/types.json）动态生成：
+  // 内置 wheels 保留红/绿双色（frontWheels/rearWheels），其余类型一色一键（锚点键=类型 id）
+  var COLOR_DEFS=[
+    {type:'frontWheels',label:'前轮',key:'red',r:255,g:0,b:0,hex:'#FF0000'},
+    {type:'rearWheels',label:'后轮',key:'green',r:0,g:255,b:0,hex:'#00FF00'},
+    {type:'mirrors',label:'后视镜',key:'blue',r:0,g:0,b:255,hex:'#0000FF'},
+    {type:'roof',label:'车顶设备',key:'yellow',r:255,g:255,b:0,hex:'#FFFF00'},
+    {type:'fronts',label:'车头 side',key:'magenta',r:255,g:0,b:255,hex:'#FF00FF'},
+    {type:'backs',label:'车尾 side',key:'cyan',r:0,g:255,b:255,hex:'#00FFFF'},
+    {type:'doors',label:'车门',key:'purple',r:128,g:0,b:128,hex:'#800080'}
+  ];
+  var TYPE_CATEGORIES=[]; // 全部类别 [{id,name,types}]
+  // 加载类型注册表：按当前模板组的车辆类别选择色号定义（不同交通工具可用各自色号，互不冲突）
+  function loadTypes(){
+    return fetch('/fickit/transportpaint/shared_parts/types.json').then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.json();
+    }).then(function(d){
+      if(d&&Array.isArray(d.categories)&&d.categories.length){
+        TYPE_CATEGORIES=d.categories;
+      }else if(d&&Array.isArray(d.types)&&d.types.length){
+        TYPE_CATEGORIES=[{id:'bus',name:'公交',types:d.types}];
+      }
+      applyVehicleColors();
+    }).catch(function(){ /* 注册表缺失时用内置 7 色 */ });
+  }
+  // [TP] 内置类型 → 标定色号定义（type=锚点键），按类别生成（不再无条件加 bus 7 色）
+  function builtinCalibDefsTP(typeId){
+    switch(typeId){
+      case 'wheels': return [
+        {type:'frontWheels',label:'前轮',key:'red',r:255,g:0,b:0,hex:'#FF0000'},
+        {type:'rearWheels',label:'后轮',key:'green',r:0,g:255,b:0,hex:'#00FF00'}
+      ];
+      case 'mirrors': return [{type:'mirrors',label:'后视镜',key:'blue',r:0,g:0,b:255,hex:'#0000FF'}];
+      case 'roof': return [{type:'roof',label:'车顶设备',key:'yellow',r:255,g:255,b:0,hex:'#FFFF00'}];
+      case 'fronts': return [{type:'fronts',label:'车头 side',key:'magenta',r:255,g:0,b:255,hex:'#FF00FF'}];
+      case 'backs': return [{type:'backs',label:'车尾 side',key:'cyan',r:0,g:255,b:255,hex:'#00FFFF'}];
+      case 'doors': return [{type:'doors',label:'车门',key:'purple',r:128,g:0,b:128,hex:'#800080'}];
+      default: return null;
+    }
+  }
+  // 根据当前模板组 vehicle 重建 COLOR_DEFS：该类别所有类型（内置映射 + 自定义色号）
+  function applyVehicleColors(){
+    COLOR_DEFS=[];
+    var g=groups.find(function(x){return x.id===tplSel.value});
+    var v=g&&g.vehicle;
+    var cat=TYPE_CATEGORIES.find(function(c){return c.id===v})||TYPE_CATEGORIES.find(function(c){return c.id==='bus'});
+    if(!cat)return;
+    (cat.types||[]).forEach(function(t){
+      var defs=builtinCalibDefsTP(t.id);
+      if(defs){defs.forEach(function(d){COLOR_DEFS.push(d)});return}
+      var c=hexToRgb(t.color);
+      if(!c)return;
+      COLOR_DEFS.push({type:t.id,label:t.name||t.id,key:t.id,r:c.r,g:c.g,b:c.b,hex:t.color.toUpperCase()});
+    });
+    if(dragMode)fillDragTypeSel();
+  }
+  function fillDragTypeSel(){
+    if(!dragMode)return;
+    var seen={};
+    dragTypeSel.innerHTML='';
+    COLOR_DEFS.forEach(function(cd){
+      if(seen[cd.type])return;
+      seen[cd.type]=1;
+      var o=document.createElement('option');
+      o.value=cd.type;o.textContent=(cd.label||cd.type);
+      dragTypeSel.appendChild(o);
+    });
+  }
+  function hexToRgb(h){
+    var m=/^#?([0-9a-fA-F]{6})$/.exec(String(h||''));
+    if(!m)return null;
+    var v=parseInt(m[1],16);
+    return{r:(v>>16)&255,g:(v>>8)&255,b:v&255};
+  }
+  var TOL=15;
+  var slots=[];         // 多张标定图 [{file,img,anchors}]，各图独立识别后合并
+  var curAnchors={};    // 合并后的锚点 {type:[{x,y,w,h,color,src}]}
+  var curScale=1;       // 预览缩放
+  var groups=[],curFolder='';
+
+  function setMsg(t,c){msgEl.innerHTML='<span style="color:'+(c||'#889')+'">'+t+'</span>'}
+  function colorHex(k){var d=null;COLOR_DEFS.forEach(function(c){if(c.key===k)d=c});return d?d.hex:'-'}
+  function currentVariant(){
+    var g=groups.find(function(x){return x.id===tplSel.value});
+    if(!g)return null;
+    var v=variantSel.value?g.variants.find(function(x){return x.id===variantSel.value}):null;
+    return v||g.variants[0]||null;
+  }
+  function populateVariants(){
+    var g=groups.find(function(x){return x.id===tplSel.value});
+    variantSel.innerHTML=g&&g.variants?g.variants.map(function(v){return '<option value="'+v.id+'">'+v.name+'</option>'}).join(''):'';
+    variantSel.style.display=(g&&g.variants&&g.variants.length>1)?'':'none';
+  }
+
+  // 加载模板列表（组→版本；旧格式自动包装为单版本组）
+  loadTypes().then(function(){return fetch(API_BASE + '/templates').then(function(r){return r.json()})}).then(function(list){
+    groups=(list||[]).map(function(g){
+      if(g&&Array.isArray(g.variants)&&g.variants.length)return g;
+      return{id:g.id,name:g.name,variants:[{id:g.id||g.folder,name:g.name,folder:g.folder||g.id,views:g.views||{}}]};
+    });
+    groups.forEach(function(g){var o=document.createElement('option');o.value=g.id;o.textContent=g.name+' ('+g.id+')';tplSel.appendChild(o)});
+    if(groups.length){populateVariants();loadViewAnchors();}
+  }).catch(function(){setMsg('无法加载模板列表','#f06060')});
+
+  tplSel.addEventListener('change',function(){applyVehicleColors();populateVariants();loadViewAnchors()});
+  variantSel.addEventListener('change',loadViewAnchors);
+  viewSel.addEventListener('change',loadViewAnchors);
+
+  // 多张标定图插槽：可增删，每张独立上传
+  addBtn.addEventListener('click',function(){addSlot(null)});
+  function addSlot(img){
+    var s={file:null,img:img||null,anchors:null};
+    slots.push(s);
+    var row=document.createElement('div');row.className='calib-slot';
+    row.innerHTML='<input type="file" class="cs-file" accept="image/*" style="max-width:190px;font-size:11px;color:#ddd"> <button class="btn" style="padding:2px 8px;font-size:11px">移除</button> <span class="cs-status" style="font-size:11px;color:#889">未加载</span>';
+    slotsEl.appendChild(row);
+    var inp=row.querySelector('.cs-file');
+    inp.addEventListener('change',function(){
+      var f=inp.files[0];if(!f)return;
+      var rd=new FileReader();
+      rd.onload=function(ev){
+        var im=new Image();
+        im.onload=function(){s.file=f;s.img=im;s.anchors=null;row.querySelector('.cs-status').textContent='已加载 '+im.width+'x'+im.height;mergeSlots();renderPreview();renderTable()};
+        im.src=ev.target.result;
+      };
+      rd.readAsDataURL(f);
+    });
+    row.querySelector('button').addEventListener('click',function(){
+      var i=slots.indexOf(s);if(i>=0)slots.splice(i,1);
+      row.remove();mergeSlots();renderPreview();renderTable();
+    });
+    if(img){inp.style.display='none';row.querySelector('.cs-status').textContent='已加载 '+(img.width||'')+'x'+(img.height||'');}
+    mergeSlots();renderPreview();renderTable();
+  }
+  // 合并各图锚点：同类型 concat，标注 src=图编号
+  function mergeSlots(){
+    curAnchors={};
+    for(var i=0;i<slots.length;i++){
+      var s=slots[i];
+      if(!s.anchors)continue;
+      for(var t in s.anchors){
+        if(!curAnchors[t])curAnchors[t]=[];
+        (s.anchors[t]||[]).forEach(function(a){curAnchors[t].push({x:a.x,y:a.y,w:a.w,h:a.h,color:a.color,src:i})});
+      }
+    }
+  }
+  // 读取该视图已有锚点（calib.json）+ 自动加载已持久化的多张标定图（优先多图，无则单图）
+  function loadViewAnchors(){
+    curAnchors={};slots=[];slotsEl.innerHTML='';curScale=1;
+    var t=currentVariant();
+    if(!t){curFolder='';return}
+    curFolder=t.folder||t.id;
+    // [TP] 加载当前视图 detail 作半透明底图（方便对齐标定）
+    loadBaseImage();
+    probeImages(viewSel.value);
+    fetch('/fickit/transportpaint/templates/'+curFolder+'/calib.json').then(function(r){
+      if(!r.ok)throw new Error('no calib');
+      return r.json();
+    }).then(function(c){
+      var v=c[viewSel.value];
+      if(v){Object.keys(v).forEach(function(k){curAnchors[k]=v[k]})}
+      setMsg('已加载现有标定（如有）');
+    }).catch(function(){curAnchors={};setMsg('该模板暂无标定文件')}).then(function(){
+      renderPreview();renderTable();
+    });
+  }
+  function probeImages(view){
+    function okImg(url,cb){
+      var im=new Image();
+      im.onload=function(){if(im.naturalWidth>0)cb(im)};
+      im.src=url;
+    }
+    function tryIdx(idx){
+      var url='/fickit/transportpaint/templates/'+curFolder+'/calib_'+view+'_'+idx+'.png';
+      fetch(url).then(function(r){
+        if(r.ok){
+          okImg(url,function(im){addSlot(im);if(idx<8)tryIdx(idx+1)});
+        }else if(idx===1){
+          // 无多图，尝试旧单图 calib_<view>.png
+          var u2='/fickit/transportpaint/templates/'+curFolder+'/calib_'+view+'.png';
+          fetch(u2).then(function(r2){if(r2.ok)okImg(u2,function(im){addSlot(im)})}).catch(function(){});
+        }
+      }).catch(function(){});
+    }
+    tryIdx(1);
+  }
+
+  // 预览：多图叠加绘制 + 合并锚点框（标注来源图）
+  function renderPreview(){
+    cctx.clearRect(0,0,cv.width,cv.height);
+    var base=null;
+    for(var i=0;i<slots.length;i++){if(slots[i].img){base=slots[i].img;break}}
+    // [TP] detail 底图：优先标定图；无标定图时用当前视图 detail（baseImg）作半透明底图方便对齐。
+    // 有标定图时也叠加 detail 半透明作参考（标定图在上、detail 在下）。
+    var ref=base||baseImg;
+    if(!ref){cctx.fillStyle='#889';cctx.font='14px sans-serif';cctx.textAlign='center';cctx.fillText('请上传标定图（或进入拖拽编辑自动加载 detail 底图）',cv.width/2,cv.height/2);return}
+    var s=Math.min(cv.width/ref.width,cv.height/ref.height);
+    curScale=s;
+    // 先画 detail 底图（半透明）
+    if(baseImg){
+      cctx.globalAlpha=0.35;
+      cctx.drawImage(baseImg,0,0,Math.round(baseImg.width*s),Math.round(baseImg.height*s));
+      cctx.globalAlpha=1;
+    }
+    // 再画标定图（半透明，叠加）
+    if(base){
+      for(var j=0;j<slots.length;j++){
+        var im=slots[j].img;if(!im)continue;
+        cctx.globalAlpha=0.6;
+        cctx.drawImage(im,0,0,Math.round(im.width*s),Math.round(im.height*s));
+      }
+      cctx.globalAlpha=1;
+    }
+    var colors={'red':'#ff0000','green':'#00ff00','blue':'#0000ff','yellow':'#ffff00','magenta':'#ff00ff','cyan':'#00ffff','purple':'#800080'};
+    Object.keys(curAnchors).forEach(function(type){
+      (curAnchors[type]||[]).forEach(function(a){
+        var col=colors[a.color]||'#ffffff';
+        cctx.strokeStyle=col;cctx.lineWidth=2;
+        cctx.strokeRect((a.x-a.w/2)*s,(a.y-a.h/2)*s,a.w*s,a.h*s);
+        cctx.fillStyle=col;cctx.font='11px sans-serif';
+        cctx.fillText(type+(a.src!=null?('#'+(a.src+1)):'')+' '+a.w+'x'+a.h,(a.x-a.w/2)*s,(a.y-a.h/2)*s-4);
+      })
+    });
+  }
+
+  function renderTable(){
+    var rows=[];
+    Object.keys(curAnchors).forEach(function(type){
+      (curAnchors[type]||[]).forEach(function(a,i){
+        rows.push('<tr><td style="padding:4px 6px">'+type+'</td><td>'+colorHex(a.color)+'</td><td>'+(a.src!=null?(a.src+1):'-')+'</td><td>'+a.x+'</td><td>'+a.y+'</td><td>'+a.w+'</td><td>'+a.h+'</td><td><button class="btn" style="padding:2px 10px;font-size:11px" onclick="calibDel(\''+type+'\','+i+')">删除</button></td></tr>')
+      })
+    });
+    tbody.innerHTML=rows.join('')||'<tr><td colspan="8" style="color:#889;padding:8px">暂无锚点</td></tr>';
+  }
+
+  // 识别：逐张扫描，各图锚点存入插槽后合并
+  scanBtn.addEventListener('click',function(){
+    var withImg=0;
+    slots.forEach(function(s){if(s.img)withImg++});
+    if(!withImg){setMsg('请先上传至少一张标定图','#f06060');return}
+    setMsg('识别中（大图可能需数秒）...','#5b9cf5');
+    setTimeout(function(){
+      try{
+        slots.forEach(function(s){if(s.img)s.anchors=detectAnchors(s.img)});
+        mergeSlots();
+        renderPreview();renderTable();
+        var n=0;Object.keys(curAnchors).forEach(function(k){n+=(curAnchors[k]||[]).length});
+        setMsg('识别完成：共 '+n+' 个锚点（合并 '+withImg+' 张标定图）。可删除多余项后保存。','#4caf50')
+      }catch(e){setMsg('识别失败: '+e.message,'#f06060')}
+    },30);
+  });
+
+  function detectAnchors(img){
+    var c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    var cx=c.getContext('2d');cx.drawImage(img,0,0);
+    var id=cx.getImageData(0,0,c.width,c.height),d=id.data;
+    var W=c.width,H=c.height;
+    var visited=new Uint8Array(W*H);
+    // [TP] 输出键：内置 7 键 + 注册表自定义类型键
+    var out={frontWheels:[],rearWheels:[],mirrors:[],roof:[],fronts:[],backs:[],doors:[]};
+    COLOR_DEFS.forEach(function(cd){if(out[cd.type]===undefined)out[cd.type]=[]});
+    function near(px,ci){
+      return Math.abs(d[px]-COLOR_DEFS[ci].r)<=TOL&&Math.abs(d[px+1]-COLOR_DEFS[ci].g)<=TOL&&Math.abs(d[px+2]-COLOR_DEFS[ci].b)<=TOL;
+    }
+    for(var y=0;y<H;y++){
+      for(var x=0;x<W;x++){
+        var idx=y*W+x;
+        if(visited[idx])continue;
+        var p=idx*4;
+        if(d[p+3]<128){visited[idx]=1;continue}
+        var ci=-1;
+        for(var c0=0;c0<COLOR_DEFS.length;c0++){if(near(p,c0)){ci=c0;break}}
+        if(ci<0){visited[idx]=1;continue}
+        var stack=[idx];visited[idx]=1;
+        var minX=x,maxX=x,minY=y,maxY=y;
+        while(stack.length){
+          var cur=stack.pop(),cx2=cur%W,cy2=(cur/W)|0;
+          if(cx2<minX)minX=cx2;if(cx2>maxX)maxX=cx2;
+          if(cy2<minY)minY=cy2;if(cy2>maxY)maxY=cy2;
+          var nb=[[cx2-1,cy2],[cx2+1,cy2],[cx2,cy2-1],[cx2,cy2+1]];
+          for(var ni=0;ni<nb.length;ni++){
+            var nx=nb[ni][0],ny=nb[ni][1];
+            if(nx<0||nx>=W||ny<0||ny>=H)continue;
+            var nidx=ny*W+nx;if(visited[nidx])continue;
+            visited[nidx]=1;
+            if(near(nidx*4,ci))stack.push(nidx);
+          }
+        }
+        out[COLOR_DEFS[ci].type].push({x:Math.round((minX+maxX)/2),y:Math.round((minY+maxY)/2),w:maxX-minX+1,h:maxY-minY+1,color:COLOR_DEFS[ci].key});
+      }
+    }
+    return out;
+  }
+
+  // 保存（管理员）
+  saveBtn.addEventListener('click',function(){
+    var t=currentVariant();
+    if(!t){setMsg('请先选择模板','#f06060');return}
+    
+    var anchors={};
+    Object.keys(curAnchors).forEach(function(k){if((curAnchors[k]||[]).length)anchors[k]=curAnchors[k]});
+    if(!Object.keys(anchors).length){setMsg('当前没有锚点可保存','#f06060');return}
+    setMsg('保存中...','#5b9cf5');
+    fetch(API_BASE + '/admin/templates/'+t.id+'/calibration',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({view:viewSel.value,anchors:anchors})
+    }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+    .then(function(res){
+      if(res.ok){setMsg('已保存到 templates/'+curFolder+'/calib.json','#4caf50')}
+      else{setMsg('保存失败: '+(res.d.error||'未知错误'),'#f06060')}
+    }).catch(function(){setMsg('网络错误','#f06060')});
+  });
+
+  // 删除锚点（供表格 onclick 调用）
+  window.calibDel=function(type,idx){
+    var arr=curAnchors[type]||[];
+    if(idx>=0&&idx<arr.length)arr.splice(idx,1);
+    if(!arr.length)delete curAnchors[type];
+    renderPreview();renderTable();
+  };
+
+  // ============ [TP] 拖拽编辑模式：底图 + 拖框创建/移动/缩放 + 吸附对齐线 ============
+  var dragBtn=document.getElementById('calibDragBtn'),dragBar=document.getElementById('calibDragBar');
+  var dragTypeSel=document.getElementById('calibDragType'),dragAnchorSel=document.getElementById('calibDragAnchor');
+  var dragStL=document.getElementById('calibDragStL'),dragStR=document.getElementById('calibDragStR'),dragStMode=document.getElementById('calibDragStMode');
+  var dragPartSel=document.getElementById('calibDragPart'),dragDelBtn=document.getElementById('calibDragDel'),dragSelInfo=document.getElementById('calibDragSel');
+  var dragMode=false,baseImg=null,selAnchor=null,selType=null;
+  var dragState=null; // {mode:'create'|'move'|'resize', type, anchor, startX, startY, orig, corner}
+  var SNAP=8; // 吸附阈值（画布像素）
+  // [TP] 拖框设拉伸：可视化三段标定（一维：水平拉框定义中段）
+  var stretchBtn=document.getElementById('calibDragStretchBtn');
+
+  function hexToRgbDrag(hex){var m=/^#?([0-9a-fA-F]{6})$/.exec(String(hex||''));if(!m)return null;var v=parseInt(m[1],16);return{r:(v>>16)&255,g:(v>>8)&255,b:v&255}}
+
+  dragBtn.addEventListener('click',function(){
+    dragMode=!dragMode;
+    dragBar.style.display=dragMode?'block':'none';
+    dragBtn.style.background=dragMode?'#4caf50':'';
+    if(dragMode){
+      fillDragTypeSel();
+      loadBaseImage();
+      setMsg('拖拽编辑模式：选类型 → 画布拖框创建锚点；点击选中后可移动/缩放，Delete 删除','#4caf50');
+      renderPreview();
+    }else{
+      selAnchor=null;selType=null;dragSelInfo.textContent='';
+      setMsg('已退出拖拽编辑','#889');
+    }
+  });
+  // 加载当前视图 detail 作底图（无则透明）
+  function loadBaseImage(){
+    baseImg=null;
+    var t=currentVariant();
+    if(!t)return;
+    var vp=t.views&&t.views[viewSel.value];
+    if(!vp||!vp.detail)return;
+    var im=new Image();
+    im.onload=function(){if(im.naturalWidth>0)baseImg=im;renderPreview()};
+    im.src='/fickit/transportpaint/templates/'+curFolder+'/'+vp.detail;
+  }
+  function canvasToImg(px,py){
+    return{x:px/curScale,y:py/curScale};
+  }
+  function anchorAt(px,py){
+    var ix=px/curScale,iy=py/curScale;
+    for(var t in curAnchors){
+      var arr=curAnchors[t]||[];
+      for(var i=0;i<arr.length;i++){
+        var a=arr[i];
+        if(Math.abs(ix-a.x)<=Math.max(a.w/2,20)&&Math.abs(iy-a.y)<=Math.max(a.h/2,20))return{type:t,anchor:a,idx:i};
+      }
+    }
+    return null;
+  }
+  // 吸附计算：返回 {x,y}（原图坐标），吸附到画布中心线/其他锚点中心（水平/垂直）
+  function snapPoint(ix,iy,W,H){
+    var out={x:ix,y:iy};
+    var bestX=null,bestY=null,bestDx=SNAP/curScale,bestDy=SNAP/curScale;
+    var candX=[W/2],candY=[H/2];
+    // 其他锚点的中心
+    for(var t in curAnchors){
+      var arr=curAnchors[t]||[];
+      for(var i=0;i<arr.length;i++){
+        candX.push(arr[i].x);candY.push(arr[i].y);
+      }
+    }
+    for(var cx=0;cx<candX.length;cx++){
+      var d=Math.abs(ix-candX[cx]);
+      if(d<bestDx){bestDx=d;bestX=candX[cx]}
+    }
+    for(var cy=0;cy<candY.length;cy++){
+      var d2=Math.abs(iy-candY[cy]);
+      if(d2<bestDy){bestDy=d2;bestY=candY[cy]}
+    }
+    if(bestX!==null)out.x=bestX;
+    if(bestY!==null)out.y=bestY;
+    return out;
+  }
+  // 画布交互
+  cv.addEventListener('mousedown',function(e){
+    if(!dragMode)return;
+    var r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+    var hit=anchorAt(px,py);
+    if(hit){
+      selAnchor=hit.anchor;selType=hit.type;
+      dragState={mode:'move',type:hit.type,anchor:hit.anchor,startX:px,startY:py,origX:hit.anchor.x,origY:hit.anchor.y};
+      loadSelProps();
+    }else{
+      // 空白处：创建新锚点（拖框）
+      dragState={mode:'create',type:dragTypeSel.value,startX:px,startY:py};
+      if(!dragState.type){setMsg('请先选择部件类型','#f06060');return}
+    }
+    e.preventDefault();
+  });
+  cv.addEventListener('mousemove',function(e){
+    if(!dragMode||!dragState)return;
+    var r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+    if(dragState.mode==='move'){
+      var s=snapPoint(dragState.origX+(px-dragState.startX)/curScale,dragState.origY+(py-dragState.startY)/curScale);
+      dragState.anchor.x=Math.round(s.x);dragState.anchor.y=Math.round(s.y);
+      renderPreview();renderTable();
+    }else if(dragState.mode==='create'){
+      var x1=dragState.startX/curScale,y1=dragState.startY/curScale,x2=px/curScale,y2=py/curScale;
+      renderPreview();
+      // 绘制拖拽中的框
+      cctx.strokeStyle='#4caf50';cctx.lineWidth=2;cctx.setLineDash([4,3]);
+      cctx.strokeRect(Math.min(x1,x2)*curScale,Math.min(y1,y2)*curScale,Math.abs(x2-x1)*curScale,Math.abs(y2-y1)*curScale);
+      cctx.setLineDash([]);
+    }
+  });
+  window.addEventListener('mouseup',function(){
+    if(!dragMode||!dragState)return;
+    if(dragState.mode==='create'){
+      var x1=dragState.startX/curScale,y1=dragState.startY/curScale;
+      var r=cv.getBoundingClientRect();
+      // 用最后一次 mousemove 位置：简单起见读取当前鼠标位置
+      var px=0,py=0;
+      // 通过 mousemove 缓存的 lastX/lastY
+      if(dragState.lastPx!=null){px=dragState.lastPx;py=dragState.lastPy}
+      var x2=px/curScale,y2=py/curScale;
+      var w=Math.abs(x2-x1),h=Math.abs(y2-y1);
+      if(w>8&&h>8){
+        var type=dragState.type;
+        if(!curAnchors[type])curAnchors[type]=[];
+        var cd=null;COLOR_DEFS.forEach(function(c){if(c.type===type)cd=c});
+        var nx=Math.round((x1+x2)/2),ny=Math.round((y1+y2)/2);
+        // 吸附中心
+        var W=baseImg?baseImg.width:1000,H=baseImg?baseImg.height:500;
+        var sp=snapPoint(nx,ny,W,H);
+        var anchor={x:Math.round(sp.x),y:Math.round(sp.y),w:Math.round(w),h:Math.round(h),color:cd?cd.key:type};
+        applyDragProps(anchor);
+        curAnchors[type].push(anchor);
+        selAnchor=anchor;selType=type;
+        loadSelProps();
+        setMsg('已创建 '+type+' 锚点：中心('+anchor.x+','+anchor.y+') '+anchor.w+'x'+anchor.h,'#4caf50');
+      }
+      renderPreview();renderTable();
+    }
+    dragState=null;
+  });
+  cv.addEventListener('mousemove',function(e){
+    if(dragMode&&dragState&&dragState.mode==='create'){
+      var r=cv.getBoundingClientRect();
+      dragState.lastPx=e.clientX-r.left;dragState.lastPy=e.clientY-r.top;
+    }
+  });
+  // 键盘删除
+  document.addEventListener('keydown',function(e){
+    if(!dragMode)return;
+    if((e.key==='Delete'||e.key==='Backspace')&&selAnchor&&selType){
+      var arr=curAnchors[selType]||[];
+      var i=arr.indexOf(selAnchor);
+      if(i>=0)arr.splice(i,1);
+      if(!arr.length)delete curAnchors[selType];
+      selAnchor=null;selType=null;dragSelInfo.textContent='';
+      renderPreview();renderTable();
+      e.preventDefault();
+    }
+  });
+  // 把属性行的当前值应用到锚点
+  function applyDragProps(a){
+    if(dragAnchorSel.value)a.hAnchor=dragAnchorSel.value;else delete a.hAnchor;
+    var L=parseInt(dragStL.value)||0,R=parseInt(dragStR.value)||0;
+    if(L>0||R>0)a.stretch={left:L,right:R,mode:dragStMode.value||'stretch'};
+    else delete a.stretch;
+    if(dragPartSel.value)a.part=dragPartSel.value;else delete a.part;
+  }
+  function loadSelProps(){
+    if(!selAnchor){dragSelInfo.textContent='';return}
+    dragAnchorSel.value=selAnchor.hAnchor||'';
+    dragStL.value=(selAnchor.stretch&&selAnchor.stretch.left)||0;
+    dragStR.value=(selAnchor.stretch&&selAnchor.stretch.right)||0;
+    dragStMode.value=(selAnchor.stretch&&selAnchor.stretch.mode)||'stretch';
+    dragPartSel.value=selAnchor.part||'';
+    dragSelInfo.textContent='已选中 '+selType+' 锚点：('+selAnchor.x+','+selAnchor.y+') '+selAnchor.w+'x'+selAnchor.h+'（属性修改自动生效）';
+  }
+  [dragAnchorSel,dragStL,dragStR,dragStMode,dragPartSel].forEach(function(el){
+    el.addEventListener('change',function(){if(selAnchor){applyDragProps(selAnchor);renderPreview();renderTable()}});
+    if(el.tagName==='INPUT')el.addEventListener('input',function(){if(selAnchor){applyDragProps(selAnchor);renderPreview();renderTable()}});
+  });
+
+  // [TP] 素材三段可视化标定：选中锚点 → 点按钮 → 加载该类型「部件素材图」（如 roof 小图）到素材预览 canvas，
+  // 在素材图上水平拖框定义三段：框内=中段（可拉伸）、框左外=前段（stretch.left）、框右外=后段（stretch.right）。
+  // 换算直接用素材像素；锚点（黄色区域）宽度=车身车顶长，渲染时中段自动拉伸到该长度。
+  var srcWidthCache={};
+  var srcBar=document.getElementById('calibSrcBar'),srcCanvas=document.getElementById('calibSrcCanvas'),srcCtx=srcCanvas.getContext('2d');
+  var srcWEl=document.getElementById('calibSrcW'),srcLEl=document.getElementById('calibSrcL'),srcREl=document.getElementById('calibSrcR'),srcFileEl=document.getElementById('calibSrcFile');
+  var srcImg=null,srcScale=1,srcState=null;
+  function loadSrcImage(type,cb){
+    var t=currentVariant();if(!t){cb(null);return}
+    fetch('/fickit/transportpaint/templates/'+(t.folder||t.id)+'/parts/config.json').then(function(r){return r.ok?r.json():{}}).then(function(cfg){
+      var items=(cfg[type]||[])[0];
+      var f=null,base='/fickit/transportpaint/templates/'+(t.folder||t.id)+'/';
+      if(items){
+        f=items.file||(items.files&&(items.files.all||items.files.left||Object.values(items.files)[0]));
+        // 共享部件素材相对 shared_parts/ 目录
+        if(items.shared)base='/fickit/transportpaint/shared_parts/';
+      }
+      if(!f){cb(null);return}
+      var im=new Image();
+      im.onload=function(){srcWidthCache[type]=im.naturalWidth||0;cb(im,f)};
+      im.onerror=function(){cb(null,f)};
+      im.src=base+f;
+    }).catch(function(){cb(null)});
+  }
+  function drawSrcPreview(){
+    srcCtx.clearRect(0,0,srcCanvas.width,srcCanvas.height);
+    if(!srcImg){srcCtx.fillStyle='#889';srcCtx.font='12px sans-serif';srcCtx.textAlign='center';srcCtx.fillText('未找到素材（parts/config.json 中该类型无文件）',srcCanvas.width/2,srcCanvas.height/2);srcCtx.textAlign='left';return}
+    srcScale=Math.min(1,srcCanvas.width/srcImg.width);
+    var dw=Math.round(srcImg.width*srcScale),dh=Math.round(srcImg.height*srcScale);
+    var dy=Math.max(0,Math.round((srcCanvas.height-dh)/2));
+    srcCtx.drawImage(srcImg,0,dy,dw,dh);
+    var a=selAnchor,st=a&&a.stretch||{};
+    var L=st.left||0,R=st.right||0;
+    // 三段着色
+    if(L+R>0&&L+R<srcImg.width){
+      var x0=dy==0?0:dy; // 简化：y 居中
+      var lx=L*srcScale, rx=(srcImg.width-R)*srcScale;
+      srcCtx.fillStyle='rgba(120,140,180,0.25)';srcCtx.fillRect(0,dy,lx,dh);      // 前段
+      srcCtx.fillStyle='rgba(240,192,64,0.30)';srcCtx.fillRect(lx,dy,rx-lx,dh);   // 中段
+      srcCtx.fillStyle='rgba(120,140,180,0.25)';srcCtx.fillRect(rx,dy,dw-rx,dh);  // 后段
+      srcCtx.strokeStyle='#f0c040';srcCtx.lineWidth=2;
+      srcCtx.beginPath();srcCtx.moveTo(lx,dy);srcCtx.lineTo(lx,dy+dh);srcCtx.stroke();
+      srcCtx.beginPath();srcCtx.moveTo(rx,dy);srcCtx.lineTo(rx,dy+dh);srcCtx.stroke();
+      srcCtx.fillStyle='#f0c040';srcCtx.font='11px sans-serif';srcCtx.textAlign='center';
+      srcCtx.fillText('前段',lx/2,dy+dh/2);srcCtx.fillText('中段',(lx+rx)/2,dy+dh/2);srcCtx.fillText('后段',(rx+dw)/2,dy+dh/2);
+      srcCtx.textAlign='left';
+    }
+    // 拖框中的中段
+    if(srcState){
+      var sx=srcState.startX,ex=srcState.lastX!=null?srcState.lastX:srcState.startX;
+      var xl=Math.min(sx,ex),xr=Math.max(sx,ex);
+      srcCtx.fillStyle='rgba(240,192,64,0.45)';srcCtx.fillRect(xl,0,xr-xl,srcCanvas.height);
+      srcCtx.strokeStyle='#fff';srcCtx.lineWidth=1.5;srcCtx.setLineDash([4,3]);
+      srcCtx.beginPath();srcCtx.moveTo(xl,0);srcCtx.lineTo(xl,srcCanvas.height);srcCtx.stroke();
+      srcCtx.beginPath();srcCtx.moveTo(xr,0);srcCtx.lineTo(xr,srcCanvas.height);srcCtx.stroke();
+      srcCtx.setLineDash([]);
+    }
+  }
+  function srcCanvasX(e){var r=srcCanvas.getBoundingClientRect();return e.clientX-r.left}
+  stretchBtn.addEventListener('click',function(){
+    if(!dragMode){setMsg('请先进入拖拽编辑模式','#f06060');return}
+    if(!selAnchor||!selType){setMsg('请先选中一个锚点（点击画布上的锚点框）','#f06060');return}
+    if(srcBar.style.display==='block'){
+      srcBar.style.display='none';stretchBtn.style.background='';srcState=null;return
+    }
+    stretchBtn.style.background='#ff9800';
+    srcFileEl.textContent='加载中...';
+    loadSrcImage(selType,function(im,f){
+      srcImg=im;srcFileEl.textContent=f||'(未找到素材)';
+      srcBar.style.display='block';
+      if(im){srcWEl.textContent=im.naturalWidth+'px';srcCanvas.width=Math.min(640,Math.max(200,im.naturalWidth));drawSrcPreview()}
+      else{srcWEl.textContent='-';drawSrcPreview()}
+      setMsg('🎯 素材三段标定：在素材图上水平拖框 —— 框内=中段（可拉伸）、框左外=前段、框右外=后段','#ff9800');
+    });
+  });
+  srcCanvas.addEventListener('mousedown',function(e){
+    if(!srcImg)return;
+    srcState={startX:srcCanvasX(e)};
+    e.preventDefault();
+  });
+  srcCanvas.addEventListener('mousemove',function(e){
+    if(!srcState)return;
+    srcState.lastX=srcCanvasX(e);
+    drawSrcPreview();
+  });
+  window.addEventListener('mouseup',function(){
+    if(!srcState)return;
+    var x1=srcState.startX/srcScale,x2=(srcState.lastX!=null?srcState.lastX:srcState.startX)/srcScale;
+    var ml=Math.max(0,Math.min(x1,x2)),mr=Math.min(srcImg.width,Math.max(x1,x2));
+    srcState=null;
+    if(mr-ml<3){setMsg('拉伸框太小，未设置','#f0c040');drawSrcPreview();return}
+    var L=Math.round(ml),R=Math.round(srcImg.width-mr);
+    if(L+R>=srcImg.width){setMsg('中段不能为空（左+右端需小于素材宽）','#f0c040');drawSrcPreview();return}
+    if(selAnchor){selAnchor.stretch={left:L,right:R,mode:dragStMode.value||'stretch'};dragStL.value=L;dragStR.value=R;applyDragProps(selAnchor)}
+    drawSrcPreview();renderPreview();renderTable();
+    setMsg('✅ 素材三段已标定：前段(左) '+L+'px / 中段 '+(srcImg.width-L-R)+'px / 后段(右) '+R+'px（素材宽 '+srcImg.width+'px）—— 渲染时中段拉伸到锚点（黄色区域）长度','#4caf50');
+  });
+  dragDelBtn.addEventListener('click',function(){
+    if(!selAnchor||!selType)return;
+    var arr=curAnchors[selType]||[],i=arr.indexOf(selAnchor);
+    if(i>=0)arr.splice(i,1);
+    if(!arr.length)delete curAnchors[selType];
+    selAnchor=null;selType=null;dragSelInfo.textContent='';
+    renderPreview();renderTable();
+  });
+  // 绘制锚点框（拖拽模式下显示 hAnchor/stretch/part 标记）
+  var origRenderPreview=renderPreview;
+  renderPreview=function(){
+    origRenderPreview();
+    if(!dragMode)return;
+    var colors={'red':'#ff0000','green':'#00ff00','blue':'#0000ff','yellow':'#ffff00','magenta':'#ff00ff','cyan':'#00ffff','purple':'#800080'};
+    Object.keys(curAnchors).forEach(function(type){
+      (curAnchors[type]||[]).forEach(function(a){
+        var col=colors[a.color]||'#ffffff';
+        var x=(a.x-a.w/2)*curScale,y=(a.y-a.h/2)*curScale,w=a.w*curScale,h=a.h*curScale;
+        var isSel=(selAnchor===a);
+        cctx.strokeStyle=isSel?'#4caf50':col;cctx.lineWidth=isSel?3:2;
+        cctx.setLineDash(isSel?[6,3]:[]);
+        cctx.strokeRect(x,y,w,h);cctx.setLineDash([]);
+        // 拉伸区标记：两条竖线表示左/右不变形边界（stretch 是素材像素，需按素材宽换算到画布）
+        if(a.stretch&&(a.stretch.left||a.stretch.right)){
+          var sw=srcWidthCache[type]||0;
+          var aw2=a.w;
+          // 素材宽未知时按 1:1（stretch px = 画布 px）
+          var L2=sw>0?(a.stretch.left||0)*aw2/sw:(a.stretch.left||0);
+          var R2=sw>0?(a.stretch.right||0)*aw2/sw:(a.stretch.right||0);
+          var lx=a.x-a.w/2+Math.min(L2,aw2),rx=a.x+a.w/2-Math.min(R2,aw2);
+          cctx.strokeStyle='#f0c040';cctx.lineWidth=1.5;
+          cctx.beginPath();cctx.moveTo(lx*curScale,y);cctx.lineTo(lx*curScale,y+h);cctx.stroke();
+          cctx.beginPath();cctx.moveTo(rx*curScale,y);cctx.lineTo(rx*curScale,y+h);cctx.stroke();
+          // 中段着色（半透明黄）
+          cctx.fillStyle='rgba(240,192,64,0.15)';
+          cctx.fillRect(lx*curScale,y,(rx-lx)*curScale,h);
+        }
+        cctx.fillStyle=col;cctx.font='11px sans-serif';
+        cctx.fillText(type+(a.part?(' ['+a.part+']'):'')+(a.hAnchor?(' <-'+a.hAnchor):''),x,y-4);
+      })
+    });
+  };
+
+  // ============ [TP] 变体派生：把当前变体标定按 hAnchor 派生到同组其他变体 ============
+  var deriveBtn=document.getElementById('calibDeriveBtn'),deriveBar=document.getElementById('calibDeriveBar');
+  var deriveSrc=document.getElementById('calibDeriveSrc'),deriveTargets=document.getElementById('calibDeriveTargets'),deriveGo=document.getElementById('calibDeriveGo');
+  deriveBtn.addEventListener('click',function(){
+    var g=groups.find(function(x){return x.id===tplSel.value});
+    var v=currentVariant();
+    if(!g||!g.variants||g.variants.length<2){setMsg('当前组没有其他变体可派生（需同组至少 2 个版本）','#f0c040');return}
+    deriveBar.style.display='block';
+    deriveSrc.textContent=v.name+' ('+v.id+')';
+    deriveTargets.innerHTML='';
+    g.variants.forEach(function(tv){
+      if(tv.id===v.id)return;
+      var lbl=document.createElement('label');
+      lbl.style.cssText='font-size:12px;color:#ddd;display:flex;align-items:center;gap:4px';
+      lbl.innerHTML='<input type="checkbox" class="dv-target" value="'+tv.id+'" checked> '+tv.name+' ('+tv.id+')';
+      deriveTargets.appendChild(lbl);
+    });
+  });
+  deriveGo.addEventListener('click',function(){
+    var v=currentVariant();
+    if(!v){setMsg('请先选择模板','#f06060');return}
+    var targets=[];
+    deriveTargets.querySelectorAll('.dv-target:checked').forEach(function(cb){targets.push(cb.value)});
+    if(!targets.length){setMsg('请勾选至少一个目标变体','#f0c040');return}
+    
+    setMsg('派生中...','#5b9cf5');
+    fetch(API_BASE + '/admin/templates/derive-calibration',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({groupId:tplSel.value,sourceVariantId:v.id,targetVariantIds:targets})
+    }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+    .then(function(res){
+      if(res.ok){
+        setMsg('✓ '+res.d.message+'（请切换到目标变体查看/保存）','#4caf50');
+      }else{setMsg('派生失败: '+(res.d.error||'未知错误'),'#f06060')}
+    }).catch(function(){setMsg('网络错误','#f06060')});
+  });
+})();
+</script>
+</body>
+</html>

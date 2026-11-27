@@ -1,0 +1,73 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "roof": [],
+  "wings": [],
+  "tails": [],
+  "engines": [],
+  "bogie": [
+    {
+      "id": "bogie_____HXD3C__msv0qvma_0_00",
+      "name": "转向架[HXD3C]",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/______14_3.png"
+    },
+    {
+      "id": "bogie_____HXD1B__msv0qvmr_0_01",
+      "name": "转向架[HXD1B]",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/______15_3.png"
+    }
+  ],
+  "top": [
+    {
+      "id": "top____HXD3C__msv0qvmu_0_02",
+      "name": "车顶[HXD3C]",
+      "shared": true,
+      "type": "top",
+      "colorable": true,
+      "side": "top/______13_2.png"
+    },
+    {
+      "id": "top____HXD1B__msv0qvmv_0_03",
+      "name": "车顶[HXD1B]",
+      "shared": true,
+      "type": "top",
+      "colorable": true,
+      "side": "top/______11_2.png"
+    }
+  ],
+  "under": [
+    {
+      "id": "under____HXD3C__msv0qvmx_0_04",
+      "name": "风缸[HXD3C]",
+      "shared": true,
+      "type": "under",
+      "colorable": true,
+      "side": "under/______18_3.png"
+    },
+    {
+      "id": "under____HXD1B__msv0qvmy_0_05",
+      "name": "风缸[HXD1B]",
+      "shared": true,
+      "type": "under",
+      "colorable": true,
+      "side": "under/______20_3.png"
+    },
+    {
+      "id": "under____msv0qvmz_0_06",
+      "name": "裙板",
+      "shared": true,
+      "type": "under",
+      "colorable": true,
+      "side": "under/______17_3.png"
+    }
+  ]
+}

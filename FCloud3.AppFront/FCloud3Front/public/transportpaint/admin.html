@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 上杭. All rights reserved.
+  未经本作者事先书面许可，不得以任何形式或方式复制、修改、分发、
+  再许可、销售本软件及其副本，或将其用于任何商业或非商业用途。
+  如需授权，请联系：3034378164@qq.com
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Transport Paint "管理控制台"</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Segoe UI,Microsoft YaHei,sans-serif;background:#1a1a2e;color:#e0e0e0;display:flex;height:100vh;overflow:hidden}
+#sidebar{width:200px;min-width:200px;background:#16213e;padding:16px 0;border-right:2px solid #0f3460;display:flex;flex-direction:column}
+#sidebar h2{font-size:1.1em;color:#5b9cf5;padding:0 16px 16px;border-bottom:1px solid #0f3460;margin-bottom:8px}
+.side-item{padding:10px 16px;cursor:pointer;font-size:0.9em;color:#aaa;transition:all 0.2s;border-left:3px solid transparent}
+.side-item:hover{color:#e0e0e0;background:#1a1a2e}
+.side-item.active{color:#5b9cf5;border-left-color:#5b9cf5;background:#1a1a2e}
+#main{flex:1;padding:24px;overflow-y:auto}
+.panel{display:none}
+.panel.active{display:block}
+.panel h3{font-size:1.2em;color:#5b9cf5;margin-bottom:16px;border-bottom:1px solid #0f3460;padding-bottom:8px}
+.stats-row{display:flex;gap:16px;margin-bottom:24px}
+.stat-card{flex:1;background:#16213e;border-radius:8px;padding:16px;text-align:center;border:1px solid #0f3460}
+.stat-card .num{font-size:2em;color:#5b9cf5;font-weight:bold}
+.stat-card .label{font-size:0.8em;color:#888;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:0.85em}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #0f3460}
+th{color:#5b9cf5;font-weight:600;background:#16213e;position:sticky;top:0}
+tr:hover{background:#222244}
+td{color:#ccc}
+.btn{padding:5px 12px;border-radius:4px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.8em;cursor:pointer;margin:0 3px;transition:all 0.2s}
+.btn:hover{border-color:#5b9cf5;background:#222244}
+.btn.primary{background:#5b9cf5;border-color:#5b9cf5;color:#fff}
+.btn.primary:hover{background:#7eb8f5}
+.btn.danger{color:#f06060;border-color:#603030}
+.btn.danger:hover{background:#402020;border-color:#f06060}
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:#16213e;border-radius:12px;padding:24px;width:420px;border:1px solid #0f3460}
+.modal h4{color:#5b9cf5;margin-bottom:12px}
+.modal .form-group{margin-bottom:12px}
+.modal .form-group label{display:block;font-size:0.8em;color:#aaa;margin-bottom:4px}
+.modal .form-group input{width:100%;padding:8px 10px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.9em;outline:none}
+.modal .form-group select{width:100%;padding:8px 10px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.9em;outline:none}
+.modal .form-group input:focus{border-color:#5b9cf5}
+.modal .mbtn{width:100%;padding:9px;border-radius:6px;border:none;background:#5b9cf5;color:#fff;font-size:0.9em;font-weight:bold;cursor:pointer;margin-top:4px}
+.modal .mbtn:hover{background:#7eb8f5}
+.modal .mbtn.cancel{background:#333;margin-top:8px}
+.modal .mbtn.cancel:hover{background:#444}
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.top-bar .btn-outline{padding:6px 14px;border-radius:4px;border:1px solid #5b9cf5;color:#5b9cf5;background:transparent;cursor:pointer;font-size:0.8em}
+.top-bar .btn-outline:hover{background:#5b9cf5;color:#fff}
+.msg{font-size:0.8em;color:#5b9cf5;margin:8px 0;min-height:20px}
+.msg.err{color:#f06060}
+.msg.ok{color:#4caf50}
+.wz-sec{border:1px solid #0f3460;border-radius:8px;padding:12px;margin-bottom:14px;background:#141b30}
+.wz-sec h5{color:#5b9cf5;font-size:0.95em;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.wz-variant{border:1px solid #223;border-radius:6px;padding:10px;margin-bottom:10px;background:#1a1a2e}
+.wz-variant .vz-head{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.wz-variant input[type=text]{padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#16213e;color:#e0e0e0;font-size:0.85em}
+.wz-variant table{width:100%;font-size:0.8em;border-collapse:collapse}
+.wz-variant td,.wz-variant th{padding:4px 6px;border-bottom:1px solid #0f3460;text-align:left}
+.wz-variant input[type=file]{font-size:0.78em;width:100%}
+.wz-part{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #223;border-radius:6px;padding:8px;margin-bottom:8px;background:#1a1a2e}
+.wz-part select,.wz-part input[type=text]{padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#16213e;color:#e0e0e0;font-size:0.85em}
+.wz-part input[type=file]{font-size:0.78em}
+.wz-hint{font-size:0.72em;color:#f0c040;margin-top:6px}
+</style>
+
+<script src="tp-boot.js"></script>
+</head>
+<body><div id="sidebar">
+<h2>🖌️ Transport Paint</h2>
+<div class="side-item" onclick="tpNav('designer')" style="background:#0f3460;color:#fff;font-weight:bold">🎨 进入设计器</div>
+<div class="side-item active" data-panel="users">用户管理</div>
+<div class="side-item" data-panel="stats">使用统计</div>
+<div class="side-item" data-panel="templates">模板管理</div>
+<div class="side-item" data-panel="globalparts">全局部件库</div>
+<div class="side-item" data-panel="parttypes">部件类型</div>
+<div class="side-item" data-panel="liveries">💾 设计管理</div>
+<div class="side-item" data-panel="storage">🗄 存储</div>
+<div class="side-item" data-panel="logs">保存记录</div>
+<div class="side-item" onclick="tpNav('template-generator')" style="color:#f0c040">📐 标定工具（新窗口）</div>
+<div class="side-item" onclick="tpNav('roof-calibrator')" style="color:#4caf50">🛡 车顶三段标定（新窗口）</div>
+
+<div style="flex:1"></div>
+</div>
+<div id="main">
+<div class="panel active" id="panel-users"><h3>用户管理</h3><div id="userMsg" class="msg"></div><table><thead><tr><th>ID</th><th>用户名</th><th>角色</th><th>白名单</th><th>保存次数</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="userTbody"></tbody></table></div>
+<div class="panel" id="panel-stats"><h3>使用统计</h3><div class="stats-row"><div class="stat-card"><div class="num" id="statUsers">-</div><div class="label">注册用户</div></div><div class="stat-card"><div class="num" id="statWL">-</div><div class="label">白名单用户</div></div><div class="stat-card"><div class="num" id="statSaves">-</div><div class="label">保存次数</div></div></div><table><thead><tr><th>用户名</th><th>保存次数</th><th>注册时间</th></tr></thead><tbody id="statsTbody"></tbody></table></div>
+<div class="panel" id="panel-templates"><div class="top-bar"><h3>模板管理</h3><div><button class="btn-outline" onclick="tpNav('template-generator')">📐 标定工具</button><button class="btn-outline" onclick="wzOpen()">📤 上传新模板</button><button class="btn-outline" onclick="showAddTpl()">+ 添加模板</button></div></div><div id="tplMsg" class="msg"></div><table><thead><tr><th>ID</th><th>名称</th><th>目录</th><th>视图/版本</th><th>操作</th></tr></thead><tbody id="tplTbody"></tbody></table></div>
+<div class="panel" id="panel-globalparts"><h3>全局部件库（车轮/后视镜/车门，所有模板通用）</h3><div id="gpMsg" class="msg"></div>
+  <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;background:#16213e;padding:12px;border-radius:8px;border:1px solid #0f3460">
+    <div><label style="font-size:0.78em;color:#aaa">类型</label><select id="gpType" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0"><option value="wheel">车轮</option><option value="mirror">后视镜</option><option value="door">车门</option></select></div>
+    <div><label style="font-size:0.78em;color:#aaa">名称</label><input type="text" id="gpName" placeholder="如 标准轮" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;width:130px"></div>
+    <div><label style="font-size:0.78em;color:#aaa">文件（mirror 需左/右两侧）</label><div id="gpFiles"></div></div>
+    <label style="font-size:0.78em;color:#aaa"><input type="checkbox" id="gpColorable"> 可改色</label>
+    <button class="btn primary" onclick="gpAdd()">+ 添加</button>
+  </div>
+  <table><thead><tr><th>类型</th><th>名称</th><th>colorable</th><th>文件</th><th>操作</th></tr></thead><tbody id="gpTbody"></tbody></table>
+</div>
+<div class="panel" id="panel-logs"><h3>保存记录</h3><table><thead><tr><th>ID</th><th>用户</th><th>模板</th><th>视图</th><th>文件</th><th>大小</th><th>时间</th></tr></thead><tbody id="logTbody"></tbody></table></div>
+<div class="panel" id="panel-storage"><h3>🗄 存储统计与清理</h3>
+  <div id="stgMsg" class="msg"></div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="num" id="stgDbSize">-</div><div class="label">数据库 data/buspaint.db</div></div>
+    <div class="stat-card"><div class="num" id="stgSavesSize">-</div><div class="label">下载存档 saves/（<span id="stgSavesCount">0</span> 个文件）</div></div>
+    <div class="stat-card"><div class="num" id="stgLivSize">-</div><div class="label">设计库图片 liveries/（<span id="stgLivCount">0</span> 个文件）</div></div>
+  </div>
+  <div class="wz-sec"><h5>🧹 清理</h5>
+    <button class="btn danger" onclick="cleanStorage('saves',null)">清空全部下载存档</button>
+    <button class="btn danger" onclick="cleanStorage('liveries',null)">清空全部服务器设计库</button>
+    <span style="font-size:0.75em;color:#889;margin-left:6px">按用户清理见下方存档明细表；存档为每次下载自动归档，日积月累最占空间</span>
+  </div>
+  <div class="wz-sec"><h5>📦 备份</h5>
+    <button class="btn" id="bkBtn" onclick="runBackup()">📦 一键备份全部数据</button>
+    <span id="bkMsg" style="font-size:0.75em;color:#889;margin-left:8px"></span>
+    <div style="font-size:0.75em;color:#889;margin-top:4px">备份数据库 + 配置 + 下载存档 + 设计库图片 + 模板 + 共享部件 → 服务器 backups/backup_时间戳/（该目录禁止直接访问，备份会占用磁盘，请定期手动清理）</div>
+  </div>
+  <div class="wz-sec"><h5>📁 下载存档按用户明细</h5>
+    <table><thead><tr><th>用户</th><th>文件数</th><th>占用</th><th>操作</th></tr></thead><tbody id="stgSavesTbody"></tbody></table>
+  </div>
+</div>
+<div class="panel" id="panel-liveries"><h3>💾 设计管理（全部用户的已保存设计）</h3>
+  <div class="top-bar" style="margin-bottom:4px"><div style="display:flex;align-items:center;gap:8px">
+    <label style="font-size:0.85em;color:#aaa;display:flex;align-items:center;gap:6px"><input type="checkbox" id="serverLibToggle" onchange="toggleServerLibrary()"> ☁️ 服务器设计库（开启后用户可把设计保存到服务器；关闭则用户保存默认存本地浏览器，节省服务器空间）</label>
+  </div></div>
+  <div class="wz-hint">可查看 / 重命名 / 删除任意用户的设计；「在设计器中打开」会以管理员身份把该设计加载到设计器进行编辑（编辑后点「存到服务器」将写回原设计，保留原作者归属）。</div>
+  <div id="livMsg" class="msg"></div>
+  <table><thead><tr><th>ID</th><th>用户</th><th>模板</th><th>名称</th><th>镜像</th><th>涂装数</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="livTbody"></tbody></table>
+  <div class="modal-overlay" id="livDetailModal"><div class="modal" style="width:min(720px,92vw)"><h4 id="livDetailTitle">设计详情</h4><div id="livDetailBody" style="display:flex;flex-wrap:wrap;gap:8px;max-height:60vh;overflow-y:auto"></div><button class="mbtn cancel" onclick="closeLivDetail()">关闭</button></div></div>
+</div>
+<div class="panel" id="panel-parttypes"><h3>部件类型注册表（shared_parts/types.json）</h3>
+  <div class="wz-hint">部件类型按「交通工具类别」分组（公交/飞机/火车…），类型名称与标定色号均可配置：内置 6 类（车轮/后视镜/车顶/车头/车尾/车门）只能改名/改色号，不可删除；自定义类型（如飞机的"发动机/机翼"、火车的"受电弓"）走通用「共享小图 + 标定锚点」渲染。色号只在<b>同类别内</b>不可重复（不同交通工具可用各自色号，互不冲突）。标定识别按类别色号表进行，不会跨类别混淆。</div>
+  <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0;background:#16213e;padding:10px 12px;border-radius:8px;border:1px solid #0f3460">
+    <div><label style="font-size:0.78em;color:#aaa">类别管理（可增删改）</label><div style="display:flex;gap:6px;align-items:center;margin-top:2px">
+      <select id="ptCategory" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0"></select>
+      <input type="text" id="ptNewCatId" placeholder="新类别ID 如 train" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;width:110px">
+      <input type="text" id="ptNewCatName" placeholder="新类别名 如 火车" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;width:90px">
+      <button class="btn primary" style="padding:5px 10px" onclick="catAdd()">+ 新增类别</button>
+      <button class="btn" style="padding:5px 10px" onclick="catRename()">✏️ 改名</button>
+      <button class="btn danger" style="padding:5px 10px" onclick="catDelete()">🗑 删除类别</button>
+    </div></div>
+    <div style="border-left:1px solid #0f3460;padding-left:10px"><label style="font-size:0.78em;color:#aaa">新类型名称</label><input type="text" id="ptName" placeholder="如 发动机" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;width:120px"></div>
+    <div><label style="font-size:0.78em;color:#aaa">标定色号</label><input type="color" id="ptColor" value="#ff8800" style="width:44px;height:32px;padding:2px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;cursor:pointer"></div>
+    <div><label style="font-size:0.78em;color:#aaa">ID（可选，不填自动生成）</label><input type="text" id="ptId" placeholder="如 engines" style="padding:6px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;width:110px"></div>
+    <label style="font-size:0.78em;color:#aaa"><input type="checkbox" id="ptColorable" checked> 可改色</label>
+    <button class="btn primary" onclick="ptAdd()">+ 新增类型</button>
+  </div>
+  <div id="ptMsg" class="msg"></div>
+  <table><thead><tr><th>ID</th><th>名称</th><th>色号</th><th>可改色</th><th>渲染方式</th><th>操作</th></tr></thead><tbody id="ptTbody"></tbody></table>
+</div>
+</div>
+<div class="modal-overlay" id="addTplModal"><div class="modal"><h4>添加模板</h4><div class="form-group"><label>模板ID</label><input type="text" id="tplIdInput"></div><div class="form-group"><label>模板名称</label><input type="text" id="tplNameInput"></div><button class="mbtn" onclick="addTemplate()">确认</button><button class="mbtn cancel" onclick="closeAddTpl()">取消</button></div></div>
+<div class="modal-overlay" id="renameTplModal"><div class="modal"><h4>修改名称</h4><div class="form-group"><label>新名称</label><input type="text" id="renameInput"></div><button class="mbtn" onclick="renameTemplate()">确认</button><button class="mbtn cancel" onclick="closeRenameTpl()">取消</button></div></div>
+<div class="modal-overlay" id="uploadTplModal"><div class="modal" style="width:min(940px,94vw);max-height:86vh;overflow-y:auto">
+  <h4>📤 上传新模板（向导）</h4>
+  <div class="wz-hint">全程自动生成 JSON：组→版本→视图素材→每版本共享部件→标定锚点。共享部件存到 shared_parts/（共享库），写入对应版本 parts/config.json；共享部件需在「标定」步骤标定对应色块才会渲染；车门条目用 detail 字段（整面侧视图细节替换）。<br>无 mask 模式：视图蒙版为可选——不传 mask 时，前端用 detail 图的纯白色像素（RGB≥240）自动生成涂装蒙版（detail 的涂装区须填纯白，非涂装区用其他色/透明）。</div>
+  <div class="wz-sec"><h5>1. 基本信息</h5>
+    <div id="wzModeWrap"><div class="form-group"><label>模式</label><select id="wzMode">
+      <option value="new">新建模板组</option>
+      <option value="existing">在已有组下添加版本</option>
+    </select></div></div>
+    <div id="wzExistingWrap" style="display:none"><div class="form-group"><label>选择已有组</label><select id="wzExistingGroup"></select></div></div>
+    <div id="wzNewWrap">
+      <div class="form-group"><label>模板组 ID</label><input type="text" id="wzGroupId" placeholder="如 tlk6"></div>
+      <div class="form-group"><label>组名</label><input type="text" id="wzGroupName" placeholder="如 TLK-6 系列"></div>
+      <div class="form-group"><label>交通工具类别（决定可用部件类型与标定色号）</label><select id="wzVehicle"><option value="bus">公交</option></select></div>
+      <div class="form-group"><label>部件图层顺序（数字越小越靠底；0=模板 detail 基准层，**负数=画在模板本身之下**；可留空用默认）</label><div id="wzLayerOrder" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div><span style="font-size:0.72em;color:#889">如：车头=2 车轮=1 车顶=6 …（内置默认：轮1/头2/尾3/门4/镜5/顶6；自定义类型想画在车底下用负数）</span></div>
+    </div>
+    <span id="wzLegacyWrap"><label style="font-size:0.8em;color:#aaa"><input type="checkbox" id="wzLegacy"> 旧格式单模板（不分组，仅新建模式）</label></span>
+    <label style="font-size:0.8em;color:#aaa;display:none" id="wzEditHint">✏️ 编辑模式：组 ID 只读，可改组名、版本、素材、部件、标定</label>
+  </div>
+  <div class="wz-sec"><h5>2. 组级部件（车头/车尾，同组所有版本通用；整面 detail + 侧面 side）<button class="btn" onclick="wzAddGroupPart()">+ 添加组级部件</button></h5><div id="wzGroupExisting" style="display:none"></div><div id="wzGroupPartsList"></div></div>
+  <div class="wz-sec"><h5>3. 版本<button class="btn" onclick="wzAddVariant()">+ 添加版本</button><label style="font-size:0.75em;color:#aaa;margin-left:10px"><input type="checkbox" id="wzRmDir" checked> 删除版本时同时清理目录</label></h5><div id="wzVariants"></div></div>
+  <div class="wz-sec" id="wzResult" style="display:none"></div>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button class="mbtn" style="width:auto;flex:1" onclick="wzSubmit()" id="wzSubmitBtn">🚀 上传创建</button>
+    <button class="mbtn cancel" style="width:auto;flex:1" onclick="wzClose()">取消</button>
+  </div>
+</div></div>
+<script>
+var API=API_BASE;
+var renameTargetId=null;
+
+function apiFetch(path,opts){
+opts=opts||{};
+var h=opts.headers||{};
+if(!h['Content-Type']){h['Content-Type']='application/json';}
+var body=null;
+if(opts.body){body=typeof opts.body==='string'?opts.body:JSON.stringify(opts.body)}
+return fetch(API_BASE+path,{method:opts.method||'GET',headers:h,body:body}).then(function(r){return r.json().then(function(d){d.ok=r.ok;return d})})
+}
+
+async function checkAdmin(){
+try{var r=await fetch(API_BASE+'/me');
+if(!r.ok){tpGoLogin();return}
+var d=await r.json();
+if(d.userLevel<2){alert('需要管理员权限');window.location.href='designer.html';return}
+loadTypesTP();
+loadUsers()}catch(e){tpGoLogin()}
+}
+
+document.querySelectorAll('.side-item[data-panel]').forEach(function(el){
+el.addEventListener('click',function(){
+document.querySelectorAll('.side-item[data-panel]').forEach(function(e){e.classList.remove('active')});
+el.classList.add('active');
+document.querySelectorAll('.panel').forEach(function(e){e.classList.remove('active')});
+var panel=document.getElementById('panel-'+el.dataset.panel);
+if(panel)panel.classList.add('active');
+showPanel(el.dataset.panel)})})
+
+function showPanel(name){
+if(name==='users')loadUsers();
+else if(name==='stats')loadStats();
+else if(name==='templates')loadTplList();
+else if(name==='globalparts')gpLoad();
+else if(name==='parttypes')ptLoad();
+else if(name==='liveries')loadDesigns();
+else if(name==='storage')loadStorage();
+else if(name==='logs')loadLogs()
+}
+
+// ---- 部件类型注册表管理（按交通工具类别分组） ----
+var PT_BUILTIN_IDS=['wheels','mirrors','roof','fronts','backs','doors'];
+var PT_CATS=[]; // [{id,name,types}]
+var ptCatId=function(){return document.getElementById('ptCategory').value||'bus'};
+function ptFillCategorySelect(){
+  var sel=document.getElementById('ptCategory');
+  var cur=sel.value;
+  sel.innerHTML=PT_CATS.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name||c.id)+'</option>'}).join('');
+  if(cur&&PT_CATS.some(function(c){return c.id===cur}))sel.value=cur;
+}
+async function ptLoad(){
+var m=document.getElementById('ptMsg');m.innerHTML='';m.className='msg';
+var d=await apiFetch('/admin/types');
+if(!d.ok){m.className='msg err';m.textContent=d.error||'加载失败';return}
+PT_CATS=(d.categories||[]).slice();
+if(!PT_CATS.length)PT_CATS=[{id:'bus',name:'公交',types:[]}];
+ptFillCategorySelect();
+renderPtTable();
+}
+function renderPtTable(){
+  var cat=PT_CATS.find(function(c){return c.id===ptCatId()});
+  var list=cat?(cat.types||[]):[];
+  var rows=[];
+  list.forEach(function(t){
+    var builtin=PT_BUILTIN_IDS.indexOf(t.id)!==-1;
+    var kindText=(t.kind==='shared'||!builtin)?'通用 shared':'内置 '+t.kind;
+    rows.push('<tr><td>'+esc(t.id)+'</td><td>'+esc(t.name)+(builtin?' <span style="color:#889;font-size:0.75em">(内置)</span>':'')+'</td>'+
+    '<td style="display:flex;gap:4px;align-items:center"><input type="color" data-ptid="'+esc(t.id)+'" class="pt-row-color" value="'+esc(t.color||'#888888')+'" onchange="ptColor(\x27'+esc(t.id)+'\x27,this.value)" style="width:40px;height:26px;padding:1px;border-radius:4px;border:1px solid #0f3460;background:#1a1a2e;cursor:pointer"></td>'+
+    '<td><button class="btn '+(t.colorable?'primary':'')+'" style="padding:2px 8px;font-size:0.78em" onclick="ptToggleColorable(\x27'+esc(t.id)+'\x27,'+(t.colorable?'false':'true')+')">'+(t.colorable?'是':'否')+'</button></td>'+
+    '<td>'+kindText+'</td>'+
+    '<td><button class="btn" style="padding:2px 8px;font-size:0.78em" onclick="ptRename(\x27'+esc(t.id)+'\x27)">改名</button> '+
+    (builtin?'':'<button class="btn danger" style="padding:2px 8px;font-size:0.78em" onclick="ptDelete(\x27'+esc(t.id)+'\x27)">删除</button>')+
+    '</td></tr>')});
+  document.getElementById('ptTbody').innerHTML=rows.join('')||'<tr><td colspan="6" style="color:#889;padding:8px">该类别暂无类型</td></tr>';
+  // [TP] 行内色号支持 hex/HSL 文本输入
+  document.querySelectorAll('#ptTbody .pt-row-color').forEach(function(el){
+    enhanceColorInput(el, function(hex){ ptColor(el.getAttribute('data-ptid'), hex); });
+  });
+}
+document.getElementById('ptCategory').addEventListener('change',renderPtTable);
+// [TP] 新增类型表单的色号也支持 hex/HSL 文本输入
+enhanceColorInput(document.getElementById('ptColor'));
+
+// ---- 交通工具类别管理（增删改） ----
+async function catAdd(){
+  var id=document.getElementById('ptNewCatId').value.trim();
+  var name=document.getElementById('ptNewCatName').value.trim();
+  if(!id||!name){alert('请填写新类别 ID 与名称');return}
+  var d=await apiFetch('/admin/categories',{method:'POST',body:{id:id,name:name}});
+  var m=document.getElementById('ptMsg');
+  if(d.ok){m.className='msg ok';m.textContent=d.message;document.getElementById('ptNewCatId').value='';document.getElementById('ptNewCatName').value='';ptLoad();loadTypesTP();}
+  else{m.className='msg err';m.textContent=d.error||'添加失败'}
+}
+async function catRename(){
+  var cid=document.getElementById('ptCategory').value;
+  if(!cid){alert('请先选择类别');return}
+  var nn=prompt('新类别名称（ID 不可改）');
+  if(!nn||!nn.trim())return;
+  var d=await apiFetch('/admin/categories/'+encodeURIComponent(cid),{method:'PUT',body:{name:nn.trim()}});
+  var m=document.getElementById('ptMsg');
+  if(d.ok){m.className='msg ok';m.textContent=d.message;ptLoad();loadTypesTP();}
+  else{m.className='msg err';m.textContent=d.error||'改名失败'}
+}
+async function catDelete(){
+  var cid=document.getElementById('ptCategory').value;
+  if(!cid){alert('请先选择类别');return}
+  if(!confirm('确认删除类别「'+cid+'」？该类别下的全部类型将一并移除。'))return;
+  var d=await apiFetch('/admin/categories/'+encodeURIComponent(cid),{method:'DELETE'});
+  var m=document.getElementById('ptMsg');
+  if(d.ok){m.className='msg ok';m.textContent=d.message;ptLoad();loadTypesTP();}
+  else{m.className='msg err';m.textContent=d.error||'删除失败'}
+}
+async function ptAdd(){
+var name=document.getElementById('ptName').value.trim();
+var color=document.getElementById('ptColor').value;
+var id=document.getElementById('ptId').value.trim();
+if(!name){alert('请填写类型名称');return}
+var colorable=document.getElementById('ptColorable').checked;
+var d=await apiFetch('/admin/types',{method:'POST',body:{name:name,color:color,colorable:colorable,category:ptCatId(),id:id||undefined}});
+var m=document.getElementById('ptMsg');
+if(d.ok){m.className='msg ok';m.textContent=d.message+'（类别 '+d.category+'）';document.getElementById('ptName').value='';document.getElementById('ptId').value='';ptLoad();loadTypesTP();}
+else{m.className='msg err';m.textContent=d.error||'添加失败'}
+}
+async function ptRename(id){
+var cat=PT_CATS.find(function(c){return c.id===ptCatId()});
+var t=(cat&&cat.types||[]).find(function(x){return x.id===id});
+if(!t)return;
+var nn=prompt('新名称',t.name);
+if(!nn||nn.trim()==='')return;
+var d=await apiFetch('/admin/types/'+encodeURIComponent(id),{method:'PUT',body:{name:nn.trim(),category:ptCatId()}});
+var m=document.getElementById('ptMsg');
+if(d.ok){m.className='msg ok';m.textContent=d.message;ptLoad();loadTypesTP();}
+else{m.className='msg err';m.textContent=d.error||'改名失败'}
+}
+async function ptColor(id,color){
+var d=await apiFetch('/admin/types/'+encodeURIComponent(id),{method:'PUT',body:{color:color,category:ptCatId()}});
+var m=document.getElementById('ptMsg');
+if(d.ok){m.className='msg ok';m.textContent=d.message;loadTypesTP();}
+else{m.className='msg err';m.textContent=d.error||'改色失败';ptLoad()}
+}
+async function ptToggleColorable(id,val){
+var d=await apiFetch('/admin/types/'+encodeURIComponent(id),{method:'PUT',body:{colorable:!!val,category:ptCatId()}});
+var m=document.getElementById('ptMsg');
+if(d.ok){m.className='msg ok';m.textContent=d.message;ptLoad();loadTypesTP();}
+else{m.className='msg err';m.textContent=d.error||'操作失败'}
+}
+async function ptDelete(id){
+if(!confirm('确认删除部件类型 '+id+'（类别 '+ptCatId()+'）？已配置该类型的模板部件将不再显示。'))return;
+var d=await apiFetch('/admin/types/'+encodeURIComponent(id)+'?category='+encodeURIComponent(ptCatId()),{method:'DELETE'});
+var m=document.getElementById('ptMsg');
+if(d.ok){m.className='msg ok';m.textContent=d.message;ptLoad();loadTypesTP();}
+else{m.className='msg err';m.textContent=d.error||'删除失败'}
+}
+
+function esc(s){s=s||'';s=s.replace(/'&/g,'&amp;');s=s.replace(/'</g,'&lt;');s=s.replace(/'>/g,'&gt;');s=s.replace(/"/g,'&quot;');s=s.replace(/'/g,'&#39;');return s}
+
+// ---- [TP] 颜色输入增强：色板 + 十六进制直接输入 + HSL 模式（与设计器同构）----
+function hslToHex(h,s,l){h=((h%360)+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;var f=function(n){var k=(n+h/30)%12,a=s*Math.min(l,1-l),c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,"0")};return "#"+f(0)+f(8)+f(4)}
+function parseColorInput(str){
+var s=String(str||"").trim().toLowerCase();if(!s)return null;
+var hm=s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
+if(hm){var h=hm[1];if(h.length===3)h=h.split("").map(function(c){return c+c}).join("");return "#"+h}
+var m=s.match(/^hsl\(\s*([\d.]+)\s*[, ]\s*([\d.]+)%?\s*[, ]\s*([\d.]+)%?\s*\)$/);
+if(m){var hh=parseFloat(m[1]),ss=parseFloat(m[2]),ll=parseFloat(m[3]);if(!isNaN(hh)&&!isNaN(ss)&&!isNaN(ll))return hslToHex(hh,ss,ll)}
+return null}
+function enhanceColorInput(colorEl,onApply){
+if(!colorEl||colorEl.dataset.enhanced)return;colorEl.dataset.enhanced="1";
+var wrap=colorEl.parentElement;if(!wrap)return;
+var txt=document.createElement("input");txt.type="text";txt.className="color-hex-input";
+txt.value=colorEl.value||"#ffffff";
+txt.style.cssText="flex:1;min-width:70px;padding:4px 7px;border-radius:4px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.8em";
+txt.title="支持 #RRGGBB / #RGB / hsl(h,s%,l%)，回车或失焦生效";
+wrap.appendChild(txt);
+var sync=function(){txt.value=colorEl.value};
+var apply=function(){
+var hex=parseColorInput(txt.value);
+if(hex){if(colorEl.value!==hex)colorEl.value=hex;txt.value=hex;txt.style.borderColor="#0f3460";if(onApply)onApply(hex);return true}
+txt.style.borderColor="#f06060";setTimeout(function(){txt.style.borderColor="#0f3460"},900);return false};
+colorEl.addEventListener("input",sync);
+txt.addEventListener("change",apply);
+txt.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});
+}
+
+async function loadUsers(){
+var m=document.getElementById('userMsg');m.innerHTML='';m.className='msg';
+var d=await apiFetch('/admin/users');
+if(!d.ok){m.className='msg err';m.textContent=d.error||'加载失败';return}
+var rows=[];
+d.forEach(function(u){
+var wl=u.whitelisted?'已加入':'未加入';
+var icon=u.role==='admin'?' *':'';
+var btns='';
+if(u.role!=='admin'){
+if(u.whitelisted)btns+='<button class=btn danger onclick=removeWL('+u.id+',\x27+esc(u.username)+\x27)>移除白名单</button>';
+else btns+='<button class=btn primary onclick=addWL('+u.id+',\x27+esc(u.username)+\x27)>加入白名单</button>';
+btns+='<button class=btn onclick=resetPW('+u.id+',\x27+esc(u.username)+\x27)>重置密码</button>'}
+// [TP] 删除用户（注销账号）——admin 角色不可删（按钮不显示）
+if(u.role!=='admin')btns+='<button class="btn danger" onclick="delUser('+u.id+',\x27'+esc(u.username)+'\x27)">删除</button>'
+rows.push('<tr><td>'+u.id+'</td><td>'+esc(u.username)+icon+'</td><td>'+u.role+'</td><td>'+wl+'</td><td>'+u.save_count+'</td><td>'+(u.created_at||'-')+'</td><td>'+btns+'</td></tr>')})
+document.getElementById('userTbody').innerHTML=rows.join('')
+}
+
+async function delUser(id,name){if(!confirm('确认删除用户「'+name+'」？将同时删除其白名单与全部保存记录，不可恢复！'))return;var d=await apiFetch('/admin/users/'+id,{method:'DELETE'});var m=document.getElementById('userMsg');if(d.ok){m.className='msg ok';m.textContent=d.message;loadUsers();loadStats()}else{m.className='msg err';m.textContent=d.error||'删除失败'}}
+
+async function addWL(id,name){if(!confirm('确认将 '+name+' 加入白名单？'))return;var d=await apiFetch('/admin/whitelist/'+id,{method:'POST'});var m=document.getElementById('userMsg');if(d.ok){m.className='msg ok';m.textContent=d.message;loadUsers()}else{m.className='msg err';m.textContent=d.error||'操作失败'}}
+
+async function removeWL(id,name){if(!confirm('确认将 '+name+' 移出白名单？'))return;var d=await apiFetch('/admin/whitelist/'+id,{method:'DELETE'});var m=document.getElementById('userMsg');if(d.ok){m.className='msg ok';m.textContent=d.message;loadUsers()}else{m.className='msg err';m.textContent=d.error||'操作失败'}}
+
+async function resetPW(id,name){if(!confirm('确认将 '+name+' 的密码重置为123456？'))return;var d=await apiFetch('/admin/reset-password/'+id,{method:'POST'});var m=document.getElementById('userMsg');if(d.ok){m.className='msg ok';m.textContent=d.message+'，新密码:'+d.newPassword;loadUsers()}else{m.className='msg err';m.textContent=d.error||'操作失败'}}
+
+async function loadStats(){
+var d=await apiFetch('/admin/stats');
+if(d.ok){document.getElementById('statUsers').textContent=d.totalUsers;
+document.getElementById('statWL').textContent=d.whitelistedUsers;
+document.getElementById('statSaves').textContent=d.totalSaves}
+var users=await apiFetch('/admin/users');
+if(users.ok){
+var rows=[];
+users.forEach(function(u){if(u.role!=='admin')rows.push('<tr><td>'+esc(u.username)+'</td><td>'+u.save_count+'</td><td>'+(u.created_at||'-')+'</td></tr>')});
+document.getElementById('statsTbody').innerHTML=rows.join('')}}
+
+async function loadTplList(){
+var d=await apiFetch('/admin/templates');
+var el=document.getElementById('tplMsg');el.innerHTML='';el.className='msg';
+if(!d.ok){el.className='msg err';el.textContent=d.error||'加载失败';return}
+var tpls=Array.isArray(d)?d:(d.rows||[]);
+var rows=[];
+tpls.forEach(function(t){
+var btns='<button class=btn onclick="wzOpenEdit(\''+esc(t.id)+'\')">编辑</button><button class=btn onclick="showRename(\''+esc(t.id)+'\',\''+esc(t.name)+'\')">改名</button><button class=btn danger onclick="deleteTpl(\''+esc(t.id)+'\',\''+esc(t.name)+'\')">删除</button>';
+if(t.variants&&Array.isArray(t.variants)&&t.variants.length){
+var vids=t.variants.map(function(v){return v.id}).join(', ');
+rows.push('<tr><td>'+esc(t.id)+'</td><td>'+esc(t.name)+'</td><td>组 / '+t.variants.length+' 版本</td><td>'+esc(vids)+'</td><td>'+btns+'</td></tr>');
+}else{
+var views=Object.keys(t.views||{}).join(', ');
+rows.push('<tr><td>'+esc(t.id)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.folder||t.id)+'</td><td>'+views+'</td><td>'+btns+'</td></tr>');
+}});
+document.getElementById('tplTbody').innerHTML=rows.join('')
+}
+
+function showAddTpl(){document.getElementById('addTplModal').classList.add('show')}
+function closeAddTpl(){document.getElementById('addTplModal').classList.remove('show');document.getElementById('tplIdInput').value='';document.getElementById('tplNameInput').value=''}
+
+async function addTemplate(){
+var id=document.getElementById('tplIdInput').value.trim();
+var name=document.getElementById('tplNameInput').value.trim();
+var el=document.getElementById('tplMsg');
+if(!id||!name){el.className='msg err';el.textContent='ID和名称不能为空';return}
+var d=await apiFetch('/admin/templates',{method:'POST',body:JSON.stringify({id:id,name:name})});
+if(d.ok){el.className='msg ok';el.textContent=d.message;closeAddTpl();loadTplList()}
+else{el.className='msg err';el.textContent=d.error}
+}
+
+function showRename(id,name){renameTargetId=id;document.getElementById('renameInput').value=name;document.getElementById('renameTplModal').classList.add('show')}
+function closeRenameTpl(){document.getElementById('renameTplModal').classList.remove('show');renameTargetId=null}
+
+async function renameTemplate(){
+var name=document.getElementById('renameInput').value.trim();
+var el=document.getElementById('tplMsg');
+if(!name||!renameTargetId){el.className='msg err';el.textContent='名称不能为空';return}
+var d=await apiFetch('/admin/templates/'+renameTargetId,{method:'PUT',body:JSON.stringify({name:name})});
+if(d.ok){el.className='msg ok';el.textContent=d.message;closeRenameTpl();loadTplList()}
+else{el.className='msg err';el.textContent=d.error}
+}
+
+async function deleteTpl(id,name){
+if(!confirm('确认删除模板 '+name+' ('+id+')？此操作不可撤销'))return;
+var d=await apiFetch('/admin/templates/'+id,{method:'DELETE'});
+var el=document.getElementById('tplMsg');
+if(d.ok){el.className='msg ok';el.textContent=d.message;loadTplList()}
+else{el.className='msg err';el.textContent=d.error}
+}
+
+async function loadLogs(){
+var d=await apiFetch('/admin/save-logs?limit=200');
+if(!d.ok)return;
+var rows=[];
+(d.rows||[]).forEach(function(l){
+rows.push('<tr><td>'+l.id+'</td><td>'+esc(l.username)+'</td><td>'+esc(l.template_name||l.template_id)+'</td><td>'+(l.view||'-')+'</td><td>'+esc(l.file_path)+'</td><td>'+(l.file_size?(l.file_size/1024).toFixed(1):'-')+'</td><td>'+(l.created_at||'-')+'</td></tr>')});
+document.getElementById('logTbody').innerHTML=rows.join('')
+}
+
+// ============ 设计管理（全部用户的设计） ============
+// 服务器设计库开关（data/settings.json，admin 可切换；关闭时用户保存默认存本地浏览器）
+async function loadServerLibrarySetting(){
+try{
+var d=await apiFetch('/settings');
+var el=document.getElementById('serverLibToggle');
+if(el)el.checked=!!d.serverLibrary;
+}catch(e){}
+}
+async function toggleServerLibrary(){
+var v=document.getElementById('serverLibToggle').checked;
+var d=await apiFetch('/admin/settings',{method:'PUT',body:{serverLibrary:v}});
+var msg=document.getElementById('livMsg');msg.className=d.ok?'msg ok':'msg err';msg.textContent=d.message||d.error;
+if(!d.ok)loadServerLibrarySetting();
+}
+async function loadDesigns(){
+var msg=document.getElementById('livMsg');msg.className='msg';msg.textContent='';
+loadServerLibrarySetting();
+var d=await apiFetch('/admin/liveries');
+if(!d.ok){msg.className='msg err';msg.textContent=d.error||'加载失败';return}
+var tb=document.getElementById('livTbody');
+if(!d.length){tb.innerHTML='<tr><td colspan="8" style="color:#889;padding:8px">暂无保存的设计</td></tr>';return}
+tb.innerHTML=d.map(function(x){
+return '<tr><td>'+x.id+'</td><td>'+esc(x.username||('#'+x.user_id))+'</td><td>'+esc(x.template_id||'')+'</td>'+
+'<td>'+esc(x.name||'')+'</td><td>'+(x.mirror_linked?'🔗':'')+'</td><td>'+(x.image_count||0)+'</td>'+
+'<td style="font-size:0.78em;color:#889">'+esc(String(x.updated_at||x.created_at||''))+'</td>'+
+'<td><button class="btn" onclick="viewDesignDetail('+x.id+')">查看</button>'+
+'<button class="btn" onclick="renameDesign('+x.id+',\''+esc(x.name||'')+'\')">改名</button>'+
+'<button class="btn" onclick="openDesignInDesigner('+x.id+')">在设计器中打开</button>'+
+'<button class="btn danger" onclick="delDesign('+x.id+')">删除</button></td></tr>';
+}).join('');
+}
+async function viewDesignDetail(id){
+var d=await apiFetch('/admin/liveries/'+id);
+var title=document.getElementById('livDetailTitle'),body=document.getElementById('livDetailBody');
+document.getElementById('livDetailModal').classList.add('show');
+if(!d.ok){title.textContent='加载失败';body.innerHTML='<div style="color:#f06060">'+esc(d.error||'')+'</div>';return}
+var st=d.state||{};
+title.textContent='设计 #'+d.id+'（'+esc(d.username||'')+' · '+esc(d.name||'')+' · '+esc(d.templateId||'')+'）';
+var decalCount=0;
+if(st.decalsByView){Object.keys(st.decalsByView).forEach(function(v){decalCount+=(st.decalsByView[v]||[]).length})}
+var html='<div style="flex-basis:100%;font-size:0.8em;color:#aaa">视图：'+esc(st.view||'-')+' · 镜像：'+(d.mirrorLinked?'开':'关')+' · 变换：'+(st.transforms&&st.transforms.left?('scale='+st.transforms.left.scale+'%'):'—')+' · 贴花：'+decalCount+' 张</div>';
+var imgs=st.liveryImgs||{};
+var keys=Object.keys(imgs);
+if(!keys.length)html+='<div style="color:#889;font-size:0.8em">无涂装图片</div>';
+keys.forEach(function(v){
+html+='<div style="border:1px solid #0f3460;border-radius:6px;padding:6px;background:#1a1a2e"><div style="font-size:0.75em;color:#aaa;margin-bottom:4px">'+esc(v)+'</div><img src="'+esc(assetUrl(imgs[v]))+'" style="max-width:280px;max-height:160px;border-radius:4px"></div>';
+});
+body.innerHTML=html;
+}
+function closeLivDetail(){document.getElementById('livDetailModal').classList.remove('show')}
+async function renameDesign(id,oldName){
+var nn=prompt('新名称',oldName||'');if(nn==null)return;
+var d=await apiFetch('/admin/liveries/'+id,{method:'PUT',body:{name:nn}});
+var msg=document.getElementById('livMsg');msg.className=d.ok?'msg ok':'msg err';msg.textContent=d.message||d.error;
+if(d.ok)loadDesigns();
+}
+async function delDesign(id){
+if(!confirm('确认删除设计 #'+id+'？（将同时删除其涂装图片文件，不可恢复）'))return;
+var d=await apiFetch('/admin/liveries/'+id,{method:'DELETE'});
+var msg=document.getElementById('livMsg');msg.className=d.ok?'msg ok':'msg err';msg.textContent=d.message||d.error;
+if(d.ok)loadDesigns();
+}
+async function openDesignInDesigner(id){
+var d=await apiFetch('/admin/liveries/'+id);
+var msg=document.getElementById('livMsg');
+if(!d.ok){msg.className='msg err';msg.textContent=d.error||'加载失败';return}
+try{
+localStorage.setItem('tp_admin_open',JSON.stringify({
+templateId:d.templateId,
+variantId:(d.state&&d.state.variantId)||null,
+view:(d.state&&d.state.view)||null,
+mirrorLinked:d.mirrorLinked,
+designId:d.id, // [TP] 保存时写回原设计（保留原作者归属）
+state:d.state||{},
+fromAdmin:true
+}));
+}catch(e){msg.className='msg err';msg.textContent='打开失败：'+e.message;return}
+tpNav('designer');
+msg.className='msg ok';msg.textContent='已在新窗口打开设计器加载该设计（编辑后点「存到服务器」将写回原设计，保留原作者归属）';
+}
+
+// ============ 存储统计与清理 ============
+async function loadStorage(){
+var msg=document.getElementById('stgMsg');msg.className='msg';msg.textContent='';
+var d=await apiFetch('/admin/storage');
+if(!d.ok){msg.className='msg err';msg.textContent=d.error||'加载失败';return}
+document.getElementById('stgDbSize').textContent=(d.db.size/1024/1024).toFixed(1)+' MB';
+document.getElementById('stgSavesSize').textContent=(d.saves.size/1024/1024).toFixed(1)+' MB';
+document.getElementById('stgSavesCount').textContent=d.saves.count;
+document.getElementById('stgLivSize').textContent=(d.liveries.size/1024/1024).toFixed(1)+' MB';
+document.getElementById('stgLivCount').textContent=d.liveries.count;
+var tb=document.getElementById('stgSavesTbody');
+if(!(d.saves.byUser||[]).length){tb.innerHTML='<tr><td colspan="4" style="color:#889">暂无存档</td></tr>';return}
+tb.innerHTML=d.saves.byUser.map(function(u){
+return '<tr><td>'+esc(u.username||('#'+u.userId))+'</td><td>'+u.count+'</td><td>'+(u.size/1024/1024).toFixed(1)+' MB</td>'+
+'<td><button class="btn danger" onclick="cleanStorage(\'saves\','+u.userId+')">清理该用户存档</button></td></tr>';
+}).join('');
+}
+async function cleanStorage(target,userId){
+var label=target==='saves'?'下载存档':'服务器设计库';
+if(!confirm('确认清理'+(userId!=null?'该用户的':'全部')+label+'？（文件将被删除'+(target==='liveries'?'及相关设计记录':'及保存日志')+'，不可恢复）'))return;
+var body={target:target};if(userId!=null)body.userId=userId;
+var d=await apiFetch('/admin/storage/clean',{method:'POST',body:body});
+var msg=document.getElementById('stgMsg');msg.className=d.ok?'msg ok':'msg err';msg.textContent=d.message||d.error;
+if(d.ok)loadStorage();
+}
+
+// ============ 一键备份（管理端按钮）============
+async function runBackup(){
+var btn=document.getElementById('bkBtn'),msg=document.getElementById('bkMsg');
+if(btn){btn.disabled=true;btn.textContent='备份中…'}
+msg.textContent='正在备份（含模板/素材，可能耗时数十秒）…';
+try{
+var d=await apiFetch('/admin/backup',{method:'POST',body:{}});
+msg.className=d.ok?'msg ok':'msg err';msg.textContent=d.error||d.message;
+}catch(e){msg.className='msg err';msg.textContent='备份失败：'+e.message}
+finally{if(btn){btn.disabled=false;btn.textContent='📦 一键备份全部数据'}}
+}
+
+// ============ 上传模板向导 ============
+var wizard={mode:'create',groupId:'',groupName:'',legacy:false,globalParts:[],globalExisting:[],groupParts:[],variants:[],removeVariants:[],removeVariantDirs:true};
+
+function toggleWzMode(){
+var m=document.getElementById('wzMode').value;
+document.getElementById('wzNewWrap').style.display=m==='new'?'':'none';
+document.getElementById('wzExistingWrap').style.display=m==='existing'?'':'none';
+var leg=document.getElementById('wzLegacy');
+if(m==='existing'){leg.checked=false;leg.disabled=true}else{leg.disabled=false}
+// [TP] 已有组下添加版本：类别由组决定，隐藏 vehicle 下拉
+var vz=document.getElementById('wzVehicle');
+if(vz)vz.closest('.form-group').style.display=m==='existing'?'none':'';
+}
+function loadWzExistingGroups(){
+var sel=document.getElementById('wzExistingGroup');
+sel.innerHTML='<option value="">加载中…</option>';
+apiFetch('/admin/templates').then(function(d){
+var list=Array.isArray(d)?d:(d.rows||[]);
+var groups=list.filter(function(t){return Array.isArray(t.variants)&&t.variants.length});
+sel.innerHTML=groups.map(function(g){return '<option value="'+esc(g.id)+'" data-name="'+esc(g.name)+'">'+esc(g.name)+' ('+esc(g.id)+')</option>'}).join('');
+}).catch(function(){sel.innerHTML='<option value="">加载失败</option>'});
+}
+
+function wzOpen(){
+wizard={mode:'create',groupId:'',groupName:'',legacy:false,layerOrder:{},globalParts:[],globalExisting:[],groupParts:[],variants:[],removeVariants:[],removeVariantDirs:true};
+document.getElementById('wzMode').value='new';toggleWzMode();
+document.getElementById('wzModeWrap').style.display='';document.getElementById('wzLegacyWrap').style.display='';document.getElementById('wzEditHint').style.display='none';
+document.getElementById('wzGroupExisting').style.display='none';
+document.getElementById('wzGroupPartsList').innerHTML='';
+document.getElementById('wzGroupId').value='';document.getElementById('wzGroupName').value='';document.getElementById('wzLegacy').checked=false;
+document.getElementById('wzGroupId').readOnly=false;
+document.getElementById('wzSubmitBtn').textContent='🚀 上传创建';
+document.getElementById('wzResult').style.display='none';
+document.getElementById('wzVariants').innerHTML='';
+wzAddVariant();
+loadWzExistingGroups();
+document.getElementById('uploadTplModal').classList.add('show');
+}
+function wzClose(){document.getElementById('uploadTplModal').classList.remove('show')}
+document.getElementById('wzMode').addEventListener('change',toggleWzMode);
+
+function wzAddVariant(){
+var v={id:'',name:'',existing:false,articulated:false,parts:[],views:{left:{mask:null,detail:null,calibs:[]},right:{mask:null,detail:null,calibs:[]},front:{mask:null,detail:null,calibs:[]},back:{mask:null,detail:null,calibs:[]}}};
+wizard.variants.push(v);
+var box=document.createElement('div');box.className='wz-variant';
+box.innerHTML='<div class="vz-head"><span style="font-size:0.8em;color:#5b9cf5">版本 '+(wizard.variants.length)+'</span><input type="text" class="vz-vid" placeholder="版本ID 如 tlk6-10m" style="width:150px"><input type="text" class="vz-vname" placeholder="版本名 如 TLK-6 10米" style="width:170px">'+
+'<label style="font-size:0.75em;color:#aaa;margin-left:6px"><input type="checkbox" class="vz-artic"> 🚌铰接车（车顶分两段+铰接棚）</label>'+
+'<button class="btn danger" style="padding:3px 10px">删除此版本</button></div>'+
+        '<table><thead><tr><th style="width:52px">视图</th><th>蒙版 mask.png(可选)</th><th>细节 detail.png</th><th>标定图(可选)</th></tr></thead><tbody>'+
+['left','right','front','back'].map(function(vk){return '<tr data-view="'+vk+'"><td>'+vk+'</td><td><input type="file" class="vz-mask" accept="image/*"></td><td><input type="file" class="vz-detail" accept="image/*"></td><td><div class="vz-calibs"></div><button class="btn vz-calib-add" style="padding:1px 8px;font-size:11px">+标定图</button></td></tr>'}).join('')+
+'</tbody></table>'+
+'<div class="vz-parts"><div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px"><span style="font-size:0.8em;color:#5b9cf5">本版本部件</span><button class="btn" style="padding:2px 10px">+ 添加部件</button></div><div class="vz-parts-list"></div></div>';
+document.getElementById('wzVariants').appendChild(box);
+box.querySelector('.vz-vid').addEventListener('input',function(){v.id=this.value.trim()});
+box.querySelector('.vz-vname').addEventListener('input',function(){v.name=this.value.trim()});
+box.querySelector('.vz-artic').addEventListener('change',function(){v.articulated=this.checked});
+box.querySelector('.vz-head .btn.danger').addEventListener('click',function(){var i=wizard.variants.indexOf(v);if(i>=0)wizard.variants.splice(i,1);box.remove()});
+box.querySelectorAll('tr[data-view]').forEach(function(tr){
+var vk=tr.getAttribute('data-view');
+tr.querySelector('.vz-mask').addEventListener('change',function(){v.views[vk].mask=this.files[0]||null});
+tr.querySelector('.vz-detail').addEventListener('change',function(){v.views[vk].detail=this.files[0]||null});
+var calContainer=tr.querySelector('.vz-calibs');
+var calAdd=tr.querySelector('.vz-calib-add');
+addCalibInput(v,vk,calContainer);
+calAdd.addEventListener('click',function(){addCalibInput(v,vk,calContainer)});
+});
+box.querySelector('.vz-parts > div .btn').addEventListener('click',function(){wzAddPart(v,box.querySelector('.vz-parts-list'))});
+}
+function addCalibInput(v,vk,container){
+var inp=document.createElement('input');
+inp.type='file';inp.accept='image/*';
+inp.style.cssText='font-size:11px;color:#ddd;max-width:180px;display:block;margin:1px 0';
+var idx=v.views[vk].calibs.length;
+v.views[vk].calibs.push(null);
+inp.addEventListener('change',function(){v.views[vk].calibs[idx]=this.files[0]||null});
+container.appendChild(inp);
+}
+
+function wzAddPart(v,listEl){
+var p={type:'roof',role:'all',name:'',file:null,files:{},roofAll:true,doorAll:true,colorable:true};
+v.parts.push(p);
+var box=document.createElement('div');box.className='wz-part';
+box.innerHTML='<select class="wz-ptype">'+wzPartTypeOptions()+'</select>'+
+'<select class="wz-prole" title="车轮位置"><option value="all">通用</option><option value="front">前轮</option><option value="rear">后轮</option></select>'+
+'<input type="text" class="wz-pname" placeholder="部件名" style="width:130px">'+
+'<div class="wz-pfiles"></div>'+
+'<label style="font-size:0.78em;color:#aaa"><input type="checkbox" class="wz-pcolorable" checked> 可改色</label>'+
+'<button class="btn danger" style="padding:3px 10px">移除</button>';
+listEl.appendChild(box);
+box.querySelector('.wz-ptype').addEventListener('change',function(){p.type=this.value;renderPartFiles(p,box)});
+box.querySelector('.wz-prole').addEventListener('change',function(){p.role=this.value});
+box.querySelector('.wz-pname').addEventListener('input',function(){p.name=this.value.trim()});
+box.querySelector('.wz-pcolorable').addEventListener('change',function(){p.colorable=this.checked});
+box.querySelector('.btn.danger').addEventListener('click',function(){var i=v.parts.indexOf(p);if(i>=0)v.parts.splice(i,1);box.remove()});
+renderPartFiles(p,box);
+}
+// [TP] 向导部件类型下拉：内置 6 类 + 全部类别的自定义类型（value 用 类型id，标签带类别名区分）
+function wzPartTypeOptions(){
+  var h='<option value="roof">车顶</option>'+
+    '<option value="front">车头 side</option>'+
+    '<option value="back">车尾 side</option>'+
+    '<option value="door">车门</option>'+
+    '<option value="wheel">车轮</option>'+
+    '<option value="mirror">后视镜</option>';
+  var seen={};
+  TP_TYPES.forEach(function(t){
+    if(['wheels','mirrors','roof','fronts','backs','doors'].indexOf(t.id)!==-1)return;
+    if(seen[t.id])return; // 同名 id 跨类别去重（如飞机/公交都有 fronts 的内置键已在上面覆盖）
+    seen[t.id]=1;
+    h+='<option value="'+t.id+'">['+(t.category||'')+'] '+esc(t.name||t.id)+'</option>';
+  });
+  return h;
+}
+// [TP] 图层顺序编辑器：按当前类别类型生成 类型名+顺序号 输入行；存 wizard.layerOrder
+function wzRenderLayerOrder(){
+  var wrap=document.getElementById('wzLayerOrder');
+  if(!wrap)return;
+  var cat=TP_CATS.find(function(c){return c.id===(document.getElementById('wzVehicle').value||'bus')});
+  var types=cat?(cat.types||[]):[];
+  if(!types.length){wrap.innerHTML='<span style="font-size:0.75em;color:#889">无类型</span>';return}
+  if(!wizard.layerOrder)wizard.layerOrder={};
+  wrap.innerHTML=types.map(function(t){
+    var cur=wizard.layerOrder[t.id]!==undefined?wizard.layerOrder[t.id]:(t.layer!==undefined?t.layer:'');
+    return '<span style="display:inline-flex;align-items:center;gap:3px;background:#1a1a2e;border:1px solid #0f3460;border-radius:5px;padding:2px 6px">'+
+      '<span style="font-size:0.72em;color:#aaa">'+esc(t.name||t.id)+'</span>'+
+      '<input type="number" step="0.5" class="lo-input" data-type="'+esc(t.id)+'" value="'+cur+'" style="width:48px;padding:2px 4px;font-size:0.75em;background:#16213e;color:#e0e0e0;border:1px solid #0f3460;border-radius:4px"></span>';
+  }).join('');
+  wrap.querySelectorAll('.lo-input').forEach(function(inp){
+    inp.addEventListener('input',function(){
+      var v=parseFloat(inp.value);
+      if(isNaN(v))delete wizard.layerOrder[inp.getAttribute('data-type')];
+      else wizard.layerOrder[inp.getAttribute('data-type')]=v;
+    });
+  });
+}
+document.getElementById('wzVehicle').addEventListener('change',function(){wzRenderLayerOrder()});
+// [TP] 刷新向导中已存在部件行的类型下拉（类型注册表新增后调用），保留当前选中值
+function wzRenderPartTypeOptions(){
+  document.querySelectorAll('.wz-ptype').forEach(function(sel){
+    var cur=sel.value;
+    sel.innerHTML=wzPartTypeOptions();
+    if(cur)sel.value=cur;
+  });
+  document.querySelectorAll('.wz-gtype').forEach(function(sel){
+    var cur=sel.value;
+    sel.innerHTML='<option value="wheel">车轮</option><option value="mirror">后视镜</option><option value="door">车门</option>';
+    if(cur)sel.value=cur;
+  });
+}
+// [TP] 自定义类型是否注册表新增（非内置）
+function isCustomTPType(type){
+  var t=String(type||'').toLowerCase();
+  if(['wheel','mirror','roof','front','back','door'].indexOf(t)!==-1)return false;
+  return !!TP_TYPES.find(function(x){return String(x.id).toLowerCase()===t});
+}
+function renderPartFiles(p,box){
+var wrap=box.querySelector('.wz-pfiles');
+var roleSel=box.querySelector('.wz-prole');
+roleSel.style.display=(p.type==='wheel')?'':'none';
+var h='';
+if(p.type==='wheel'||p.type==='mirror'){
+h='<input type="file" class="wz-pfile" accept="image/*" style="max-width:190px">';
+}else if(p.type==='roof'){
+h='<label style="font-size:0.75em;color:#aaa"><input type="checkbox" class="wz-roofall" '+(p.roofAll!==false?'checked':'')+'> 单图四视图通用</label><div style="margin-top:2px">';
+if(p.roofAll!==false){h+='<input type="file" class="wz-pview" data-view="all" accept="image/*" style="max-width:190px">';}
+else{['left','front','back'].forEach(function(v){h+='<span style="font-size:0.72em;color:#889">'+(v==='left'?'左侧(右自动镜像)':v)+'</span><input type="file" class="wz-pview" data-view="'+v+'" accept="image/*" style="max-width:130px">'});}
+h+='</div>';
+}else if(p.type==='front'||p.type==='back'){
+['mask','detail','side'].forEach(function(k){h+='<span style="font-size:0.72em;color:#889">'+k+'</span><input type="file" class="wz-pview" data-view="'+k+'" accept="image/*" style="max-width:130px">'});
+}else if(p.type==='door'){
+h='<label style="font-size:0.75em;color:#aaa"><input type="checkbox" class="wz-doorall" '+(p.doorAll!==false?'checked':'')+'> 左右共用一张</label><div style="margin-top:2px">';
+if(p.doorAll!==false){h+='<input type="file" class="wz-pview" data-view="all" accept="image/*" style="max-width:190px">';}
+else{h+='<span style="font-size:0.72em;color:#889">left</span><input type="file" class="wz-pview" data-view="left" accept="image/*" style="max-width:130px"><span style="font-size:0.72em;color:#889">right</span><input type="file" class="wz-pview" data-view="right" accept="image/*" style="max-width:130px">';}
+h+='</div>';
+}else if(isCustomTPType(p.type)){
+// [TP] 自定义类型：通用共享小图（file 单图 / side 侧视 / detail / mask），上传到 shared_parts/<类型id>/
+['file','side','detail','mask'].forEach(function(k){h+='<span style="font-size:0.72em;color:#889">'+k+(k==='file'?'(推荐)':'')+'</span><input type="file" class="wz-pview" data-view="'+k+'" accept="image/*" style="max-width:110px">'});
+}
+wrap.innerHTML=h;
+var single=wrap.querySelector('.wz-pfile');
+if(single)single.addEventListener('change',function(){p.file=this.files[0]||null});
+wrap.querySelectorAll('.wz-pview').forEach(function(inp){
+var v=inp.getAttribute('data-view');
+inp.addEventListener('change',function(){p.files[v]=this.files[0]||null});
+});
+var ra=wrap.querySelector('.wz-roofall');
+if(ra)ra.addEventListener('change',function(){p.roofAll=this.checked;renderPartFiles(p,box)});
+var da=wrap.querySelector('.wz-doorall');
+if(da)da.addEventListener('change',function(){p.doorAll=this.checked;renderPartFiles(p,box)});
+}
+
+function wzAddGlobalPart(){
+var p={type:'wheel',role:'all',name:'',file:null,files:{},colorable:false};
+wizard.globalParts.push(p);
+var box=document.createElement('div');box.className='wz-part';
+box.innerHTML='<select class="wz-gtype">'+
+'<option value="wheel">车轮</option>'+
+'<option value="mirror">后视镜</option>'+
+'<option value="door">车门</option></select>'+
+'<select class="wz-prole" title="车轮位置"><option value="all">通用</option><option value="front">前轮</option><option value="rear">后轮</option></select>'+
+'<input type="text" class="wz-pname" placeholder="部件名（同名自动跳过）" style="width:150px">'+
+'<div class="wz-gfiles"></div>'+
+'<label style="font-size:0.78em;color:#aaa"><input type="checkbox" class="wz-pcolorable"> 可改色</label>'+
+'<button class="btn danger" style="padding:3px 10px">移除</button>';
+document.getElementById('wzGlobalParts').appendChild(box);
+box.querySelector('.wz-gtype').addEventListener('change',function(){p.type=this.value;renderGlobalPartFiles(p,box)});
+box.querySelector('.wz-prole').addEventListener('change',function(){p.role=this.value});
+box.querySelector('.wz-pname').addEventListener('input',function(){p.name=this.value.trim()});
+box.querySelector('.wz-pcolorable').addEventListener('change',function(){p.colorable=this.checked});
+box.querySelector('.btn.danger').addEventListener('click',function(){var i=wizard.globalParts.indexOf(p);if(i>=0)wizard.globalParts.splice(i,1);box.remove()});
+renderGlobalPartFiles(p,box);
+}
+function renderGlobalPartFiles(p,box){
+var wrap=box.querySelector('.wz-gfiles');
+var roleSel=box.querySelector('.wz-prole');
+roleSel.style.display=(p.type==='wheel')?'':'none';
+var h='';
+if(p.type==='wheel'||p.type==='door'){
+h='<input type="file" class="wz-pfile" accept="image/*" style="max-width:180px">';
+}else{
+h='<span style="font-size:0.72em;color:#889">左侧视图(必填)</span><input type="file" class="wz-gview" data-view="left" accept="image/*" style="max-width:130px">'+
+'<span style="font-size:0.72em;color:#889">右侧视图(必填)</span><input type="file" class="wz-gview" data-view="right" accept="image/*" style="max-width:130px">'+
+'<span style="font-size:0.72em;color:#889">正视图-左</span><input type="file" class="wz-gview" data-view="front_left" accept="image/*" style="max-width:130px">'+
+'<span style="font-size:0.72em;color:#889">正视图-右</span><input type="file" class="wz-gview" data-view="front_right" accept="image/*" style="max-width:130px">'+
+'<span style="font-size:0.72em;color:#889">尾部(可选)</span><input type="file" class="wz-gview" data-view="back" accept="image/*" style="max-width:140px">';
+}
+wrap.innerHTML=h;
+var single=wrap.querySelector('.wz-pfile');
+if(single)single.addEventListener('change',function(){p.file=this.files[0]||null});
+wrap.querySelectorAll('.wz-gview').forEach(function(inp){
+var v=inp.getAttribute('data-view');
+inp.addEventListener('change',function(){p.files[v]=this.files[0]||null});
+});
+}
+
+function imgDims(file){return new Promise(function(res,rej){
+var url=URL.createObjectURL(file);var img=new Image();
+img.onload=function(){URL.revokeObjectURL(url);res({width:img.naturalWidth,height:img.naturalHeight})};
+img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('图片读取失败'))};
+img.src=url;
+})}
+// 上传预抠蒙版：用浏览器 canvas 把 detail 的白色像素固化为一张 PNG 蒙版（白色→不透明，其余→透明），
+// 阈值与设计器 PAINT_WHITE_RGB=225 一致；随上传存到服务器端，前端渲染直接加载，避免运行时对大图逐像素抠图
+function makeAutoMask(file){return new Promise(function(res){
+  var url=URL.createObjectURL(file);var img=new Image();
+  img.onload=function(){
+    try{
+      var c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+      var cx=c.getContext('2d');cx.drawImage(img,0,0);
+      var id=cx.getImageData(0,0,c.width,c.height),dd=id.data;
+      for(var i=0;i<dd.length;i+=4){
+        if(dd[i+3]>0&&dd[i]>=225&&dd[i+1]>=225&&dd[i+2]>=225){dd[i+3]=255}else{dd[i+3]=0}
+      }
+      cx.putImageData(id,0,0);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(blob){res(blob?new File([blob],'mask_auto.png',{type:'image/png'}):null)},'image/png');
+    }catch(e){URL.revokeObjectURL(url);res(null)}
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);res(null)};
+  img.src=url;
+})}
+
+// 色块识别（色号表由 shared_parts/types.json 注册表驱动，容差 ±15，4-连通域；与 template-generator 一致：红=前轮/绿=后轮分开存、紫=车门）
+var CALIB_COLORS=[
+{type:'frontWheels',key:'red',r:255,g:0,b:0},
+{type:'rearWheels',key:'green',r:0,g:255,b:0},
+{type:'mirrors',key:'blue',r:0,g:0,b:255},
+{type:'roof',key:'yellow',r:255,g:255,b:0},
+{type:'fronts',key:'magenta',r:255,g:0,b:255},
+{type:'backs',key:'cyan',r:0,g:255,b:255},
+{type:'doors',key:'purple',r:128,g:0,b:128}
+];
+var CALIB_BUILTIN_KEYS=['frontWheels','rearWheels','mirrors','roof','fronts','backs','doors'];
+// [TP] 部件类型注册表加载（categories 分组）：TP_CATS 全部类别；TP_TYPES 扁平（含 category）
+var TP_TYPES=[];
+var TP_CATS=[];
+function hexToRgbTP(h){var m=/^#?([0-9a-fA-F]{6})$/.exec(String(h||''));if(!m)return null;var v=parseInt(m[1],16);return{r:(v>>16)&255,g:(v>>8)&255,b:v&255}}
+function loadTypesTP(){
+  return fetch('/fickit/transportpaint/shared_parts/types.json').then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(d){
+    if(d&&Array.isArray(d.categories)&&d.categories.length){TP_CATS=d.categories;}
+    else if(d&&Array.isArray(d.types)&&d.types.length){TP_CATS=[{id:'bus',name:'公交',types:d.types}];}
+    else{TP_CATS=[]}
+    TP_TYPES=TP_CATS.reduce(function(a,c){return a.concat((c.types||[]).map(function(t){return {id:t.id,name:t.name,color:t.color,colorable:t.colorable,kind:t.kind,category:c.id}}))},[]);
+    wzRenderPartTypeOptions();
+    var vz=document.getElementById('wzVehicle');
+    if(vz){
+      var cur=vz.value;
+      vz.innerHTML=TP_CATS.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name||c.id)+'</option>'}).join('');
+      if(cur&&TP_CATS.some(function(c){return c.id===cur}))vz.value=cur;
+      if(!wizard.layerOrder)wizard.layerOrder={};
+      wzRenderLayerOrder();
+    }
+    return TP_TYPES;
+  }).catch(function(){return TP_TYPES});
+}
+// 内置类型 → 标定色号定义（type=锚点键）
+function builtinCalibDefs(typeId){
+  switch(typeId){
+    case 'wheels': return [
+      {type:'frontWheels',key:'red',r:255,g:0,b:0},
+      {type:'rearWheels',key:'green',r:0,g:255,b:0}
+    ];
+    case 'mirrors': return [{type:'mirrors',key:'blue',r:0,g:0,b:255}];
+    case 'roof': return [{type:'roof',key:'yellow',r:255,g:255,b:0}];
+    case 'fronts': return [{type:'fronts',key:'magenta',r:255,g:0,b:255}];
+    case 'backs': return [{type:'backs',key:'cyan',r:0,g:255,b:255}];
+    case 'doors': return [{type:'doors',key:'purple',r:128,g:0,b:128}];
+    default: return null;
+  }
+}
+// 为某类别构建色号表（识别标定图前调用）：该类别所有类型（内置映射 + 自定义色号）
+function calibColorsFor(catId){
+  CALIB_COLORS=[];
+  var cat=TP_CATS.find(function(c){return c.id===catId});
+  if(!cat)return;
+  (cat.types||[]).forEach(function(t){
+    var defs=builtinCalibDefs(t.id);
+    if(defs){defs.forEach(function(d){CALIB_COLORS.push(d)});return}
+    var c=hexToRgbTP(t.color);
+    if(!c)return;
+    CALIB_COLORS.push({type:t.id,key:t.id,r:c.r,g:c.g,b:c.b});
+  });
+}
+function detectAnchors(img){
+// [TP] 识别前按当前向导 vehicle 类别重建色号表（类别间色号可重复，避免互相干扰）
+calibColorsFor(document.getElementById('wzVehicle').value||'bus');
+var c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+var cx=c.getContext('2d');cx.drawImage(img,0,0);
+var id=cx.getImageData(0,0,c.width,c.height),d=id.data,W=c.width,H=c.height;
+var visited=new Uint8Array(W*H),out={frontWheels:[],rearWheels:[],mirrors:[],roof:[],fronts:[],backs:[],doors:[]};
+CALIB_COLORS.forEach(function(cd){if(out[cd.type]===undefined)out[cd.type]=[]});
+function near(px,ci){return Math.abs(d[px]-CALIB_COLORS[ci].r)<=15&&Math.abs(d[px+1]-CALIB_COLORS[ci].g)<=15&&Math.abs(d[px+2]-CALIB_COLORS[ci].b)<=15}
+for(var y=0;y<H;y++){for(var x=0;x<W;x++){
+var idx=y*W+x;if(visited[idx])continue;var p=idx*4;
+if(d[p+3]<128){visited[idx]=1;continue}
+var ci=-1;for(var c0=0;c0<CALIB_COLORS.length;c0++){if(near(p,c0)){ci=c0;break}}
+if(ci<0){visited[idx]=1;continue}
+var stack=[idx];visited[idx]=1;var minX=x,maxX=x,minY=y,maxY=y;
+while(stack.length){var cur=stack.pop(),cx2=cur%W,cy2=(cur/W)|0;
+if(cx2<minX)minX=cx2;if(cx2>maxX)maxX=cx2;if(cy2<minY)minY=cy2;if(cy2>maxY)maxY=cy2;
+var nb=[[cx2-1,cy2],[cx2+1,cy2],[cx2,cy2-1],[cx2,cy2+1]];
+for(var ni=0;ni<nb.length;ni++){var nx=nb[ni][0],ny=nb[ni][1];
+if(nx<0||nx>=W||ny<0||ny>=H)continue;var nidx=ny*W+nx;if(visited[nidx])continue;
+visited[nidx]=1;if(near(nidx*4,ci))stack.push(nidx);}
+}
+out[CALIB_COLORS[ci].type].push({x:Math.round((minX+maxX)/2),y:Math.round((minY+maxY)/2),w:maxX-minX+1,h:maxY-minY+1,color:CALIB_COLORS[ci].key});
+}}
+return out;
+}
+function calibFromFile(file){return new Promise(function(res,rej){
+var url=URL.createObjectURL(file);var img=new Image();
+img.onload=function(){URL.revokeObjectURL(url);res(detectAnchors(img))};
+img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('标定图读取失败'))};
+img.src=url;
+})}
+
+function wzSetResult(t,isErr){var el=document.getElementById('wzResult');el.style.display='block';el.style.color=isErr?'#f06060':'#4caf50';el.textContent=t}
+
+// ============ 编辑模式（复用向导 UI，预填现有数据） ============
+async function wzOpenEdit(gid){
+  wizard={mode:'edit',groupId:gid,groupName:'',legacy:false,layerOrder:{},globalParts:[],globalExisting:[],groupParts:[],variants:[],removeVariants:[],removeVariantDirs:true};
+  document.getElementById('wzModeWrap').style.display='none';document.getElementById('wzLegacyWrap').style.display='none';document.getElementById('wzEditHint').style.display='';
+  var vzEl0=document.getElementById('wzVehicle');
+  if(vzEl0)vzEl0.closest('.form-group').style.display='';
+  document.getElementById('wzLegacy').checked=false;
+  document.getElementById('wzResult').style.display='none';
+  document.getElementById('wzVariants').innerHTML='';
+  document.getElementById('wzSubmitBtn').textContent='💾 保存修改';
+  var d=await apiFetch('/admin/templates');
+  var list=Array.isArray(d)?d:(d.rows||[]);
+  var g=list.find(function(t){return t.id===gid});
+  if(!g){alert('模板不存在');return}
+  wizard.groupName=g.name;
+  document.getElementById('wzGroupId').value=gid;document.getElementById('wzGroupId').readOnly=true;
+  document.getElementById('wzGroupName').value=g.name;
+  var vzEl=document.getElementById('wzVehicle');
+  if(vzEl&&g.vehicle)vzEl.value=g.vehicle;
+  wizard.vehicle=g.vehicle||'bus';
+  wizard.layerOrder=(g.layerOrder&&typeof g.layerOrder==='object')?Object.assign({},g.layerOrder):{};
+  wzRenderLayerOrder();
+  wizard.groupParts=[];
+  // [TP] 组级部件泛化：加载组条目 parts 的全部类型键（fronts/backs/wings/...）
+  if(g.parts&&typeof g.parts==='object'){
+    for(var gk in g.parts){
+      if(!Array.isArray(g.parts[gk]))continue;
+      var gType=gk;
+      if(gType==='fronts')gType='front';
+      else if(gType==='backs')gType='back';
+      wizard.groupParts=wizard.groupParts.concat(g.parts[gk].map(function(e){return{type:gType,id:e.id,name:e.name,entry:e,_existing:true,_remove:false,_replace:{},_name:null}}));
+    }
+  }
+  wzRenderGroupExisting();
+  document.getElementById('wzGroupPartsList').innerHTML='';
+  if(Array.isArray(g.variants)&&g.variants.length){
+    for(var i=0;i<g.variants.length;i++){
+      var vv={id:g.variants[i].id,name:g.variants[i].name,existing:true,articulated:!!g.variants[i].articulated,folder:g.variants[i].folder||g.variants[i].id,partsExisting:[],parts:[],views:{}};
+      await loadEditVersion(vv,g.variants[i]);
+      wizard.variants.push(vv);
+      wzRenderEditVariant(vv);
+    }
+  }else{
+    var vv={id:g.id,name:g.name,existing:true,articulated:!!g.articulated,folder:g.folder||g.id,partsExisting:[],parts:[],views:{}};
+    await loadEditVersion(vv,g);
+    wizard.variants.push(vv);
+    wzRenderEditVariant(vv);
+  }
+  document.getElementById('uploadTplModal').classList.add('show');
+  wzSetResult('✏️ 编辑模式：修改后点「保存修改」（组 ID 只读）',false);
+}
+async function loadEditVersion(vv,vcfg){
+  var viewKeys=['left','right','front','back'];
+  for(var k=0;k<viewKeys.length;k++){
+    var vk=viewKeys[k];
+    vv.views[vk]={mask:null,detail:null,hasView:!!(vcfg.views&&vcfg.views[vk]),calibs:[],
+      hasMask:!!(vcfg.views&&vcfg.views[vk]&&vcfg.views[vk].mask),
+      hasDetail:!!(vcfg.views&&vcfg.views[vk]&&vcfg.views[vk].detail)};
+  }
+  try{
+    var r=await fetch('/fickit/transportpaint/templates/'+vv.folder+'/parts/config.json');
+    if(r.ok){var pc=await r.json();
+      // [TP] 遍历 parts/config.json 全部组键（内置 6 组 + 自定义类型组）
+      Object.keys(pc||{}).forEach(function(g){
+        (pc[g]||[]).forEach(function(e){vv.partsExisting.push({id:e.id,name:e.name,type:g,entry:e,_remove:false,_replace:{}})});
+      });
+    }
+  }catch(e){}
+  for(var m=0;m<viewKeys.length;m++){probeEditCalib(vv,viewKeys[m],1)}
+}
+function partFileDisplay(entry){
+  if(!entry)return '';
+  if(entry.file)return entry.file;
+  if(entry.detail)return entry.detail;
+  if(entry.side)return entry.side;
+  if(entry.mask)return entry.mask;
+  if(entry.files){var ks=Object.keys(entry.files);return ks.length?entry.files[ks[0]]:''}
+  if(entry.details)return entry.details.left||entry.details.right||'';
+  if(entry.views){var vk2=Object.keys(entry.views);return vk2.length?entry.views[vk2[0]]:''}
+  return '';
+}
+// 多图部件逐面换文件：根据条目结构列出每个可替换素材位（key 与后端 setPartFileKey 对应）
+function partReplaceSlots(entry){
+  if(!entry)return [];
+  var out=[];
+  if(entry.file)out.push({key:'file',label:'文件',current:entry.file});
+  if(entry.detail)out.push({key:'detail',label:'整面detail',current:entry.detail});
+  if(entry.side)out.push({key:'side',label:'侧面side',current:entry.side});
+  if(entry.mask)out.push({key:'mask',label:'蒙版mask',current:entry.mask});
+  if(entry.files&&typeof entry.files==='object'){
+    Object.keys(entry.files).forEach(function(k){out.push({key:k,label:k==='all'?'通用':'视图'+k,current:entry.files[k]})});
+  }
+  if(entry.views&&typeof entry.views==='object'){
+    var vs=entry.views;
+    ['left','right','back'].forEach(function(k){if(vs[k]&&typeof vs[k]==='string')out.push({key:k,label:'视图'+k,current:vs[k]})});
+    if(vs.front&&typeof vs.front==='object'){
+      if(vs.front.left)out.push({key:'front_left',label:'正视左',current:vs.front.left});
+      if(vs.front.right)out.push({key:'front_right',label:'正视右',current:vs.front.right});
+    }else if(typeof vs.front==='string'){out.push({key:'front',label:'正视图',current:vs.front})}
+  }
+  if(entry.details&&typeof entry.details==='object'){
+    if(entry.details.left)out.push({key:'left',label:'detail左',current:entry.details.left});
+    if(entry.details.right)out.push({key:'right',label:'detail右',current:entry.details.right});
+    if(entry.details.all)out.push({key:'all',label:'detail通用',current:entry.details.all});
+  }
+  return out;
+}
+// 编辑向导：视图素材单元格（已有素材 → 替换输入 + ✕ 删除按钮；无 → 上传输入）
+function wzViewAssetCell(has,cls,rmKey){
+  var inp='<input type="file" class="'+cls+'" accept="image/*" style="max-width:100px;font-size:10px">';
+  if(!has)return inp;
+  return '<span style="display:inline-flex;gap:4px;align-items:center">'+inp+'<button class="btn danger" data-rm="'+rmKey+'" title="删除该素材（误传可删除）" style="padding:0 6px;font-size:10px">✕</button></span>';
+}
+// [TP] 编辑向导：部件类型可用的全部素材位（含缺失通道），供「新增素材」使用
+function partSlotCandidates(type,entry){
+  var cand=[];var t=String(type||'').toLowerCase();
+  var have={};
+  partReplaceSlots(entry).forEach(function(s){have[s.key]=true});
+  var push=function(k,label){if(!have[k])cand.push({key:k,label:label})};
+  if(t==='roof'){['all','left','right','front','back'].forEach(function(k){push(k,k==='all'?'通用':'视图'+k)})}
+  else if(t==='door'){['all','left','right'].forEach(function(k){push(k,k==='all'?'detail通用':'detail'+k)})}
+  else if(t==='front'||t==='back'){['side','detail','mask'].forEach(function(k){push(k,k)})}
+  else if(t==='mirror'){['left','right','front','front_left','front_right','back'].forEach(function(k){push(k,'视图'+k)})}
+  else if(t==='wheel'){/* 单文件部件无可新增素材位 */ }
+  else{['file','side','detail','mask'].forEach(function(k){push(k,k)})}
+  return cand;
+}
+async function loadGlobalExisting(){
+  wizard.globalExisting=[];
+  try{
+    var r=await fetch('/fickit/transportpaint/shared_parts/config.json?t='+Date.now());
+    if(r.ok){
+      var g=await r.json();
+      ['wheel','mirror','door'].forEach(function(ty){
+        var group=ty==='wheel'?'wheels':(ty==='door'?'doors':'mirrors');
+        (g[group]||[]).forEach(function(e){
+          wizard.globalExisting.push({type:ty,name:e.name,file:partFileDisplay(e),_remove:false,_replaceFile:null});
+        });
+      });
+    }
+  }catch(e){}
+  wzRenderGlobalExisting();
+}
+function wzRenderGlobalExisting(){
+  var el=document.getElementById('wzGlobalExisting');
+  el.innerHTML='';
+  if(wizard.mode!=='edit'){el.style.display='none';return}
+  if(!wizard.globalExisting.length){el.style.display='none';return}
+  el.style.display='';
+  el.innerHTML='<div style="font-size:0.8em;color:#5b9cf5;margin:6px 0 4px">已有全局部件（可更换文件 / 移除，影响所有模板）</div>';
+  wizard.globalExisting.forEach(function(ge){
+    var row=document.createElement('div');row.className='wz-part';row.style.padding='3px 8px';
+    row.innerHTML='<span style="font-size:0.8em;color:#aaa">'+esc(ge.type)+' / </span><input type="text" class="ge-name" value="'+esc(ge.name)+'" style="width:90px;font-size:11px"> <span style="color:#889;font-size:10px">('+esc(ge.file||'')+')</span>'+
+    '<input type="file" class="ge-file" accept="image/*" style="max-width:150px;font-size:11px">'+
+    '<button class="btn danger" style="padding:2px 10px">移除</button>';
+    el.appendChild(row);
+    row.querySelector('.ge-name').addEventListener('input',function(){ge._name=this.value.trim()});
+    row.querySelector('.ge-file').addEventListener('change',function(){ge._replaceFile=this.files[0]||null});
+    row.querySelector('button').addEventListener('click',function(){
+      if(!confirm('确认从全局库移除部件 '+ge.name+'？将影响所有模板'))return;
+      ge._remove=true;row.style.opacity='0.4';
+    });
+  });
+}
+function wzAddGroupPart(){
+  var p={type:'front',role:'all',name:'',file:null,files:{},roofAll:true,doorAll:true,colorable:true};
+  wizard.groupParts.push(p);
+  var box=document.createElement('div');box.className='wz-part';
+  box.innerHTML='<select class="wz-ptype">'+
+    '<option value="front">车头 side</option>'+
+    '<option value="back">车尾 side</option></select>'+
+    '<input type="text" class="wz-pname" placeholder="部件名" style="width:130px">'+
+    '<div class="wz-pfiles"></div>'+
+    '<label style="font-size:0.78em;color:#aaa"><input type="checkbox" class="wz-pcolorable" checked> 可改色</label>'+
+    '<button class="btn danger" style="padding:3px 10px">移除</button>';
+  document.getElementById('wzGroupPartsList').appendChild(box);
+  box.querySelector('.wz-ptype').addEventListener('change',function(){p.type=this.value;renderPartFiles(p,box)});
+  box.querySelector('.wz-pname').addEventListener('input',function(){p.name=this.value.trim()});
+  box.querySelector('.wz-pcolorable').addEventListener('change',function(){p.colorable=this.checked});
+  box.querySelector('.btn.danger').addEventListener('click',function(){var i=wizard.groupParts.indexOf(p);if(i>=0)wizard.groupParts.splice(i,1);box.remove()});
+  renderGroupPartFiles(p,box);
+}
+function renderGroupPartFiles(p,box){
+  var wrap=box.querySelector('.wz-pfiles');
+  wrap.innerHTML='<span style="font-size:0.72em;color:#889">整面 detail</span><input type="file" class="wz-pview" data-view="detail" accept="image/*" style="max-width:140px">'+
+    '<span style="font-size:0.72em;color:#889">侧面 side(左右通用)</span><input type="file" class="wz-pview" data-view="side" accept="image/*" style="max-width:140px">';
+  wrap.querySelectorAll('.wz-pview').forEach(function(inp){
+    var v=inp.getAttribute('data-view');
+    inp.addEventListener('change',function(){p.files[v]=this.files[0]||null});
+  });
+}
+function wzRenderGroupExisting(){
+  var el=document.getElementById('wzGroupExisting');
+  el.innerHTML='';
+  if(wizard.mode!=='edit'){el.style.display='none';return}
+  var existing=wizard.groupParts.filter(function(p){return p._existing});
+  if(!existing.length){el.style.display='none';return}
+  el.style.display='';
+  el.innerHTML='<div style="font-size:0.8em;color:#5b9cf5;margin:6px 0 4px">已有组级部件（可改名/更换文件/移除，同组所有版本通用）</div>';
+  existing.forEach(function(ge){
+    var row=document.createElement('div');row.className='wz-part';row.style.padding='3px 8px';
+    ge._replace=ge._replace||{};ge._removeSlots=ge._removeSlots||{};ge._addSlots=ge._addSlots||{};
+    var slots=partReplaceSlots(ge.entry);
+    // [TP] 已有素材位：可替换（选文件）或删除（✕）
+    var bits=slots.map(function(s){
+      return '<span style="font-size:0.7em;color:#889">'+esc(s.label)+'</span>'+
+        '<input type="file" class="ge-rep" data-repkey="'+esc(s.key)+'" accept="image/*" style="max-width:80px;font-size:10px" title="替换">'+
+        '<button class="btn danger ge-slot-del" data-delkey="'+esc(s.key)+'" style="padding:0 5px;font-size:10px" title="删除该素材（误传可删）">✕</button>';
+    }).join(' ');
+    // [TP] 缺失素材位：可在任意视图通道新增素材
+    var cand=partSlotCandidates(ge.type,ge.entry);
+    var adds=cand.map(function(c){
+      return '<span style="font-size:0.7em;color:#5b9cf5">+'+esc(c.label)+'</span><input type="file" class="ge-add" data-addkey="'+esc(c.key)+'" accept="image/*" style="max-width:80px;font-size:10px" title="新增该视图/素材位">';
+    }).join(' ');
+    row.innerHTML='<span style="font-size:0.8em;color:#aaa">'+esc(ge.type)+' / </span><input type="text" class="ge-name" value="'+esc(ge.name)+'" style="width:90px;font-size:11px"> <span style="color:#889;font-size:10px">('+esc(partFileDisplay(ge.entry)||'')+')</span>'+
+    '<div style="margin-top:2px">'+bits+'</div>'+
+    (adds?'<div style="margin-top:2px">'+adds+'</div>':'')+
+    '<button class="btn danger ge-del" style="padding:2px 10px">移除部件</button>';
+    el.appendChild(row);
+    row.querySelector('.ge-name').addEventListener('input',function(){ge._name=this.value.trim()});
+    row.querySelectorAll('.ge-rep').forEach(function(inp){var k=inp.getAttribute('data-repkey');inp.addEventListener('change',function(){ge._replace[k]=this.files[0]||null})});
+    row.querySelectorAll('.ge-add').forEach(function(inp){var k=inp.getAttribute('data-addkey');inp.addEventListener('change',function(){ge._addSlots[k]=this.files[0]||null})});
+    row.querySelectorAll('.ge-slot-del').forEach(function(btn){
+      btn.addEventListener('click',function(){var k=btn.getAttribute('data-delkey');ge._removeSlots[k]=true;btn.style.background='#7a2020'});
+    });
+    row.querySelector('.ge-del').addEventListener('click',function(){ge._remove=true;row.style.opacity='0.4'});
+  });
+}
+function probeEditCalib(vv,vk,idx){
+  var url='/fickit/transportpaint/templates/'+vv.folder+'/calib_'+vk+'_'+idx+'.png';
+  fetch(url).then(function(r){
+    if(!r.ok)return;
+    var im=new Image();
+    im.onload=function(){
+      if(im.naturalWidth>0){
+        vv.views[vk].calibs.push({img:im,file:null,existing:true});
+        if(vv._box){var c=vv._box.querySelector('.vz-calibs[data-view="'+vk+'"]');if(c)renderEditCalibs(vv,vk,c)}
+        probeEditCalib(vv,vk,idx+1);
+      }
+    };
+    im.src=url;
+  }).catch(function(){});
+}
+function addEditCalib(vv,vk,container,preloadedImg){
+  var slot={img:preloadedImg||null,file:null,existing:!!preloadedImg};
+  vv.views[vk].calibs.push(slot);
+  renderEditCalibs(vv,vk,container);
+}
+function renderEditCalibs(vv,vk,container){
+  container.innerHTML='';
+  var calibs=vv.views[vk].calibs||[];
+  for(var i=0;i<calibs.length;i++){
+    (function(s,ii){
+      var row=document.createElement('span');
+      row.innerHTML='<span style="font-size:11px;color:#889">'+(s.existing?'已有图'+(ii+1):'新图'+(ii+1))+'</span><button class="btn" style="padding:0 6px;font-size:10px">移除</button> ';
+      container.appendChild(row);
+      row.querySelector('button').addEventListener('click',function(){
+        calibs.splice(ii,1);
+        renderEditCalibs(vv,vk,container);
+      });
+    })(calibs[i],i);
+  }
+  var inp=document.createElement('input');
+  inp.type='file';inp.accept='image/*';
+  inp.style.cssText='font-size:11px;color:#ddd;max-width:170px;margin:1px 0;display:inline';
+  inp.addEventListener('change',function(){
+    var f=inp.files[0];if(!f)return;
+    var rd=new FileReader();
+    rd.onload=function(ev){
+      var im=new Image();
+      im.onload=function(){addEditCalib(vv,vk,container,im);var arr=vv.views[vk].calibs;arr[arr.length-1].file=f;arr[arr.length-1].existing=false};
+      im.src=ev.target.result;
+    };
+    rd.readAsDataURL(f);
+  });
+  container.appendChild(inp);
+}
+function wzRenderEditVariant(vv){
+  var box=document.createElement('div');box.className='wz-variant';vv._box=box;
+  box.innerHTML='<div class="vz-head"><span style="font-size:0.8em;color:#5b9cf5">版本 '+(wizard.variants.indexOf(vv)+1)+'（已有）</span><input type="text" class="vz-vid" readonly style="width:150px;background:#0d0d1a;color:#888" value="'+esc(vv.id)+'"><input type="text" class="vz-vname" placeholder="版本名" style="width:170px" value="'+esc(vv.name)+'">'+
+  '<label style="font-size:0.75em;color:#aaa"><input type="checkbox" class="vz-artic" '+(vv.articulated?'checked':'')+'> 🚌铰接车</label>'+
+  '<button class="btn danger" style="padding:3px 10px">删除此版本</button></div>'+
+  '<table><thead><tr><th style="width:52px">视图</th><th>蒙版 mask(可替换/删除)</th><th>细节 detail(可替换/删除)</th><th>标定图(多张)</th></tr></thead><tbody>'+
+  ['left','right','front','back'].map(function(vk){return '<tr data-view="'+vk+'"><td>'+vk+(vv.views[vk].hasView?' <span style="color:#4caf50;font-size:10px">✓已有</span>':' <span style="color:#f0c040;font-size:10px">缺</span>')+'</td><td>'+wzViewAssetCell(vv.views[vk].hasMask,'vz-mask','mask')+'</td><td>'+wzViewAssetCell(vv.views[vk].hasDetail,'vz-detail','detail')+'</td><td><div class="vz-calibs" data-view="'+vk+'"></div><button class="btn vz-calib-add" style="padding:1px 8px;font-size:11px">+标定图</button></td></tr>'}).join('')+
+  '</tbody></table>'+
+  '<div class="vz-parts"><div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px"><span style="font-size:0.8em;color:#5b9cf5">本版本部件（'+vv.partsExisting.length+' 个已有，可移除/新增）</span><button class="btn" style="padding:2px 10px">+ 添加部件</button></div><div class="vz-parts-list"></div></div>';
+  document.getElementById('wzVariants').appendChild(box);
+  box.querySelector('.vz-vname').addEventListener('input',function(){vv.name=this.value.trim()});
+  var artCb=box.querySelector('.vz-artic');
+  if(artCb)artCb.addEventListener('change',function(){vv.articulated=artCb.checked});
+  box.querySelector('.vz-head .btn.danger').addEventListener('click',function(){
+    if(!confirm('确认删除版本 '+vv.id+'？'))return;
+    var i=wizard.variants.indexOf(vv);if(i>=0)wizard.variants.splice(i,1);
+    if(vv.existing&&wizard.removeVariants.indexOf(vv.id)<0)wizard.removeVariants.push(vv.id);
+    box.remove();
+  });
+  box.querySelectorAll('tr[data-view]').forEach(function(tr){
+    var vk=tr.getAttribute('data-view');
+    tr.querySelector('.vz-mask').addEventListener('change',function(){vv.views[vk].mask=this.files[0]||null;vv.views[vk]._rmMask=false;tr.querySelectorAll('[data-rm="mask"]').forEach(function(b){b.style.display='none'})});
+    tr.querySelector('.vz-detail').addEventListener('change',function(){vv.views[vk].detail=this.files[0]||null;vv.views[vk]._rmDetail=false;tr.querySelectorAll('[data-rm="detail"]').forEach(function(b){b.style.display='none'})});
+    // [TP] 误传素材删除：✕ 标记删除（提交时从服务器删文件+移除引用）
+    tr.querySelectorAll('[data-rm]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var which=btn.getAttribute('data-rm');
+        vv.views[vk]['_rm'+which.charAt(0).toUpperCase()+which.slice(1)]=true;
+        btn.style.background='#7a2020';
+      });
+    });
+    var calContainer=tr.querySelector('.vz-calibs');
+    renderEditCalibs(vv,vk,calContainer);
+    tr.querySelector('.vz-calib-add').addEventListener('click',function(){addEditCalib(vv,vk,calContainer,null)});
+  });
+  var partsListEl=box.querySelector('.vz-parts-list');
+  (vv.partsExisting||[]).forEach(function(pe){
+    var row=document.createElement('div');row.className='wz-part';row.style.padding='3px 8px';
+    pe._replace=pe._replace||{};pe._removeSlots=pe._removeSlots||{};pe._addSlots=pe._addSlots||{};
+    var slots=partReplaceSlots(pe.entry);
+    // [TP] 已有素材位：可替换（选文件）或删除（✕）
+    var bits=slots.map(function(s){
+      return '<span style="font-size:0.7em;color:#889">'+esc(s.label)+'</span>'+
+        '<input type="file" class="pe-rep" data-repkey="'+esc(s.key)+'" accept="image/*" style="max-width:80px;font-size:10px" title="替换">'+
+        '<button class="btn danger pe-slot-del" data-delkey="'+esc(s.key)+'" style="padding:0 5px;font-size:10px" title="删除该素材（误传可删）">✕</button>';
+    }).join(' ');
+    // [TP] 缺失素材位：可在任意视图通道新增素材
+    var cand=partSlotCandidates(pe.type,pe.entry);
+    var adds=cand.map(function(c){
+      return '<span style="font-size:0.7em;color:#5b9cf5">+'+esc(c.label)+'</span><input type="file" class="pe-add" data-addkey="'+esc(c.key)+'" accept="image/*" style="max-width:80px;font-size:10px" title="新增该视图/素材位">';
+    }).join(' ');
+    row.innerHTML='<span style="font-size:0.8em;color:#aaa">'+esc(pe.type)+' / </span><input type="text" class="pe-name" value="'+esc(pe.name)+'" style="width:90px;font-size:11px"> <span style="color:#889;font-size:10px">('+esc(partFileDisplay(pe.entry)||'')+')</span>'+
+    '<div style="margin-top:2px">'+bits+'</div>'+
+    (adds?'<div style="margin-top:2px">'+adds+'</div>':'')+
+    '<button class="btn danger pe-del" style="padding:2px 10px">移除部件</button>';
+    partsListEl.appendChild(row);
+    row.querySelector('.pe-name').addEventListener('input',function(){pe._name=this.value.trim()});
+    row.querySelectorAll('.pe-rep').forEach(function(inp){var k=inp.getAttribute('data-repkey');inp.addEventListener('change',function(){pe._replace[k]=this.files[0]||null})});
+    row.querySelectorAll('.pe-add').forEach(function(inp){var k=inp.getAttribute('data-addkey');inp.addEventListener('change',function(){pe._addSlots[k]=this.files[0]||null})});
+    row.querySelectorAll('.pe-slot-del').forEach(function(btn){
+      btn.addEventListener('click',function(){var k=btn.getAttribute('data-delkey');pe._removeSlots[k]=true;btn.style.background='#7a2020'});
+    });
+    row.querySelector('.pe-del').addEventListener('click',function(){pe._remove=true;row.style.opacity='0.4'});
+  });
+  box.querySelector('.vz-parts > div .btn').addEventListener('click',function(){wzAddPart(vv,partsListEl)});
+}
+
+async function wzSubmit(){
+if(wizard.mode==='edit'){wzSubmitEdit();return}
+var mode=document.getElementById('wzMode').value;
+var groupId='',groupName='';
+if(mode==='existing'){
+groupId=document.getElementById('wzExistingGroup').value;
+var so=document.getElementById('wzExistingGroup').selectedOptions[0];
+groupName=so?(so.getAttribute('data-name')||''):'';
+if(!groupId){wzSetResult('请选择已有组',true);return}
+}else{
+groupId=document.getElementById('wzGroupId').value.trim();
+groupName=document.getElementById('wzGroupName').value.trim();
+}
+var legacy=document.getElementById('wzLegacy').checked;
+if(!groupId){wzSetResult('请填写模板组 ID',true);return}
+if(legacy&&mode==='existing'){wzSetResult('旧格式单模板仅用于新建模式',true);return}
+if(legacy&&wizard.variants.length>1)wzSetResult('旧格式单模板只使用第一个版本，其余忽略',true);
+wzSetResult('准备中：读取图片尺寸 / 识别标定色块…');
+var variants=[],vi=0;
+for(;vi<wizard.variants.length;vi++){
+var v=wizard.variants[vi];
+if(legacy&&vi>0)break;
+if(!v.id){wzSetResult('版本 '+(vi+1)+' 缺少版本 ID',true);return}
+var views={},anyView=false;
+for(var vk in v.views){
+var vw=v.views[vk];
+if(vw.detail){
+anyView=true;
+try{var dims=await imgDims(vw.detail);views[vk]={width:dims.width,height:dims.height}}catch(e){views[vk]={width:1000,height:500}}
+}
+}
+if(!anyView){wzSetResult('版本 '+v.id+' 未上传任何视图素材',true);return}
+var parts=[],pi=0;
+for(;pi<v.parts.length;pi++){
+var p=v.parts[pi];
+if(!p.name){wzSetResult('版本 '+v.id+' 的部件 '+(pi+1)+' 缺少名称',true);return}
+var single=(p.type==='wheel'||p.type==='mirror');
+if(single){
+if(!p.file){wzSetResult('版本 '+v.id+' 的部件 '+(pi+1)+' 未上传图片',true);return}
+parts.push({type:p.type,name:p.name,colorable:p.colorable,role:p.role});
+}else{
+var keys=[];
+for(var kk in p.files){if(p.files[kk])keys.push(kk)}
+if(p.type==='roof'&&p.roofAll!==false&&p.files.all)keys=['all'];
+if(p.type==='door'&&p.doorAll!==false&&p.files.all)keys=['all'];
+if(!keys.length){wzSetResult('版本 '+v.id+' 的部件 '+(pi+1)+' 未上传图片',true);return}
+parts.push({type:p.type,name:p.name,colorable:p.colorable,files:keys});
+}
+}
+variants.push({id:v.id,name:v.name,views:views,parts:parts,articulated:v.articulated});
+}
+var groupPartsAdd=[],gpi=0;
+for(;gpi<wizard.groupParts.length;gpi++){
+var gp3=wizard.groupParts[gpi];
+if(gp3._existing)continue;
+if(!gp3.name){wzSetResult('组级部件 '+(gpi+1)+' 缺少名称',true);return}
+var gkeys3=[];
+for(var gk3 in gp3.files){if(gp3.files[gk3])gkeys3.push(gk3)}
+if(!gkeys3.length){wzSetResult('组级部件 '+(gpi+1)+' 未上传图片',true);return}
+groupPartsAdd.push({type:gp3.type,name:gp3.name,colorable:gp3.colorable,files:gkeys3});
+}
+var meta={groupId:groupId,groupName:groupName,legacySingle:legacy,vehicle:document.getElementById('wzVehicle').value||'bus',layerOrder:wizard.layerOrder||null,variants:variants,groupParts:groupPartsAdd};
+var fd=new FormData();
+fd.append('meta',JSON.stringify(meta));
+for(var a=0;a<wizard.variants.length;a++){
+var vv=wizard.variants[a];
+for(var vk2 in vv.views){
+var vw2=vv.views[vk2];
+if(vw2.mask)fd.append('view_'+a+'_'+vk2+'_mask',vw2.mask,vw2.mask.name);
+if(vw2.detail)fd.append('view_'+a+'_'+vk2+'_detail',vw2.detail,vw2.detail.name);
+if(vw2.detail){var am=await makeAutoMask(vw2.detail);if(am)fd.append('view_'+a+'_'+vk2+'_maskauto',am,'mask_auto.png')}
+var calibs2=vw2.calibs||[];
+for(var cj=0;cj<calibs2.length;cj++){if(calibs2[cj])fd.append('calibimg_'+a+'_'+vk2+'_'+(cj+1),calibs2[cj],calibs2[cj].name)}
+}
+ for(var c=0;c<vv.parts.length;c++){
+ var pc=vv.parts[c];
+ if(pc.file)fd.append('part_'+a+'_'+c,pc.file,pc.file.name);
+ for(var fk in pc.files){if(pc.files[fk])fd.append('part_'+a+'_'+c+'_'+fk,pc.files[fk],pc.files[fk].name)}
+ }
+}
+for(var gpi2=0;gpi2<wizard.groupParts.length;gpi2++){
+var gp4=wizard.groupParts[gpi2];
+if(gp4._existing)continue;
+for(var gk5 in gp4.files){if(gp4.files[gk5])fd.append('grouppart_'+gpi2+'_'+gk5,gp4.files[gk5],gp4.files[gk5].name)}
+}
+wzSetResult('上传中…');
+try{
+var r=await fetch(API_BASE+'/admin/templates/upload-template',{method:'POST',headers:{},body:fd});
+var d=await r.json();
+if(!r.ok){wzSetResult('❌ '+(d.error||'上传失败'),true);return}
+// 标定：走既有 POST /api/admin/templates/:id/calibration，逐版本逐视图保存锚点
+var saved=0,vCount=(d.variants||[]).length;
+for(var x=0;x<vCount;x++){
+var vx=wizard.variants[x];
+var vid=d.variants[x].id;
+for(var vk3 in vx.views){
+var vw3=vx.views[vk3];
+var calibs3=(vw3.calibs||[]).filter(function(f){return !!f});
+if(!calibs3.length)continue;
+wzSetResult('上传成功，正在保存标定（'+vid+' / '+vk3+'）…');
+try{
+var merged={};
+for(var ci=0;ci<calibs3.length;ci++){
+var anchors=await calibFromFile(calibs3[ci]);
+for(var kk in anchors){
+if(!merged[kk])merged[kk]=[];
+(anchors[kk]||[]).forEach(function(a){merged[kk].push(a)});
+}
+}
+var nonEmpty={};
+for(var k in merged){if(merged[k]&&merged[k].length)nonEmpty[k]=merged[k]}
+if(Object.keys(nonEmpty).length){
+await fetch(API_BASE+'/admin/templates/'+encodeURIComponent(vid)+'/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({view:vk3,anchors:nonEmpty})});
+saved++;
+}
+}catch(e){}
+}
+}
+wzSetResult('✅ '+d.message+'（版本：'+(d.variants||[]).map(function(x){return x.id}).join(', ')+'；已保存标定：'+saved+' 个视图'+(d.globalAdded&&d.globalAdded.length?('；新增全局部件：'+(d.globalAdded||[]).map(function(x){return x.name}).join(', ')):'')+(d.globalSkipped&&d.globalSkipped.length?('；跳过：'+(d.globalSkipped||[]).join('、')):'')+'）');
+loadTplList();setTimeout(wzClose,1800);
+}catch(e){wzSetResult('❌ 网络错误: '+e.message,true)}
+}
+
+async function wzSubmitEdit(){
+  var groupId=wizard.groupId;
+  var groupName=document.getElementById('wzGroupName').value.trim()||wizard.groupName;
+  if(!groupId){wzSetResult('缺少组 ID',true);return}
+  var variants=[],i=0;
+  for(;i<wizard.variants.length;i++){
+    var v=wizard.variants[i];
+    if(!v.id){wzSetResult('版本 '+(i+1)+' 缺少版本 ID',true);return}
+    var views={},anyView=false;
+    for(var vk in v.views){
+      var vw=v.views[vk];
+      var rmM=vw._rmMask,rmD=vw._rmDetail;
+      if(vw.mask||vw.detail||rmM||rmD){
+        anyView=true;
+        var dims=null;
+        try{dims=await imgDims(vw.detail||vw.mask)}catch(e){}
+        views[vk]={width:dims?dims.width:1000,height:dims?dims.height:500};
+        // [TP] 视图素材删除标记（误传 mask/detail 可删除）
+        if(rmM)views[vk].removeMask=true;
+        if(rmD)views[vk].removeDetail=true;
+      }
+    }
+    if(!v.existing&&!anyView){wzSetResult('新版本 '+v.id+' 未上传任何视图素材',true);return}
+    var partsRemove=[];
+    (v.partsExisting||[]).forEach(function(pe){if(pe._remove)partsRemove.push(pe.id)});
+    var partsAdd=[],pi=0;
+    for(;pi<v.parts.length;pi++){
+      var p=v.parts[pi];
+      if(!p.name){wzSetResult('版本 '+v.id+' 的部件 '+(pi+1)+' 缺少名称',true);return}
+      if(p.type==='wheel'||p.type==='mirror'){
+        if(!p.file){wzSetResult('版本 '+v.id+' 的部件 '+(pi+1)+' 未上传图片',true);return}
+        partsAdd.push({type:p.type,name:p.name,colorable:p.colorable,role:p.role});
+      }else{
+        var keys=[];
+        for(var kk in p.files){if(p.files[kk])keys.push(kk)}
+        if(p.type==='roof'&&p.roofAll!==false&&p.files.all)keys=['all'];
+        if(p.type==='door'&&p.doorAll!==false&&p.files.all)keys=['all'];
+        if(!keys.length){wzSetResult('版本 '+v.id+' 的部件 '+(pi+1)+' 未上传图片',true);return}
+        partsAdd.push({type:p.type,name:p.name,colorable:p.colorable,files:keys});
+      }
+    }
+    var calibViews=[];
+    for(var vk2 in v.views){
+      var hasNew=false;
+      (v.views[vk2].calibs||[]).forEach(function(s){if(s.file)hasNew=true});
+      if(hasNew)calibViews.push(vk2);
+    }
+    var partsReplace=[];
+    (v.partsExisting||[]).forEach(function(pe){
+      for(var rk in (pe._replace||{})){if(pe._replace[rk])partsReplace.push({id:pe.id,key:rk})}
+    });
+    // [TP] 已有部件素材槽新增/删除（给某视图通道补图 / 删除误传素材）
+    var partsAddSlots=[],partsRemoveSlots=[];
+    (v.partsExisting||[]).forEach(function(pe){
+      for(var ak in (pe._addSlots||{})){if(pe._addSlots[ak])partsAddSlots.push({id:pe.id,key:ak})}
+      for(var dk in (pe._removeSlots||{})){if(pe._removeSlots[dk])partsRemoveSlots.push({id:pe.id,key:dk})}
+    });
+    var partsRename=[];
+    (v.partsExisting||[]).forEach(function(pe){if(pe._name&&pe._name!==pe.name)partsRename.push({id:pe.id,name:pe._name})});
+    variants.push({id:v.id,name:v.name,existing:v.existing,articulated:v.articulated,views:views,partsRemove:partsRemove,partsAdd:partsAdd,partsReplace:partsReplace,partsAddSlots:partsAddSlots,partsRemoveSlots:partsRemoveSlots,partsRename:partsRename,calibViews:calibViews});
+  }
+  var gpAdd=[],gpRemove=[],gpReplace=[],gpRename=[];
+  wizard.groupParts.forEach(function(gp5){
+    if(gp5._existing){
+      if(gp5._remove)gpRemove.push({type:gp5.type,id:gp5.id});
+      for(var gk9 in (gp5._replace||{})){if(gp5._replace[gk9])gpReplace.push({type:gp5.type,id:gp5.id,key:gk9})}
+      if(gp5._name&&gp5._name!==gp5.name)gpRename.push({type:gp5.type,id:gp5.id,name:gp5._name});
+    }else{
+      if(!gp5.name){wzSetResult('组级部件缺少名称',true);return}
+      var gkeys5=[];
+      for(var gk6 in gp5.files){if(gp5.files[gk6])gkeys5.push(gk6)}
+      if(!gkeys5.length){wzSetResult('组级部件未上传图片',true);return}
+      gpAdd.push({type:gp5.type,name:gp5.name,colorable:gp5.colorable,files:gkeys5});
+    }
+  });
+  var groupPartsMeta={add:gpAdd,remove:gpRemove,replace:gpReplace,rename:gpRename};
+  // [TP] 组级部件素材槽新增/删除
+  var gpAddSlots=[],gpRemoveSlots=[];
+  wizard.groupParts.forEach(function(gp9){
+    if(!gp9._existing)return;
+    for(var gak in (gp9._addSlots||{})){if(gp9._addSlots[gak])gpAddSlots.push({type:gp9.type,id:gp9.id,key:gak})}
+    for(var gdk in (gp9._removeSlots||{})){if(gp9._removeSlots[gdk])gpRemoveSlots.push({type:gp9.type,id:gp9.id,key:gdk})}
+  });
+  if(gpAddSlots.length)groupPartsMeta.addSlots=gpAddSlots;
+  if(gpRemoveSlots.length)groupPartsMeta.removeSlots=gpRemoveSlots;
+  var meta={groupId:groupId,groupName:groupName,vehicle:document.getElementById('wzVehicle').value||wizard.vehicle||'bus',layerOrder:wizard.layerOrder||null,groupParts:groupPartsMeta,variants:variants,removeVariants:wizard.removeVariants,removeVariantDirs:document.getElementById('wzRmDir').checked};
+  var fd=new FormData();
+  fd.append('meta',JSON.stringify(meta));
+  for(var a=0;a<wizard.variants.length;a++){
+    var vv=wizard.variants[a];
+    for(var vk3 in vv.views){
+      var vw3=vv.views[vk3];
+      if(vw3.mask)fd.append('view_'+a+'_'+vk3+'_mask',vw3.mask,vw3.mask.name);
+      if(vw3.detail)fd.append('view_'+a+'_'+vk3+'_detail',vw3.detail,vw3.detail.name);
+      if(vw3.detail){var am2=await makeAutoMask(vw3.detail);if(am2)fd.append('view_'+a+'_'+vk3+'_maskauto',am2,'mask_auto.png')}
+      var ci=0;
+      (vw3.calibs||[]).forEach(function(s){if(s.file){ci++;fd.append('calibimg_'+a+'_'+vk3+'_'+ci,s.file,s.file.name)}});
+    }
+    for(var c2=0;c2<vv.parts.length;c2++){
+      var pc=vv.parts[c2];
+      if(pc.file)fd.append('part_'+a+'_'+c2,pc.file,pc.file.name);
+      for(var fk in pc.files){if(pc.files[fk])fd.append('part_'+a+'_'+c2+'_'+fk,pc.files[fk],pc.files[fk].name)}
+    }
+    var ri2=0;
+    (vv.partsExisting||[]).forEach(function(pe){
+      for(var rk2 in (pe._replace||{})){
+        if(pe._replace[rk2]){fd.append('partrep_'+a+'_'+ri2+'_'+rk2,pe._replace[rk2],pe._replace[rk2].name);ri2++}
+      }
+    });
+    // [TP] 已有部件新增素材槽文件
+    var si2=0;
+    (vv.partsExisting||[]).forEach(function(pe){
+      for(var ak2 in (pe._addSlots||{})){
+        if(pe._addSlots[ak2]){fd.append('partadd_'+a+'_'+si2+'_'+ak2,pe._addSlots[ak2],pe._addSlots[ak2].name);si2++}
+      }
+    });
+  }
+  var gpi4=0;
+  wizard.groupParts.forEach(function(gp6){
+    if(gp6._existing)return;
+    for(var gk7 in gp6.files){if(gp6.files[gk7])fd.append('grouppart_'+gpi4+'_'+gk7,gp6.files[gk7],gp6.files[gk7].name)}
+    gpi4++;
+  });
+  var gri2=0;
+  wizard.groupParts.forEach(function(gp7){
+    if(!gp7._existing)return;
+    for(var gk8 in (gp7._replace||{})){
+      if(gp7._replace[gk8]){fd.append('grouppartrep_'+gri2+'_'+gk8,gp7._replace[gk8],gp7._replace[gk8].name);gri2++}
+    }
+  });
+  // [TP] 组级部件新增素材槽文件
+  var gai2=0;
+  wizard.groupParts.forEach(function(gp8){
+    if(!gp8._existing)return;
+    for(var gak2 in (gp8._addSlots||{})){
+      if(gp8._addSlots[gak2]){fd.append('grouppartadd_'+gai2+'_'+gak2,gp8._addSlots[gak2],gp8._addSlots[gak2].name);gai2++}
+    }
+  });
+  wzSetResult('保存修改中…');
+  try{
+    var r=await fetch(API_BASE+'/admin/templates/'+encodeURIComponent(groupId)+'/edit',{method:'PUT',headers:{},body:fd});
+    var d=await r.json();
+    if(!r.ok){wzSetResult('❌ '+(d.error||'保存失败'),true);return}
+    var saved=0;
+    for(var x=0;x<wizard.variants.length;x++){
+      var vx=wizard.variants[x];
+      for(var vk4 in vx.views){
+        var imgs=(vx.views[vk4].calibs||[]).filter(function(s){return s.img}).map(function(s){return s.img});
+        if(!imgs.length)continue;
+        wzSetResult('保存成功，正在保存标定（'+vx.id+' / '+vk4+'）…');
+        try{
+          var merged={};
+          for(var si=0;si<imgs.length;si++){
+            var anchors=detectAnchors(imgs[si]);
+            for(var kk2 in anchors){
+              if(!merged[kk2])merged[kk2]=[];
+              (anchors[kk2]||[]).forEach(function(a){merged[kk2].push(a)});
+            }
+          }
+          var nonEmpty={};
+          for(var k2 in merged){if(merged[k2]&&merged[k2].length)nonEmpty[k2]=merged[k2]}
+          if(Object.keys(nonEmpty).length){
+            await fetch(API_BASE+'/admin/templates/'+encodeURIComponent(vx.id)+'/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({view:vk4,anchors:nonEmpty})});
+            saved++;
+          }
+        }catch(e){}
+      }
+    }
+    wzSetResult('✅ '+d.message+'（版本：'+(d.variants||[]).map(function(v){return v.id}).join(', ')+'；已保存标定：'+saved+' 个视图'+(d.globalSkipped&&d.globalSkipped.length?('；跳过：'+d.globalSkipped.join('、')):'')+'）');
+    loadTplList();setTimeout(wzClose,1800);
+  }catch(e){wzSetResult('❌ 网络错误: '+e.message,true)}
+}
+
+function logout(){tpGoLogin()}
+
+// ============ 全局部件库（独立管理面板） ============
+var gpTypeSel=document.getElementById('gpType');
+if(gpTypeSel)gpTypeSel.addEventListener('change',gpRenderFiles);
+if(gpTypeSel)gpRenderFiles();
+function gpRenderFiles(){
+  var el=document.getElementById('gpFiles');
+  var t=document.getElementById('gpType').value;
+  var h='';
+  if(t==='wheel'){
+    h='<span style="font-size:0.72em;color:#889">前轮(必填)</span><input type="file" class="gp-file" data-view="front" accept="image/*" style="max-width:110px;font-size:11px;color:#ddd">'+
+      '<span style="font-size:0.72em;color:#889">后轮(必填)</span><input type="file" class="gp-file" data-view="rear" accept="image/*" style="max-width:110px;font-size:11px;color:#ddd">';
+  }else if(t==='door'){
+    h='<input type="file" class="gp-file" data-view="single" accept="image/*" style="max-width:160px;font-size:11px;color:#ddd">';
+  }else{
+    h='<span style="font-size:0.72em;color:#889">左侧(必填)</span><input type="file" class="gp-file" data-view="left" accept="image/*" style="max-width:110px;font-size:11px;color:#ddd">'+
+      '<span style="font-size:0.72em;color:#889">右侧(必填)</span><input type="file" class="gp-file" data-view="right" accept="image/*" style="max-width:110px;font-size:11px;color:#ddd">'+
+      '<span style="font-size:0.72em;color:#889">正视图-左</span><input type="file" class="gp-file" data-view="front_left" accept="image/*" style="max-width:100px;font-size:11px;color:#ddd">'+
+      '<span style="font-size:0.72em;color:#889">正视图-右</span><input type="file" class="gp-file" data-view="front_right" accept="image/*" style="max-width:100px;font-size:11px;color:#ddd">'+
+      '<span style="font-size:0.72em;color:#889">尾部</span><input type="file" class="gp-file" data-view="back" accept="image/*" style="max-width:100px;font-size:11px;color:#ddd">';
+  }
+  el.innerHTML=h;
+}
+async function gpLoad(){
+  var el=document.getElementById('gpTbody');
+  try{
+    var r=await fetch('/fickit/transportpaint/shared_parts/config.json?t='+Date.now());
+    var g=await r.json();
+    var rows=[];
+    [['wheels','wheel'],['mirrors','mirror'],['doors','door']].forEach(function(pair){
+      (g[pair[0]]||[]).forEach(function(e){
+        var disp=e.file||e.detail||e.side||e.mask||(e.files&&Object.keys(e.files).length?e.files[Object.keys(e.files)[0]]:'')||(e.details&&(e.details.left||e.details.right)||'')||(e.views&&Object.keys(e.views).length?Object.keys(e.views).map(function(k){return typeof e.views[k]==='string'?e.views[k]:''}).filter(Boolean)[0]:'')||'';
+        rows.push('<tr><td>'+pair[1]+'</td><td>'+esc(e.name)+'</td><td>'+(e.colorable?'是':'否')+'</td><td style="font-size:0.78em;color:#889">'+esc(disp)+'</td>'+
+          '<td><button class="btn" onclick="gpRename(\''+pair[1]+'\',\''+esc(e.name)+'\')">改名</button>'+
+          '<button class="btn" onclick="gpToggleColor(\''+pair[1]+'\',\''+esc(e.name)+'\','+(e.colorable?'false':'true')+')">'+(e.colorable?'关可改色':'开可改色')+'</button>'+
+          (pair[1]==='wheel'?
+            '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'front\')">换前轮</button>'+
+            '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'rear\')">换后轮</button>'
+            :(pair[1]==='mirror'?
+              '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'left\')">换左</button>'+
+              '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'right\')">换右</button>'+
+              '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'front_left\')">换正视左</button>'+
+              '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'front_right\')">换正视右</button>'+
+              '<button class="btn" onclick="gpReplaceFile(\''+pair[1]+'\',\''+esc(e.name)+'\',\'back\')">换尾</button>'
+              :'<button class="btn" onclick="gpReplace(\''+pair[1]+'\',\''+esc(e.name)+'\')">换文件</button>'))+
+          '<button class="btn danger" onclick="gpDel(\''+pair[1]+'\',\''+esc(e.name)+'\')">删除</button></td></tr>');
+      });
+    });
+    el.innerHTML=rows.join('')||'<tr><td colspan="5" style="color:#889;padding:8px">暂无全局部件</td></tr>';
+  }catch(e){el.innerHTML='<tr><td colspan="5">加载失败</td></tr>'}
+}
+async function gpAdd(){
+  var type=document.getElementById('gpType').value, name=document.getElementById('gpName').value.trim();
+  if(!name){alert('请填写名称');return}
+  var colorable=document.getElementById('gpColorable').checked;
+  var fd=new FormData(),views=[];
+  document.querySelectorAll('#gpFiles .gp-file').forEach(function(inp){
+    if(!inp.files[0])return;
+    var v=inp.getAttribute('data-view');
+    if(type!=='mirror'&&v==='single'){fd.append('gpart_0',inp.files[0],inp.files[0].name)}
+    else{fd.append('gpart_0_'+v,inp.files[0],inp.files[0].name);if(type==='mirror')views.push(v)}
+  });
+  if(type==='wheel'&&(!fd.has('gpart_0_front')||!fd.has('gpart_0_rear'))){alert('车轮需上传前轮素材与后轮素材');return}
+  if(type==='door'&&!fd.has('gpart_0')){alert('请上传文件');return}
+  var meta={type:type,name:name,colorable:colorable};
+  if(type==='mirror')meta.views=views;
+  fd.append('meta',JSON.stringify(meta));
+  var r=await fetch(API_BASE+'/admin/global-parts',{method:'POST',headers:{},body:fd});
+  var d=await r.json();
+  var m=document.getElementById('gpMsg');m.className=r.ok?'msg ok':'msg err';m.textContent=d.message||d.error;
+  if(r.ok){document.getElementById('gpName').value='';gpLoad()}
+}
+async function gpRename(type,name){var nn=prompt('新名称',name);if(!nn||nn===name)return;var fd=new FormData();fd.append('meta',JSON.stringify({type:type,name:name,newName:nn}));await fetch(API_BASE+'/admin/global-parts',{method:'PUT',headers:{},body:fd});gpLoad()}
+async function gpToggleColor(type,name,val){var fd=new FormData();fd.append('meta',JSON.stringify({type:type,name:name,colorable:!!(val==='true'||val===true)}));await fetch(API_BASE+'/admin/global-parts',{method:'PUT',headers:{},body:fd});gpLoad()}
+async function gpReplace(type,name){gpReplaceFile(type,name,'')}
+function gpReplaceFile(type,name,view){
+  var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=function(){var f=inp.files[0];if(!f)return;var fd=new FormData();fd.append('meta',JSON.stringify({type:type,name:name}));fd.append(view?('gpartrep_0_'+view):'gpartrep_0',f,f.name);fetch(API_BASE+'/admin/global-parts',{method:'PUT',headers:{},body:fd}).then(function(){gpLoad()})};
+  inp.click();
+}
+async function gpDel(type,name){if(!confirm('确认删除全局部件 '+name+'？将影响所有模板'))return;var r=await fetch(API_BASE+'/admin/global-parts',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:type,name:name})});var d=await r.json();var m=document.getElementById('gpMsg');m.className=r.ok?'msg ok':'msg err';m.textContent=d.message||d.error;gpLoad()}
+
+checkAdmin();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_A340-300_msk4bbd7_0_01",
+      "name": "A340-300",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______68_2.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_CFM56-5C_msk4bbd6_0_00",
+      "name": "CFM56-5C",
+      "files": {
+        "left": "engines/______73.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

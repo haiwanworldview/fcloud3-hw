@@ -1,0 +1,46 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_DC8-61_mskek6ht_0_00",
+      "name": "DC8-61",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______17_1.png"
+    },
+    {
+      "id": "wings_DC8-73_mskek6hu_0_01",
+      "name": "DC8-73",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______16.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_JT-3D_mskek6hv_0_02",
+      "name": "JT-3D",
+      "files": {
+        "left": "engines/______15.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    },
+    {
+      "id": "engines_CFM-56_mskek6hv_0_03",
+      "name": "CFM-56",
+      "files": {
+        "left": "engines/______14.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

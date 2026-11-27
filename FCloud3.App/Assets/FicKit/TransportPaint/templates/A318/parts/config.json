@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_A318_msk412ae_3_31",
+      "name": "A318",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______113.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_IAE_V2500_msk412ad_3_30",
+      "name": "IAE V2500",
+      "files": {
+        "left": "engines/______82_4.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

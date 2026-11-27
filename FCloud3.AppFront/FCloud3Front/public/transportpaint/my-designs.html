@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 上杭. All rights reserved.
+  未经本作者事先书面许可，不得以任何形式或方式复制、修改、分发、
+  再许可、销售本软件及其副本，或将其用于任何商业或非商业用途。
+  如需授权，请联系：3034378164@qq.com
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>我的设计 - Transport Paint</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#1a1a2e;color:#e0e0e0;display:flex;height:100vh;overflow:hidden}
+#sidebar{width:200px;min-width:200px;background:#16213e;padding:16px 0;border-right:2px solid #0f3460;display:flex;flex-direction:column}
+#sidebar h2{font-size:1.05em;color:#5b9cf5;padding:0 16px 16px;border-bottom:1px solid #0f3460;margin-bottom:8px}
+.side-item{padding:10px 16px;cursor:pointer;font-size:0.9em;color:#aaa;border-left:3px solid transparent}
+.side-item:hover{color:#e0e0e0;background:#1a1a2e}
+.side-item.active{color:#5b9cf5;border-left-color:#5b9cf5;background:#1a1a2e}
+#main{flex:1;padding:24px;overflow-y:auto}
+.panel h3{font-size:1.2em;color:#5b9cf5;margin-bottom:8px;border-bottom:1px solid #0f3460;padding-bottom:8px}
+.panel .sub{font-size:0.95em;color:#5b9cf5;margin:18px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:0.85em}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #0f3460}
+th{color:#5b9cf5;font-weight:600;background:#16213e;position:sticky;top:0}
+tr:hover{background:#222244}
+td{color:#ccc}
+.btn{padding:5px 12px;border-radius:4px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.8em;cursor:pointer;margin:0 3px}
+.btn:hover{border-color:#5b9cf5;background:#222244}
+.btn.primary{background:#5b9cf5;border-color:#5b9cf5;color:#fff}
+.btn.primary:hover{background:#7eb8f5}
+.btn.danger{color:#f06060;border-color:#603030}
+.btn.danger:hover{background:#402020;border-color:#f06060}
+.msg{font-size:0.8em;color:#5b9cf5;margin:8px 0;min-height:20px}
+.msg.err{color:#f06060}
+.msg.ok{color:#4caf50}
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:#16213e;border-radius:12px;padding:24px;width:min(720px,92vw);border:1px solid #0f3460}
+.modal h4{color:#5b9cf5;margin-bottom:12px}
+.modal .mbtn{width:100%;padding:9px;border-radius:6px;border:none;background:#5b9cf5;color:#fff;font-size:0.9em;font-weight:bold;cursor:pointer;margin-top:4px}
+.modal .mbtn.cancel{background:#333;margin-top:8px}
+.modal .mbtn.cancel:hover{background:#444}
+.hint{font-size:0.75em;color:#f0c040;margin-bottom:8px}
+</style>
+
+<script src="tp-boot.js"></script>
+</head>
+<body>
+<div id="sidebar">
+<h2>🖌️ Transport Paint</h2>
+<div class="side-item" onclick="tpNav('designer')" style="background:#0f3460;color:#fff;font-weight:bold">🎨 进入设计器</div>
+<div class="side-item active">💾 我的设计</div>
+<div style="flex:1"></div>
+<div id="userInfo" style="padding:8px 16px;font-size:0.8em;color:#5b9cf5"></div>
+<div id="adminPanelBtn" class="side-item" onclick="window.location.href='admin.html'" style="display:none;background:#0f3460;color:#fff;font-weight:bold">⚙️ 管理控制台</div>
+</div>
+<div id="main">
+<div class="panel" style="display:block">
+<h3>💾 我的设计</h3>
+<div class="hint">设计默认保存在<b>本机浏览器</b>（不占服务器空间），此页管理本地设计；「加载」会打开设计器并自动载入。若管理员开启了服务器设计库，下方会额外显示服务器设计分区。</div>
+<div id="msg" class="msg"></div>
+<div class="sub">📦 本地设计（本机浏览器）
+  <span style="float:right;display:flex;gap:6px">
+    <button class="btn" onclick="exportAllLocal()">⬇ 全部导出</button>
+    <label class="btn" style="cursor:pointer">⬆ 导入<input type="file" id="importLocalFile" accept=".json,.tpdesign,application/json" style="display:none" onchange="importLocalFile(this)"></label>
+  </span>
+</div>
+<table><thead><tr><th>名称</th><th>模板</th><th>视图</th><th>镜像</th><th>保存时间</th><th>操作</th></tr></thead><tbody id="localTbody"></tbody></table>
+<div class="sub" id="serverSub" style="display:none">☁️ 服务器设计</div>
+<table id="serverTbl" style="display:none"><thead><tr><th>ID</th><th>名称</th><th>模板</th><th>视图</th><th>镜像</th><th>涂装数</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="serverTbody"></tbody></table>
+</div>
+</div>
+<div class="modal-overlay" id="detailModal"><div class="modal"><h4 id="detailTitle">设计详情</h4><div id="detailBody" style="display:flex;flex-wrap:wrap;gap:8px;max-height:60vh;overflow-y:auto"></div><button class="mbtn cancel" onclick="closeDetail()">关闭</button></div></div>
+<script>
+var API=API_BASE;
+
+function apiFetch(path,opts){
+opts=opts||{};
+var h=opts.headers||{};
+if(!h['Content-Type']){h['Content-Type']='application/json';}
+var body=null;
+if(opts.body){body=typeof opts.body==='string'?opts.body:JSON.stringify(opts.body)}
+return fetch(API_BASE+path,{method:opts.method||'GET',headers:h,body:body}).then(function(r){return r.json().then(function(d){d.ok=r.ok;return d})})
+}
+function esc(s){s=s==null?'':String(s);s=s.replace(/'&/g,'&amp;');s=s.replace(/'</g,'&lt;');s=s.replace(/'>/g,'&gt;');s=s.replace(/"/g,'&quot;');s=s.replace(/'/g,'&#39;');return s}
+function fmt(iso){try{return iso?String(iso).slice(0,16).replace('T',' '):'-'}catch(e){return iso||'-'}}
+
+// ---- 本地设计库（IndexedDB 优先、localStorage 兜底；与设计器同构）----
+function localDbOpen(){
+  return new Promise(function(res,rej){
+    try{
+      var r=indexedDB.open("tp-designs",1);
+      r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains("designs"))db.createObjectStore("designs",{keyPath:"id"})};
+      r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error||new Error("idb"))};
+    }catch(e){rej(e)}
+  });
+}
+function localDbGetAll(){return localDbOpen().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("designs","readonly"),rq=tx.objectStore("designs").getAll();rq.onsuccess=function(){res(rq.result||[])};rq.onerror=function(){rej(rq.error)}})})}
+function localDbPut(rec){return localDbOpen().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("designs","readwrite");tx.objectStore("designs").put(rec);tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)}})})}
+function localDbDelete(id){return localDbOpen().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("designs","readwrite");tx.objectStore("designs").delete(id);tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)}})})}
+var LOCAL_LS_KEY="tp_local_designs";
+function lsReadAll(){try{var raw=localStorage.getItem(LOCAL_LS_KEY);if(!raw)return[];var a=JSON.parse(raw);return Array.isArray(a)?a:[]}catch(e){return[]}}
+function lsWriteAll(list){localStorage.setItem(LOCAL_LS_KEY,JSON.stringify(list))}
+function localGetDesigns(){
+  if(typeof indexedDB!=="undefined")return localDbGetAll().catch(function(){return lsReadAll()});
+  return Promise.resolve(lsReadAll());
+}
+function localSaveDesign(rec){
+  if(typeof indexedDB!=="undefined")return localDbPut(rec).catch(function(){lsWriteAll(lsReadAll().filter(function(x){return x.id!==rec.id}).concat([rec]))});
+  lsWriteAll(lsReadAll().filter(function(x){return x.id!==rec.id}).concat([rec]));return Promise.resolve();
+}
+function localDeleteDesign(id){
+  if(typeof indexedDB!=="undefined")return localDbDelete(id).catch(function(){lsWriteAll(lsReadAll().filter(function(x){return x.id!==id}))});
+  lsWriteAll(lsReadAll().filter(function(x){return x.id!==id}));return Promise.resolve();
+}
+
+// ---- 认证 + 服务器库开关 ----
+var serverLibrary=false;
+async function checkAuth(){
+
+try{
+var r=await fetch(API_BASE+'/me');
+if(!r.ok){tpGoLogin();return}
+var d=await r.json();
+document.getElementById('userInfo').textContent='👤 '+(d.userName||('用户'+d.userId))+(d.userLevel>=2?'（管理员）':'');
+if(d.userLevel>=2){document.getElementById('adminPanelBtn').style.display='';}
+loadLocal();
+try{var s=await fetch(API_BASE+'/settings');if(s.ok){var sd=await s.json();serverLibrary=!!sd.serverLibrary}}catch(e){serverLibrary=false}
+if(serverLibrary){document.getElementById('serverSub').style.display='';document.getElementById('serverTbl').style.display='';loadServer()}
+}catch(e){tpGoLogin()}
+}
+
+// ---- 本地设计列表 ----
+function loadLocal(){
+var tb=document.getElementById('localTbody');
+localGetDesigns().then(function(list){
+list.sort(function(a,b){return String(b.savedAt||'').localeCompare(String(a.savedAt||''))});
+if(!list.length){tb.innerHTML='<tr><td colspan="6" style="color:#889;padding:8px">暂无本地设计（在设计器点「💾 保存设计」存到本机）</td></tr>';return}
+tb.innerHTML=list.map(function(x){
+return '<tr><td>'+esc(x.name||('设计 '+x.id))+'</td><td>'+esc(x.templateId||'')+'</td><td>'+esc(x.view||'-')+'</td><td>'+(x.mirrorLinked?'🔗':'')+'</td><td style="font-size:0.78em;color:#889">'+fmt(x.savedAt)+'</td>'+
+'<td><button class="btn primary" onclick="openLocal(\''+esc(x.id)+'\')">加载</button>'+
+'<button class="btn" onclick="viewLocal(\''+esc(x.id)+'\')">查看</button>'+
+'<button class="btn" onclick="exportLocal(\''+esc(x.id)+'\')">导出</button>'+
+'<button class="btn" onclick="renameLocal(\''+esc(x.id)+'\',\''+esc(x.name||'')+'\')">改名</button>'+
+'<button class="btn danger" onclick="delLocal(\''+esc(x.id)+'\')">删除</button></td></tr>';
+}).join('');
+}).catch(function(){tb.innerHTML='<tr><td colspan="6" style="color:#f06060">本地库读取失败</td></tr>'});
+}
+function openLocal(id){tpNav('designer','local='+id)}
+function viewLocal(id){
+localGetDesigns().then(function(list){
+var rec=list.find(function(x){return x.id===id});
+var title=document.getElementById('detailTitle'),body=document.getElementById('detailBody');
+document.getElementById('detailModal').classList.add('show');
+if(!rec){title.textContent='未找到';body.innerHTML='<div style="color:#f06060">本地设计不存在</div>';return}
+var st=rec.state||{};
+title.textContent='本地设计：'+esc(rec.name||id);
+var decalCount=0;
+if(st.decalsByView){Object.keys(st.decalsByView).forEach(function(v){decalCount+=(st.decalsByView[v]||[]).length})}
+var html='<div style="flex-basis:100%;font-size:0.8em;color:#aaa">模板：'+esc(rec.templateId||'-')+' · 视图：'+esc(rec.view||'-')+' · 镜像：'+(rec.mirrorLinked?'开':'关')+' · 变换：'+(st.transforms&&st.transforms.left?('scale='+st.transforms.left.scale+'%'):'—')+' · 贴花：'+decalCount+' 张 · 保存：'+fmt(rec.savedAt)+'</div>';
+var imgs=st.liveryImgs||{};
+var keys=Object.keys(imgs);
+if(!keys.length)html+='<div style="color:#889;font-size:0.8em">无涂装图片</div>';
+keys.forEach(function(v){html+='<div style="border:1px solid #0f3460;border-radius:6px;padding:6px;background:#1a1a2e"><div style="font-size:0.75em;color:#aaa;margin-bottom:4px">'+esc(v)+'</div><img src="'+esc(assetUrl(imgs[v]))+'" style="max-width:280px;max-height:160px;border-radius:4px"></div>'});
+body.innerHTML=html;
+});
+}
+function renameLocal(id,oldName){
+var nn=prompt('新名称',oldName||'');if(nn==null)return;
+localGetDesigns().then(function(list){
+var rec=list.find(function(x){return x.id===id});
+if(!rec){alert('本地设计不存在');return}
+rec.name=nn.trim()||rec.name;rec.savedAt=new Date().toISOString();
+localSaveDesign(rec).then(function(){setMsg('已改名','ok');loadLocal()}).catch(function(e){setMsg(e.message,'err')});
+});
+}
+function delLocal(id){
+if(!confirm('确认删除本地设计？'))return;
+localDeleteDesign(id).then(function(){setMsg('已删除','ok');loadLocal()}).catch(function(e){setMsg(e.message,'err')});
+}
+
+// ---- 服务器设计列表（管理员开启服务器库时显示）----
+function loadServer(){
+var msg=document.getElementById('msg');msg.className='msg';msg.textContent='';
+apiFetch('/liveries').then(function(d){
+var tb=document.getElementById('serverTbody');
+if(!d.ok){tb.innerHTML='<tr><td colspan="8" style="color:#889">'+(d.status===403?'账号需加入白名单':'加载失败')+'</td></tr>';return}
+if(!d.length){tb.innerHTML='<tr><td colspan="8" style="color:#889">暂无服务器设计</td></tr>';return}
+tb.innerHTML=d.map(function(x){
+return '<tr><td>'+x.id+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.template_id||'')+'</td><td>'+esc(x.view||'-')+'</td><td>'+(x.mirror_linked?'🔗':'')+'</td><td>'+(x.image_count||0)+'</td>'+
+'<td style="font-size:0.78em;color:#889">'+fmt(x.updated_at||x.created_at)+'</td>'+
+'<td><button class="btn primary" onclick="openServer('+x.id+')">加载</button>'+
+'<button class="btn" onclick="viewServer('+x.id+')">查看</button>'+
+'<button class="btn" onclick="renameServer('+x.id+',\''+esc(x.name||'')+'\')">改名</button>'+
+'<button class="btn danger" onclick="delServer('+x.id+')">删除</button></td></tr>';
+}).join('');
+});
+}
+function openServer(id){tpNav('designer','design='+id)}
+async function viewServer(id){
+var d=await apiFetch('/liveries/'+id);
+var title=document.getElementById('detailTitle'),body=document.getElementById('detailBody');
+document.getElementById('detailModal').classList.add('show');
+if(!d.ok){title.textContent='加载失败';body.innerHTML='<div style="color:#f06060">'+esc(d.error||'')+'</div>';return}
+var st=d.state||{};
+title.textContent='服务器设计 #'+d.id+'（'+esc(d.name||'')+' · '+esc(d.templateId||'')+'）';
+var decalCount=0;
+if(st.decalsByView){Object.keys(st.decalsByView).forEach(function(v){decalCount+=(st.decalsByView[v]||[]).length})}
+var html='<div style="flex-basis:100%;font-size:0.8em;color:#aaa">视图：'+esc(st.view||'-')+' · 镜像：'+(d.mirrorLinked?'开':'关')+' · 变换：'+(st.transforms&&st.transforms.left?('scale='+st.transforms.left.scale+'%'):'—')+' · 贴花：'+decalCount+' 张</div>';
+var imgs=st.liveryImgs||{};
+var keys=Object.keys(imgs);
+if(!keys.length)html+='<div style="color:#889;font-size:0.8em">无涂装图片</div>';
+keys.forEach(function(v){html+='<div style="border:1px solid #0f3460;border-radius:6px;padding:6px;background:#1a1a2e"><div style="font-size:0.75em;color:#aaa;margin-bottom:4px">'+esc(v)+'</div><img src="'+esc(assetUrl(imgs[v]))+'" style="max-width:280px;max-height:160px;border-radius:4px"></div>'});
+body.innerHTML=html;
+}
+async function renameServer(id,oldName){
+var nn=prompt('新名称',oldName||'');if(nn==null)return;
+var d=await apiFetch('/liveries/'+id,{method:'PUT',body:{name:nn}});
+setMsg(d.message||d.error,d.ok?'ok':'err');
+if(d.ok)loadServer();
+}
+async function delServer(id){
+if(!confirm('确认删除服务器设计 #'+id+'？（同时删除其涂装图片，不可恢复）'))return;
+var d=await apiFetch('/liveries/'+id,{method:'DELETE'});
+setMsg(d.message||d.error,d.ok?'ok':'err');
+if(d.ok)loadServer();
+}
+function setMsg(t,c){var m=document.getElementById('msg');m.className='msg'+(c?(' '+c):'');m.textContent=t||''}
+function closeDetail(){document.getElementById('detailModal').classList.remove('show')}
+
+// ---- 本地设计导出 / 导入（防清缓存/换机丢失）----
+function dlJSON(filename,obj){
+  try{
+    var blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');a.href=url;a.download=filename;a.click();
+    setTimeout(function(){try{URL.revokeObjectURL(url)}catch(e){}},2000);
+  }catch(e){setMsg('导出失败：'+e.message,'err')}
+}
+function exportAllLocal(){
+  localGetDesigns().then(function(list){
+    if(!list.length){setMsg('暂无本地设计可导出','err');return}
+    dlJSON('tp-designs-backup-'+new Date().toISOString().slice(0,10)+'.json',{type:'tp-designs',version:1,designs:list});
+    setMsg('已导出 '+list.length+' 个设计（.json 文件，可到「导入」恢复）','ok');
+  });
+}
+function exportLocal(id){
+  localGetDesigns().then(function(list){
+    var rec=list.find(function(x){return x.id===id});
+    if(!rec){setMsg('设计不存在','err');return}
+    dlJSON((rec.name||'design').replace(/[\\/:*?"<>|]/g,'_')+'.tpdesign.json',rec);
+    setMsg('已导出「'+(rec.name||rec.id)+'」','ok');
+  });
+}
+function importLocalFile(input){
+  var f=input.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var data=JSON.parse(rd.result);
+      var arr=Array.isArray(data)?data:(data&&Array.isArray(data.designs)?data.designs:[data]);
+      var ok=0,skip=0;
+      var chain=Promise.resolve();
+      arr.forEach(function(rec){
+        chain=chain.then(function(){
+          if(!rec||typeof rec!=='object'||!rec.state){skip++;return}
+          if(!rec.id)rec.id='L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+          if(!rec.savedAt)rec.savedAt=new Date().toISOString();
+          return localSaveDesign(rec).then(function(){ok++});
+        });
+      });
+      chain.then(function(){
+        setMsg('导入完成：'+ok+' 个'+(skip?('，跳过 '+skip+' 个无效记录'):''),ok?'ok':'err');
+        loadLocal();
+      }).catch(function(e){setMsg('导入失败：'+e.message,'err')});
+    }catch(e){setMsg('导入失败：文件不是有效 JSON：'+e.message,'err')}
+    input.value='';
+  };
+  rd.onerror=function(){setMsg('读取文件失败','err')};
+  rd.readAsText(f);
+}
+
+// ---- 修改密码 ----
+function openPwModal(){document.getElementById('pwModal').classList.add('show');document.getElementById('pwMsg').textContent=''}
+function closePwModal(){document.getElementById('pwModal').classList.remove('show')}
+async function doChangePw(){
+  var oldV=document.getElementById('pwOld').value,n1=document.getElementById('pwNew').value,n2=document.getElementById('pwNew2').value;
+  var m=document.getElementById('pwMsg');m.className='msg';
+  if(!oldV||!n1){m.className='msg err';m.textContent='请填写旧密码和新密码';return}
+  if(n1.length<6){m.className='msg err';m.textContent='新密码至少6位';return}
+  if(n1!==n2){m.className='msg err';m.textContent='两次新密码不一致';return}
+  var d=await apiFetch('/auth/change-password',{method:'POST',body:{oldPassword:oldV,newPassword:n1}});
+  m.className=d.ok?'msg ok':'msg err';m.textContent=d.message||d.error;
+  if(d.ok){
+    document.getElementById('pwOld').value='';document.getElementById('pwNew').value='';document.getElementById('pwNew2').value='';
+    setMsg('密码已修改','ok');
+    setTimeout(closePwModal,700);
+  }
+}
+function logout(){tpGoLogin()}
+checkAuth();
+</script>
+</body>
+</html>

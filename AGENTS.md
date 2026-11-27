@@ -41,7 +41,7 @@
 ## 前端
 
 - style 统一使用 `<style lang="scss" scoped>`
-- FicKit TransportPaint 模块的编辑器页面由 `@fickit/transportpaint` 包提供，作为约定：`dev`/`build` 不会自动复制页面，首次使用或升级该包后需手动执行一次 `pnpm run copy:transportpaint`（复制到 `public/transportpaint`，该目录已被 gitignore）
+- FicKit TransportPaint 模块的编辑器页面与素材已随仓库提交，构建和部署后默认可用；升级相关 npm 包后，手动执行 `pnpm run copy:transportpaint` 和 `pnpm sync:tp` 刷新页面与素材，并把生成结果一并提交
 - src/models 定义接口传输的数据结构（目录结构与后端 FCloud3.App/Controllers 大致保持一致，应 ls/dir 确认）
 - src/pages 所有页面（目录结构同上，应 ls/dir 确认）
     - 怎么注册路由：参考 src\pages\Diff\routes 目录的内容
@@ -59,15 +59,15 @@
 
 ## TransportPaint（FicKit 涂装设计器）初始化
 
-TransportPaint 页面与素材不进 git（由 npm 包物化），克隆仓库或更新相关包后需要执行以下初始化：
+TransportPaint 页面与素材已纳入 git，克隆、构建和部署后默认启用，无需额外初始化。仅在升级 `@fickit/transportpaint` 或 `FCloud3.AppFront/tp-assets` 中的素材包后，按下述步骤刷新并提交生成结果：
 
 1. **素材物化**（`FCloud3.AppFront/tp-assets` 目录）：
     - `pnpm install` 安装声明的素材包（`@fickit/tp-sync` + `@fickit/tp-all` 或按需的 `@fickit/tp-*`）
     - `pnpm sync:tp` 把素材物化到 `FCloud3.App/Assets/FicKit/TransportPaint`（目标由该目录 package.json 的 `fickitTransportPaint.dataPath` 指定；增量物化，不会删除多余文件）
 2. **前端页面物化**（`FCloud3.AppFront/FCloud3Front` 目录）：
     - `pnpm install` 安装 `@fickit/transportpaint`
-    - `pnpm copy:transportpaint` 把包内 5 个 html 页面 + tp-boot.js 复制到 `public/transportpaint`（该目录已 gitignore；若因新发布版本被 pnpm 供应链策略 minimumReleaseAge 拦截，可直接运行 `node node_modules/@fickit/transportpaint/scripts/copy-pages.js public/transportpaint`，效果相同）
-3. **后端**：appsettings 的 `FicKit:TransportPaint` 节配置 `DataPath`（可变数据，启动时自动建库）与 `AssetsPath`（上一步物化的素材目录），缺少配置则模块不启用
+    - `pnpm copy:transportpaint` 把包内 5 个 html 页面 + tp-boot.js 复制到 `public/transportpaint`
+3. **后端**：appsettings 的 `FicKit:TransportPaint` 节配置 `DataPath`（可变数据，启动时自动建库）与 `AssetsPath`（素材目录），两者已默认配置；缺少配置则模块不启用
 
 宿主包装页为 `src/pages/FicKit/TransportPaint.vue`，与 iframe 内页面的 postMessage 通信约定（身份下发 fickit:auth、登录 fickit:login、跳转 fickit:nav）详见 npm 包 `@fickit/transportpaint` 的 README
 

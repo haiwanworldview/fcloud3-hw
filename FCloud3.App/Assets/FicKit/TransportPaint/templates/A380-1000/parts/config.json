@@ -1,0 +1,29 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "engines": [
+    {
+      "id": "engines_Trent_900_msk55h8r_3_30",
+      "name": "Trent 900",
+      "files": {
+        "left": "engines/______114_3.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ],
+  "wings": [
+    {
+      "id": "wings_A380_msuahy3a_3_0",
+      "name": "A380",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______115_1.png"
+    }
+  ]
+}

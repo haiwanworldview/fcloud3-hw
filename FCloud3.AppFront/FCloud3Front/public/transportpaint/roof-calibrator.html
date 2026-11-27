@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 上杭. All rights reserved.
+  未经本作者事先书面许可，不得以任何形式或方式复制、修改、分发、
+  再许可、销售本软件及其副本，或将其用于任何商业或非商业用途。
+  如需授权，请联系：3034378164@qq.com
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>车顶三段标定 — Transport Paint</title>
+<style>
+body{font-family:"Microsoft YaHei",sans-serif;background:#1a1d2e;color:#ddd;padding:20px;margin:0}
+h1{color:#f0f0f0;margin:0 0 6px;font-size:22px}
+.sub{font-size:13px;color:#889;margin-bottom:16px}
+.card{background:#222640;border:1px solid #333;border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.row label{display:block;font-size:12px;color:#889;margin-bottom:4px}
+select,input{padding:7px 10px;border-radius:6px;border:1px solid #333;background:#1a1d2e;color:#ddd}
+.btn{display:inline-block;padding:8px 18px;background:#5b9cf5;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit;margin:4px 4px 4px 0}
+.btn:hover{background:#4a8de4}
+.btn.green{background:#4caf50}.btn.green:hover{background:#43a047}
+.btn.red{background:#f06060}.btn.red:hover{background:#e05050}
+.btn.gray{background:#555}.btn.gray:hover{background:#666}
+#srcCanvas{display:block;background:#1a1d2e;border:1px solid #3a4a6a;border-radius:6px;cursor:crosshair;max-width:100%}
+.info{font-size:12px;color:#ccc;line-height:1.9}
+.info b{color:#5b9cf5}
+.legend{display:flex;gap:14px;font-size:12px;color:#ccc;margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px}
+.msg{font-size:12px;min-height:18px;margin:6px 0;color:#889}
+.hint{font-size:12px;color:#889;background:#1e2440;border:1px solid #2a3560;border-radius:8px;padding:10px 14px;line-height:1.8}
+.hint b{color:#f0c040}
+table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}
+td,th{padding:5px 8px;text-align:left;border-bottom:1px solid #2a3050}
+th{color:#5b9cf5}
+</style>
+
+<script src="tp-boot.js"></script>
+</head>
+<body>
+<h1>🛡 车顶三段标定</h1>
+<p class="sub">按<b>素材文件</b>标定前/中/后三段 —— 三段分界是素材图固有属性，同一素材被多个版本共用时标一次全部生效；渲染时中段自动拉伸到各版本车身车顶长</p>
+
+<div class="card">
+  <div class="row">
+    <div style="flex:1;min-width:320px"><label>车顶素材（显示引用它的模板版本）</label><select id="rcMat" style="width:100%"></select></div>
+    <div><label>&nbsp;</label><button class="btn green" id="rcSave">💾 保存三段</button></div>
+    <div><label>&nbsp;</label><button class="btn red" id="rcClear">✖ 清除</button></div>
+  </div>
+  <div class="msg" id="rcMsg"></div>
+  <div class="hint">
+    <b>操作说明</b>：选择素材 → 在素材图上<b>水平拖一个框</b>：<b>框内=中段（可拉伸）</b>、<b>框左外=前段</b>、<b>框右外=后段</b> → 拖完自动显示三段数值 → 「💾 保存三段」（写入素材级注册表，所有引用该素材的模板自动生效）。<br>
+    渲染时中段拉伸到该版本<b>黄色标定区域（roof 锚点）长度</b>=车身车顶长。素材左端=前段（车头方向），右端=后段。
+  </div>
+</div>
+
+<div class="card">
+  <div class="legend">
+    <span><i class="sw" style="background:rgba(120,140,180,0.5)"></i> 前段（不变形）</span>
+    <span><i class="sw" style="background:rgba(240,192,64,0.5)"></i> 中段（拉伸）</span>
+    <span><i class="sw" style="background:rgba(120,140,180,0.5)"></i> 后段（不变形）</span>
+  </div>
+  <canvas id="srcCanvas" width="720" height="100"></canvas>
+  <div class="info" style="margin-top:8px">
+    素材：<b id="rcFile">-</b> ｜ 素材宽：<b id="rcW">-</b> ｜
+    前段(左)：<b id="rcL">0</b>px ｜ 中段：<b id="rcM">-</b>px ｜ 后段(右)：<b id="rcR">0</b>px
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-size:13px;color:#f0f0f0;margin-bottom:6px">引用该素材的模板版本</div>
+  <table><thead><tr><th>模板</th><th>版本</th><th>roof 锚点（黄色区域，中段拉伸目标）</th></tr></thead><tbody id="rcRefs"></tbody></table>
+</div>
+
+<script>
+// ============ 车顶三段标定：素材级（shared_parts/roof-stretch.json）============
+(function(){
+  var matSel=document.getElementById('rcMat'),saveBtn=document.getElementById('rcSave'),clearBtn=document.getElementById('rcClear');
+  var msgEl=document.getElementById('rcMsg');
+  var srcCanvas=document.getElementById('srcCanvas'),sctx=srcCanvas.getContext('2d');
+  var fEl=document.getElementById('rcFile'),wEl=document.getElementById('rcW'),lEl=document.getElementById('rcL'),mEl=document.getElementById('rcM'),rEl=document.getElementById('rcR');
+  var refsTbody=document.getElementById('rcRefs');
+  var materials=[],srcImg=null,srcFile='',srcScale=1,stretch=null,dragState=null;
+
+  function setMsg(t,c){msgEl.innerHTML='<span style="color:'+(c||'#889')+'">'+t+'</span>'}
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+  // 检查管理员权限
+  function checkAdmin(){return window.FIC_USER_LEVEL != null && window.FIC_USER_LEVEL >= 2}
+
+  // 加载素材列表（含引用信息）与已有三段
+  function loadMaterials(){
+    if(!checkAdmin()){setMsg('需要管理员权限（userLevel >= 2）','#f06060');return}
+    setMsg('加载素材列表...','#5b9cf5');
+    Promise.all([
+      fetch(API_BASE + '/roof-materials').then(function(r){return r.ok?r.json():[]}),
+      fetch(API_BASE + '/roof-stretch?t='+Date.now()).then(function(r){return r.ok?r.json():{}})
+    ]).then(function(res){
+      materials=res[0]||[];var reg=res[1]||{};
+      matSel.innerHTML=materials.map(function(m,i){
+        var st=m.stretch||reg[m.file]||null;
+        return '<option value="'+i+'">'+esc(m.file)+(st?'（已标三段）':'')+(m.refs&&m.refs.length?' · '+m.refs.length+' 个版本':'')+'</option>';
+      }).join('')||'<option value="-1">（未找到 roof 素材）</option>';
+      if(materials.length){loadMaterial(0)}
+      else{setMsg('未找到 roof 素材：请先在模板管理中上传车顶部件','#f0c040')}
+    }).catch(function(){setMsg('加载失败','#f06060')});
+  }
+  matSel.addEventListener('change',function(){var i=parseInt(matSel.value);if(i>=0)loadMaterial(i)});
+
+  function loadMaterial(i){
+    var m=materials[i];if(!m){srcImg=null;return}
+    srcFile=m.file;
+    var im=new Image();
+    im.onload=function(){
+      srcImg=im;fEl.textContent=m.file+(m.versionLevel?'（版本级）':'（共享）');wEl.textContent=im.naturalWidth+'px';
+      stretch=m.stretch||null;
+      if(stretch){lEl.textContent=stretch.left||0;mEl.textContent=im.naturalWidth-(stretch.left||0)-(stretch.right||0);rEl.textContent=stretch.right||0}
+      else{lEl.textContent='0';mEl.textContent='-';rEl.textContent='0'}
+      renderSrc();renderRefs();
+      setMsg(stretch?'已加载（当前三段：前段 '+stretch.left+' / 中段 '+(im.naturalWidth-stretch.left-stretch.right)+' / 后段 '+stretch.right+'）':'素材已加载，拖框标定三段','#4caf50');
+    };
+    im.onerror=function(){srcImg=null;fEl.textContent=m.file+'（加载失败）';drawAll()};
+    im.src=STATIC_BASE + m.base + m.file;
+  }
+  // 引用列表
+  function renderRefs(){
+    var m=materials[parseInt(matSel.value)];
+    if(!m){refsTbody.innerHTML='<tr><td colspan="3" style="color:#889">-</td></tr>';return}
+    var refs=m.refs||[];
+    if(!refs.length){refsTbody.innerHTML='<tr><td colspan="3" style="color:#889">当前无模板引用此素材（共享素材保存后仍有效，供未来模板使用）</td></tr>';return}
+    var rows=[];
+    refs.forEach(function(tid){
+      rows.push('<tr><td>'+esc(tid)+'</td><td>'+esc(tid)+'</td><td style="color:#667">渲染时中段拉伸到该版本 roof 锚点长度</td></tr>');
+    });
+    refsTbody.innerHTML=rows.join('');
+  }
+
+  // 绘制素材图（三段着色）
+  function renderSrc(){
+    sctx.clearRect(0,0,srcCanvas.width,srcCanvas.height);
+    if(!srcImg){sctx.fillStyle='#889';sctx.font='12px sans-serif';sctx.textAlign='center';sctx.fillText(srcFile||'请选择素材',srcCanvas.width/2,srcCanvas.height/2);sctx.textAlign='left';return}
+    srcScale=Math.min(1,srcCanvas.width/srcImg.width);
+    var dw=Math.round(srcImg.width*srcScale),dh=Math.round(srcImg.height*srcScale);
+    var dy=Math.max(0,Math.round((srcCanvas.height-dh)/2));
+    sctx.drawImage(srcImg,0,dy,dw,dh);
+    var L=stretch?stretch.left||0:0,R=stretch?stretch.right||0:0;
+    if(stretch&&(L+R>0)&&(L+R<srcImg.width)){
+      var lx=L*srcScale,rx=(srcImg.width-R)*srcScale;
+      sctx.fillStyle='rgba(120,140,180,0.30)';sctx.fillRect(0,dy,lx,dh);
+      sctx.fillStyle='rgba(240,192,64,0.35)';sctx.fillRect(lx,dy,rx-lx,dh);
+      sctx.fillStyle='rgba(120,140,180,0.30)';sctx.fillRect(rx,dy,dw-rx,dh);
+      sctx.strokeStyle='#f0c040';sctx.lineWidth=2;
+      sctx.beginPath();sctx.moveTo(lx,dy);sctx.lineTo(lx,dy+dh);sctx.stroke();
+      sctx.beginPath();sctx.moveTo(rx,dy);sctx.lineTo(rx,dy+dh);sctx.stroke();
+      sctx.fillStyle='#f0c040';sctx.font='11px sans-serif';sctx.textAlign='center';
+      sctx.fillText('前段',lx/2,dy+dh/2);sctx.fillText('中段',(lx+rx)/2,dy+dh/2);sctx.fillText('后段',(rx+dw)/2,dy+dh/2);
+      sctx.textAlign='left';
+    }
+    // 拖框中的中段
+    if(dragState){
+      var sx=dragState.startX,ex=dragState.lastX!=null?dragState.lastX:dragState.startX;
+      var xl=Math.min(sx,ex),xr=Math.max(sx,ex);
+      sctx.fillStyle='rgba(240,192,64,0.5)';sctx.fillRect(xl,0,xr-xl,srcCanvas.height);
+      sctx.strokeStyle='#fff';sctx.lineWidth=1.5;sctx.setLineDash([4,3]);
+      sctx.beginPath();sctx.moveTo(xl,0);sctx.lineTo(xl,srcCanvas.height);sctx.stroke();
+      sctx.beginPath();sctx.moveTo(xr,0);sctx.lineTo(xr,srcCanvas.height);sctx.stroke();
+      sctx.setLineDash([]);
+    }
+  }
+  function drawAll(){renderSrc()}
+
+  // 拖框交互
+  function cx(e){var r=srcCanvas.getBoundingClientRect();return e.clientX-r.left}
+  srcCanvas.addEventListener('mousedown',function(e){if(!srcImg)return;dragState={startX:cx(e)};e.preventDefault()});
+  srcCanvas.addEventListener('mousemove',function(e){if(!dragState)return;dragState.lastX=cx(e);renderSrc()});
+  window.addEventListener('mouseup',function(){
+    if(!dragState||!srcImg)return;
+    var x1=dragState.startX/srcScale,x2=(dragState.lastX!=null?dragState.lastX:dragState.startX)/srcScale;
+    var ml=Math.max(0,Math.min(x1,x2)),mr=Math.min(srcImg.width,Math.max(x1,x2));
+    dragState=null;
+    if(mr-ml<3){setMsg('框太小，未设置','#f0c040');renderSrc();return}
+    var L=Math.round(ml),R=Math.round(srcImg.width-mr);
+    if(L+R>=srcImg.width){setMsg('中段不能为空','#f0c040');renderSrc();return}
+    stretch={left:L,right:R,mode:'stretch'};
+    lEl.textContent=L;mEl.textContent=srcImg.width-L-R;rEl.textContent=R;
+    renderSrc();
+    setMsg('✅ 三段已标定：前段(左) '+L+'px / 中段 '+(srcImg.width-L-R)+'px / 后段(右) '+R+'px —— 点「💾 保存三段」写入素材级注册表','#4caf50');
+  });
+
+  // 保存到素材级注册表
+  function doSave(){
+    if(!checkAdmin()){setMsg('需要管理员权限（userLevel >= 2）','#f06060');return}
+    fetch(API_BASE + '/admin/roof-stretch',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({file:srcFile,stretch:stretch})
+    }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+    .then(function(res){
+      if(res.ok){setMsg('✅ 已保存到素材级注册表（shared_parts/roof-stretch.json）：'+srcFile,'#4caf50');refreshStretchBadge()}
+      else{setMsg('保存失败: '+(res.d.error||'未知错误'),'#f06060')}
+    }).catch(function(){setMsg('网络错误','#f06060')});
+  }
+  function refreshStretchBadge(){
+    // 刷新下拉的「已标三段」标记
+    var i=parseInt(matSel.value);
+    if(i>=0){materials[i].stretch=stretch;var o=matSel.options[i];o.textContent=esc(materials[i].file)+(stretch?'（已标三段）':'')+(materials[i].refs&&materials[i].refs.length?' · '+materials[i].refs.length+' 个版本':'')}
+  }
+  saveBtn.addEventListener('click',function(){
+    if(!srcImg){setMsg('请先选择素材','#f06060');return}
+    if(!stretch){setMsg('请先在素材图上拖框标定三段','#f06060');return}
+    doSave();
+  });
+  clearBtn.addEventListener('click',function(){
+    stretch=null;
+    lEl.textContent='0';mEl.textContent='-';rEl.textContent='0';
+    renderSrc();
+    setMsg('已清除三段（保存后生效）','#889');
+  });
+
+  loadMaterials();
+})();
+</script>
+</body>
+</html>

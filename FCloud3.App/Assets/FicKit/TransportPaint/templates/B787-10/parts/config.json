@@ -1,0 +1,29 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "engines": [
+    {
+      "id": "engines_GEnX_mskcqgmv_2_20",
+      "name": "GEnX",
+      "files": {
+        "left": "engines/______4_2.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ],
+  "wings": [
+    {
+      "id": "wings_B787_msuaf1in_2_0",
+      "name": "B787",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "file": "wings/______3.png"
+    }
+  ]
+}

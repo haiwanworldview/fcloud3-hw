@@ -1,0 +1,46 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_A320_msk412a0_1_12",
+      "name": "A320",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______104_1.png"
+    },
+    {
+      "id": "wings_A320neo_msk412a1_1_13",
+      "name": "A320neo",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______103_1.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_IAE_V2500_msk4129y_1_10",
+      "name": "IAE V2500",
+      "files": {
+        "left": "engines/______82_2.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    },
+    {
+      "id": "engines_PW1100G_msk4129z_1_11",
+      "name": "PW1100G",
+      "files": {
+        "left": "engines/______81_3.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

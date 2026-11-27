@@ -1,0 +1,45 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "roof": [
+    {
+      "id": "roof_______msjlpck8_2_0",
+      "name": "电池+松芝",
+      "files": {
+        "left": "roof/______6.png",
+        "front": "roof/______17.png",
+        "back": "roof/______19_4.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    },
+    {
+      "id": "roof_____msjlpckb_2_1",
+      "name": "仅空调",
+      "files": {
+        "left": "roof/______12.png",
+        "front": "roof/______44_3.png",
+        "back": "roof/______56_2.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    },
+    {
+      "id": "roof____msjlpckk_2_2",
+      "name": "鱼池",
+      "files": {
+        "left": "roof/______13.png",
+        "front": "roof/______24.png",
+        "back": "roof/______25.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_Al-24A_mskd992c_0_0",
+      "name": "Al-24A",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______33_1.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_An24_mskd74tq_0_01",
+      "name": "An24",
+      "files": {
+        "left": "engines/______34.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

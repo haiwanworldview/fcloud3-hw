@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_A340-600_msk4bbda_1_11",
+      "name": "A340-600",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______68_3.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_Trent_556_msk4bbda_1_10",
+      "name": "Trent 556",
+      "files": {
+        "left": "engines/______67_2.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

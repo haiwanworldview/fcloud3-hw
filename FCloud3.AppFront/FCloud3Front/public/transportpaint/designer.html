@@ -1,0 +1,3295 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 上杭. All rights reserved.
+  未经本作者事先书面许可，不得以任何形式或方式复制、修改、分发、
+  再许可、销售本软件及其副本，或将其用于任何商业或非商业用途。
+  如需授权，请联系：3034378164@qq.com
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transport Paint</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#1a1a2e;color:#e0e0e0;display:flex;height:100vh;overflow:hidden}
+  #panel{width:340px;min-width:340px;background:#16213e;padding:16px;overflow-y:auto;border-right:2px solid #0f3460;display:flex;flex-direction:column;gap:10px;z-index:10}
+  #panel h1{font-size:1.3em;text-align:center;color:#5b9cf5;margin-bottom:2px}
+  .section{background:#1a1a2e;border-radius:8px;padding:12px;border:1px solid #0f3460}
+  .section h3{font-size:0.9em;margin-bottom:8px;color:#5b9cf5;border-bottom:1px solid #0f3460;padding-bottom:4px}
+  label{display:block;font-size:0.82em;color:#aaa;margin-top:6px;margin-bottom:2px}
+  label:first-of-type{margin-top:0}
+  select,input[type="file"],button{width:100%;padding:7px 10px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.88em;cursor:pointer}
+  select:hover,button:hover{border-color:#5b9cf5;background:#222244}
+  input[type="range"]{width:100%;margin:2px 0;accent-color:#5b9cf5}
+  input[type="color"]{width:100%;height:32px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;cursor:pointer;padding:2px}
+  button{background:#5b9cf5;color:#fff;font-weight:bold;border:none;margin-top:4px}
+  button:hover{background:#7eb8f5}
+  button.secondary{background:#0f3460}
+  button.secondary:hover{background:#1a4a8a}
+  .range-row{display:flex;align-items:center;gap:6px}
+  .range-row span{font-size:0.78em;color:#5b9cf5;min-width:48px;text-align:right}
+  .toggle-row{display:flex;gap:6px;margin-top:4px}
+  .toggle-row button{flex:1;font-size:0.78em;padding:5px;background:#1a1a2e;border:1px solid #0f3460}
+  .toggle-row button.active{background:#5b9cf5;border-color:#5b9cf5;color:#fff}
+  .color-row{display:flex;align-items:center;gap:6px;margin-top:4px}
+  .color-row label{margin:0;font-size:0.78em;white-space:nowrap}
+  .color-row input[type="color"]{width:36px;height:26px;padding:1px}
+  .mode-row{display:flex;align-items:center;gap:6px;margin-top:4px}
+  .mode-row label{margin:0;font-size:0.78em;white-space:nowrap}
+  .mode-row select{flex:1;width:auto;padding:4px 6px;font-size:0.78em}
+  #decalList{max-height:130px;overflow-y:auto;margin-top:4px;display:flex;flex-direction:column;gap:2px}
+  .decal-item{display:flex;justify-content:space-between;align-items:center;padding:3px 7px;border:1px solid #0f3460;border-radius:4px;font-size:0.75em;cursor:pointer;background:#1a1a2e}
+  .decal-item:hover{border-color:#5b9cf5}
+  .decal-item.sel{border-color:#4da3ff;background:#1d2b4f;color:#4da3ff}
+  .decal-item .di-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .view-tabs{display:flex;gap:3px}
+  .view-tab{flex:1;padding:8px 2px;font-size:0.82em;background:#1a1a2e;border:1px solid #0f3460;border-radius:6px;color:#e0e0e0;cursor:pointer;text-align:center}
+  .view-tab.active{background:#5b9cf5;border-color:#5b9cf5;color:#fff;font-weight:bold}
+  .view-tab.disabled{opacity:0.35;cursor:not-allowed}
+  .mirror-ctrl{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .mirror-ctrl input[type="checkbox"]{accent-color:#5b9cf5;width:16px;height:16px}
+  .mirror-ctrl span{font-size:0.8em;color:#aaa}
+  .upload-note{font-size:0.78em;color:#5b9cf5;padding:6px;text-align:center}
+  #status{font-size:0.78em;color:#888;background:#0d0d1a;border-radius:6px;padding:8px;min-height:18px;word-break:break-all}
+  #status .warn{color:#f0c040}#status .ok{color:#4caf50}#status .err{color:#5b9cf5}
+  #preview-area{flex:1;display:flex;background:#0d0d1a;background-image:linear-gradient(45deg,#111 25%,transparent 25%),linear-gradient(-45deg,#111 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#111 75%),linear-gradient(-45deg,transparent 75%,#111 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0px;overflow:auto;position:relative}
+  canvas{margin:auto;box-shadow:0 0 40px rgba(91,156,245,0.3);border-radius:4px;cursor:grab;max-width:100%;max-height:90vh}
+  canvas:active,canvas.dragging{cursor:grabbing}
+  @media(max-width:768px){body{flex-direction:column}#panel{width:100%;min-width:auto;max-height:42vh}#preview-area{height:58vh}}
+
+  #userBar{display:flex;align-items:center;justify-content:space-between;padding:4px 0;gap:6px}
+  #userBar .user-info{font-size:0.82em;color:#5b9cf5}
+  #userBar .btn-sm{padding:4px 10px;border-radius:4px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.75em;cursor:pointer;white-space:nowrap}
+  #userBar .btn-sm:hover{border-color:#5b9cf5}
+  #whitelistTip{display:none;background:#402020;border:1px solid #603030;border-radius:6px;padding:8px 10px;font-size:0.78em;color:#f06060;text-align:center;margin-bottom:4px}
+</style>
+
+<script src="tp-boot.js"></script>
+</head>
+<body>
+
+<div id="panel">
+  <h1>🖌️ Transport Paint</h1>
+<div id="userBar"><span class="user-info">初始化中...</span></div>
+<div id="whitelistTip">您的账号尚未被加入白名单，请联系管理员。</div>
+<script>
+(function(){
+  if (window.self !== window.top) {
+    var ub = document.getElementById('userBar');
+    var wt = document.getElementById('whitelistTip');
+    if (ub) ub.style.display = 'none';
+    if (wt) wt.style.display = 'none';
+  }
+})();
+</script>
+
+
+  <div class="section"><h3>📋 模板</h3><select id="templateSelect"><option value="">加载中...</option></select>
+    <select id="variantSelect" style="margin-top:6px;display:none"><option value="">—</option></select>
+  </div>
+
+  <div class="section"><h3>👁 视图</h3>
+    <div class="view-tabs" id="viewTabs">
+      <button class="view-tab active" data-view="left">⬅ 左侧</button>
+      <button class="view-tab" data-view="right">➡ 右侧</button>
+      <button class="view-tab" data-view="front">⬆ 前脸</button>
+      <button class="view-tab" data-view="back">⬇ 尾部</button>
+    </div>
+    <div class="range-row" style="margin-top:6px">
+      <button class="secondary" onclick="zoomViewStep(-1)" title="缩小视图" style="flex:0 0 auto;width:auto;padding:4px 9px;font-size:0.75em">−</button>
+      <span id="viewZoomLabel" title="当前视图缩放；「适应窗口」= 自动缩放到刚好显示整幅画布" style="flex:1;text-align:center;font-size:0.75em;color:#5b9cf5;min-width:56px">适应窗口</span>
+      <button class="secondary" onclick="zoomViewStep(1)" title="放大视图" style="flex:0 0 auto;width:auto;padding:4px 9px;font-size:0.75em">+</button>
+      <button class="secondary" onclick="zoomViewFit()" title="恢复自动缩放（显示整幅画布）" style="flex:0 0 auto;width:auto;padding:4px 9px;font-size:0.75em">适应</button>
+    </div>
+    <div style="font-size:0.7em;color:#889;margin-top:2px">视图导航：<b>Alt+滚轮</b> 缩放（以光标为中心）· <b>Alt+拖动</b> 移动画布 · 触屏双指捏合；放大后编辑操作照常</div>
+  </div>
+
+  <div class="section"><h3>🎨 涂装</h3>
+    <div id="uploadArea">
+      <div class="mirror-ctrl" id="mirrorCtrl" style="display:none"><input type="checkbox" id="mirrorCheck" checked><span>🔗 左右镜像</span></div>
+      <input type="file" id="liveryUpload" accept="image/*">
+      <div class="upload-note" id="uploadNote" style="display:none"></div>
+    </div>
+    <div class="color-row" style="margin-top:8px"><label>🖌 底色:</label><input type="color" id="liveryBackdropEl" value="#ffffff" title="涂装未覆盖到的车身区域底色（默认白，避免透明发黑）"></div>
+    <button class="secondary" id="autoFitBtn" title="按当前视图车身蒙版自动计算缩放/偏移，使涂装恰好盖满车身">📐 自动适配车身</button>
+    <div class="toggle-row" style="margin-top:4px"><label style="display:flex;align-items:center;gap:4px;font-size:0.75em;color:#aaa"><input type="checkbox" id="autoFitOnUpload" checked> 上传后自动适配车身</label></div>
+  </div>
+
+  <div class="section"><h3>🔧 变换</h3>
+    <div class="toggle-row" style="margin-bottom:6px">
+      <button id="undoBtn" onclick="undo()" title="撤销（Ctrl-Z）" style="opacity:0.5">↩ 撤销</button>
+      <button id="redoBtn" onclick="redo()" title="重做（Ctrl-Y）" style="opacity:0.5">↪ 重做</button>
+      <span id="undoInfo" style="font-size:0.72em;color:#889"></span>
+    </div>
+    <label>缩放 (<span id="scaleVal">100</span>%)</label><input type="range" id="scaleSlider" min="10" max="400" value="100" step="1">
+    <label>水平偏移 (<span id="offsetXVal">0</span>px)</label><input type="range" id="offsetXSlider" min="-10000" max="10000" value="0" step="1">
+    <label>垂直偏移 (<span id="offsetYVal">0</span>px)</label><input type="range" id="offsetYSlider" min="-10000" max="10000" value="0" step="1">
+    <label>旋转 (<span id="rotateVal">0</span>°)</label><input type="range" id="rotateSlider" min="-180" max="180" value="0" step="1">
+    <div class="toggle-row">
+      <button id="flipHBtn" onclick="toggleFlipH()">↔ 水平翻转: 关</button>
+      <button id="flipVBtn" onclick="toggleFlipV()">↕ 垂直翻转: 关</button>
+    </div>
+  </div>
+
+  <div class="section"><h3>🛞 部件</h3>
+    <div data-ptype="fronts"><label data-type-label="fronts">🚌 车头</label><select id="frontSelect"><option value="">—</option></select>
+    <div id="frontModeRow" class="mode-row" style="display:none"><label>上色:</label><select id="frontFillMode"><option value="solid">纯色</option><option value="livery">涂装</option></select></div>
+    <div id="frontColorRow" class="color-row" style="display:none"><label>🎨 颜色:</label><input type="color" id="frontColor" value="#ffffff"></div></div>
+    <div data-ptype="backs"><label data-type-label="backs">🚌 车尾</label><select id="backSelect"><option value="">—</option></select>
+    <div id="backModeRow" class="mode-row" style="display:none"><label>上色:</label><select id="backFillMode"><option value="solid">纯色</option><option value="livery">涂装</option></select></div>
+    <div id="backColorRow" class="color-row" style="display:none"><label>🎨 颜色:</label><input type="color" id="backColor" value="#ffffff"></div></div>
+    <div data-ptype="doors"><label data-type-label="doors">🚪 车门</label><select id="doorSelect"><option value="">—</option></select></div>
+    <div data-ptype="wheels"><label data-type-label="wheels">🚌 前轮</label><select id="frontWheelSelect"><option value="">—</option></select>
+    <label>🚌 后轮</label><select id="rearWheelSelect"><option value="">—</option></select></div>
+    <div data-ptype="roof"><label data-type-label="roof">🏗️ 车顶设备</label><select id="roofSelect"><option value="">—</option></select>
+    <div id="roofModeRow" class="mode-row" style="display:none"><label>上色:</label><select id="roofFillMode"><option value="solid">纯色</option><option value="livery">涂装</option></select></div>
+    <div id="roofColorRow" class="color-row" style="display:none"><label>🎨 颜色:</label><input type="color" id="roofColor" value="#ffffff"></div></div>
+    <div data-ptype="mirrors"><label data-type-label="mirrors">🪞 后视镜</label><select id="mirrorSelect"><option value="">—</option></select>
+    <div id="mirrorModeRow" class="mode-row" style="display:none"><label>上色:</label><select id="mirrorFillMode"><option value="solid">纯色</option><option value="livery">涂装</option></select></div>
+    <div id="mirrorColorRow" class="color-row" style="display:none"><label>🎨 颜色:</label><input type="color" id="mirrorColor" value="#ffffff"></div></div>
+    <div id="customParts"></div>
+  </div>
+
+  <div class="section"><h3>🏷 贴花</h3>
+    <input type="file" id="decalUpload" accept="image/*" multiple>
+    <label style="display:flex;align-items:center;gap:4px;font-size:0.75em;color:#aaa;margin-top:4px"><input type="checkbox" id="decalRemoveWhite"> 上传时去白底</label>
+    <div class="upload-note" id="decalHint" style="display:block">上传多张 PNG，或点「🔤 添加文字」插入文本框；画布上点选 → 拖动移动 / 四角缩放 / 顶部旋转柄旋转，Delete 删除选中；勾选「上传时去白底」可自动去除白色背景</div>
+    <button class="secondary" onclick="addTextDecal()" title="插入可编辑文字（选中后可在下方修改内容/字体/字号/颜色/对齐）">🔤 添加文字</button>
+    <div id="decalList"></div>
+    <div id="decalTools" style="display:none;margin-top:6px">
+      <label>透明度 (<span id="decalOpacityVal">100</span>%)</label>
+      <input type="range" id="decalOpacitySlider" min="5" max="100" value="100" step="1">
+      <div class="toggle-row">
+        <button class="secondary" onclick="decalLayerMove(-1)">⬆ 上移</button>
+        <button class="secondary" onclick="decalLayerMove(1)">⬇ 下移</button>
+        <button class="secondary" onclick="decalLayerMoveTo(0)">⬅ 置底</button>
+        <button class="secondary" onclick="decalLayerMoveTo(9999)">➡ 置顶</button>
+      </div>
+      <div id="decalNumTools" style="display:none;margin-top:6px;border-top:1px solid #0f3460;padding-top:6px">
+        <div class="range-row" style="margin-top:2px">
+          <label style="flex:0 0 auto;margin:0;min-width:34px">位置</label>
+          <input type="number" id="decalNumX" step="1" title="中心 X（画布像素）" style="flex:1;min-width:0;padding:4px 6px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.78em">
+          <input type="number" id="decalNumY" step="1" title="中心 Y（画布像素）" style="flex:1;min-width:0;padding:4px 6px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.78em">
+        </div>
+        <div class="range-row" style="margin-top:4px">
+          <label style="flex:0 0 auto;margin:0;min-width:34px">尺寸</label>
+          <input type="number" id="decalNumW" step="1" min="1" title="显示宽度（像素）" style="flex:1;min-width:0;padding:4px 6px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.78em">
+          <input type="number" id="decalNumH" step="1" min="1" title="显示高度（像素）" style="flex:1;min-width:0;padding:4px 6px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.78em">
+        </div>
+        <div class="range-row" style="margin-top:4px">
+          <label style="flex:0 0 auto;margin:0;min-width:34px">旋转</label>
+          <input type="number" id="decalNumRot" step="1" title="旋转角度（°）" style="flex:1;min-width:0;padding:4px 6px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.78em">
+          <span style="font-size:0.7em;color:#889;flex:0 0 auto">°</span>
+        </div>
+      </div>
+      <div id="decalTextTools" style="display:none;margin-top:6px;border-top:1px solid #0f3460;padding-top:6px">
+        <label>✏️ 文字内容</label>
+        <input type="text" id="decalTextInput" placeholder="输入文字">
+        <div class="range-row" style="margin-top:4px">
+          <label style="flex:0 0 auto;margin:0;min-width:34px">字体</label>
+          <input type="text" id="decalFontSel" style="flex:1;padding:4px 6px;font-size:0.78em;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0" title="可直接输入任意本机已安装字体名（如 STXingkai / DIN），回车生效">
+        </div>
+        <div style="margin-top:4px">
+          <button class="secondary" id="loadLocalFontsBtn" title="后台探测本机已安装的常用字体，在下方列表中点击应用（无需授权，所有浏览器可用）；也可直接手动输入字体名" style="width:100%;margin:0;padding:4px 8px;font-size:0.75em">🔍 检测本机可用字体</button>
+          <div id="fontListPanel" style="display:none;max-height:140px;overflow-y:auto;margin-top:4px;border:1px solid #0f3460;border-radius:6px;padding:2px"></div>
+        </div>
+        <div class="range-row" style="margin-top:4px">
+          <label style="flex:0 0 auto;margin:0;min-width:34px">字号</label>
+          <input type="number" id="decalFontSize" min="8" max="400" value="32" style="flex:1;padding:4px 6px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.8em">
+        </div>
+        <div class="toggle-row" style="margin-top:4px">
+          <button class="secondary" id="decalFontBold" onclick="toggleDecalFont('bold')">B 粗体</button>
+          <button class="secondary" id="decalFontItalic" onclick="toggleDecalFont('italic')">I 斜体</button>
+        </div>
+        <div class="color-row" style="margin-top:4px"><label>🎨 颜色:</label><input type="color" id="decalTextColor" value="#000000"></div>
+        <div class="range-row" style="margin-top:4px">
+          <label style="flex:0 0 auto;margin:0;min-width:34px">对齐</label>
+          <select id="decalTextAlign" style="flex:1;padding:4px 6px;font-size:0.78em"><option value="center">居中</option><option value="left">左对齐</option><option value="right">右对齐</option></select>
+        </div>
+      </div>
+      <div id="decalMultiTools" style="display:none;margin-top:6px;border-top:1px solid #f0c040;padding-top:6px">
+        <label>⚡ 批量（<span id="decalMultiCount">0</span> 个）</label>
+        <label>透明度</label>
+        <input type="range" id="decalMultiOpacity" min="5" max="100" value="100" step="1">
+        <div class="toggle-row" style="margin-top:4px">
+          <button class="secondary" onclick="batchAlign('left')">⬅ 左</button>
+          <button class="secondary" onclick="batchAlign('centerH')">↔ 水平中</button>
+          <button class="secondary" onclick="batchAlign('right')">➡ 右</button>
+        </div>
+        <div class="toggle-row" style="margin-top:4px">
+          <button class="secondary" onclick="batchAlign('top')">⬆ 上</button>
+          <button class="secondary" onclick="batchAlign('centerV')">↕ 垂直中</button>
+          <button class="secondary" onclick="batchAlign('bottom')">⬇ 下</button>
+        </div>
+        <button class="secondary" style="color:#f06060;border-color:#603030" onclick="deleteSelectedDecals()">🗑 批量删除选中</button>
+      </div>
+    </div>
+    <button class="secondary" onclick="deleteSelectedDecal()">🗑 删除选中贴花</button>
+  </div>
+
+  <div class="section"><h3>💾 操作</h3>
+    <label>导出尺寸</label>
+    <select id="exportScaleSelect">
+      <option value="1">原始分辨率</option>
+      <option value="0.5">0.5x（缩小一半）</option>
+      <option value="0.25">0.25x（缩小四分之一）</option>
+    </select>
+    <button onclick="downloadResult()">📥 下载 PNG</button>
+    <button onclick="saveLocalDesign()" title="保存到浏览器本地（不占服务器空间）">💾 保存设计</button>
+    <button class="secondary" id="saveServerBtn" style="display:none" onclick="saveDesign()" title="保存到服务器设计库（需管理员在设置中开启）">☁️ 存到服务器</button>
+    <button class="secondary" onclick="tpNav('my-designs')">📂 我的设计</button>
+    <button class="secondary" id="restoreSessionBtn" style="display:none" onclick="restoreSession()">↩ 恢复上次设计</button>
+    <button class="secondary" onclick="resetTransform()">🔄 重置变换</button>
+  </div>
+
+  <div id="status">初始化中...</div>
+</div>
+
+<div id="preview-area">
+  <canvas id="previewCanvas"></canvas>
+</div>
+
+<script>
+
+
+
+
+// ============================================================
+//  Transport Paint v7.4 — 每个视图独立Canvas尺寸
+// ============================================================
+
+const canvas=document.getElementById('previewCanvas');
+// [TP] ctx 用 let：负图层部件绘制时临时切换到离屏画布做蒙版裁剪
+let ctx=canvas.getContext('2d');
+const templateSelect=document.getElementById('templateSelect'),liveryUpload=document.getElementById('liveryUpload');
+const liveryBackdropEl=document.getElementById('liveryBackdropEl');
+const autoFitOnUpload=document.getElementById('autoFitOnUpload');
+const uploadNote=document.getElementById('uploadNote'),mirrorCtrl=document.getElementById('mirrorCtrl'),mirrorCheck=document.getElementById('mirrorCheck');
+const scaleSlider=document.getElementById('scaleSlider'),offsetXSlider=document.getElementById('offsetXSlider'),offsetYSlider=document.getElementById('offsetYSlider'),rotateSlider=document.getElementById('rotateSlider');
+const flipHBtn=document.getElementById('flipHBtn'),flipVBtn=document.getElementById('flipVBtn');
+const frontWheelSelect=document.getElementById('frontWheelSelect'),rearWheelSelect=document.getElementById('rearWheelSelect');
+const roofSelect=document.getElementById('roofSelect'),mirrorSelect=document.getElementById('mirrorSelect');
+const frontSelect=document.getElementById('frontSelect'),backSelect=document.getElementById('backSelect'),doorSelect=document.getElementById('doorSelect');
+const roofColorEl=document.getElementById('roofColor'),mirrorColorEl=document.getElementById('mirrorColor'),roofColorRow=document.getElementById('roofColorRow'),mirrorColorRow=document.getElementById('mirrorColorRow');
+const frontColorEl=document.getElementById('frontColor'),backColorEl=document.getElementById('backColor'),frontColorRow=document.getElementById('frontColorRow'),backColorRow=document.getElementById('backColorRow');
+const frontFillMode=document.getElementById('frontFillMode'),backFillMode=document.getElementById('backFillMode'),roofFillMode=document.getElementById('roofFillMode'),mirrorFillMode=document.getElementById('mirrorFillMode');
+const frontModeRow=document.getElementById('frontModeRow'),backModeRow=document.getElementById('backModeRow'),roofModeRow=document.getElementById('roofModeRow'),mirrorModeRow=document.getElementById('mirrorModeRow');
+const decalUpload=document.getElementById('decalUpload');
+const decalRemoveWhite=document.getElementById('decalRemoveWhite');
+const decalOpacitySlider=document.getElementById('decalOpacitySlider'),decalOpacityVal=document.getElementById('decalOpacityVal'),decalTools=document.getElementById('decalTools');
+const statusEl=document.getElementById('status');
+const exportScaleSelect=document.getElementById('exportScaleSelect');
+const variantSelect=document.getElementById('variantSelect');
+
+let templateGroups=[],currentGroup=null,currentVariant=null;
+let currentView='left',leftRightLinked=true;
+let viewsAvailable=new Set();
+let maskImgs={},detailImgs={},liveryImgs={};
+
+let partsConfig=null,partsOriginal={},partsColorized={},partsMissing=new Set();
+// [PERF] 已加载部件资源的模板 folder（selectVariant 同 folder 切换跳过重载；切换组时重置）
+let loadedPartsFolder=null;
+let calibConfig=null,sharedImgs={},sharedColorized={};
+let globalParts=null;
+let groupParts={fronts:[],backs:[]};
+// [TP] 部件类型注册表（shared_parts/types.json）：按「交通工具类别」分组（bus/airplane/...），
+// 名称/色号可配置；色号冲突只在同类别内校验，不同交通工具可用各自的色号。
+// partTypes 始终为「当前模板组类别」下的类型列表；typeCategories 为全部类别。
+let partTypes=[];
+let typeCategories=[];
+// [TP] 素材级三段拉伸注册表：素材文件路径 -> {left,right,mode}（素材固有属性，优先于锚点 stretch）
+let roofStretchReg={};
+function stretchFor(file,a){
+  const rs=file&&roofStretchReg[file];
+  if(rs&&(rs.left||rs.right))return rs;
+  return (a&&a.stretch&&(a.stretch.left||a.stretch.right))?a.stretch:null;
+}
+let partTypesLoaded=false;
+function typeDefOf(id){
+  if(!id)return null;
+  const t=String(id).toLowerCase();
+  return partTypes.find(x=>String(x.id).toLowerCase()===t)||null;
+}
+// 当前模板组的交通工具类别（缺省 'bus'）
+function currentVehicle(){return (currentGroup&&currentGroup.vehicle)||'bus'}
+// 内置 6 类（有专门渲染逻辑）；自定义类型走通用「共享小图+锚点」渲染
+const BUILTIN_PART_TYPES=['wheels','mirrors','roof','fronts','backs','doors'];
+function isCustomPartType(id){return !!typeDefOf(id)&&BUILTIN_PART_TYPES.indexOf(String(id).toLowerCase())===-1}
+// [TP] 部件图层顺序：模板组/版本可用 layerOrder 覆盖注册表默认 layer（数字越小越先画=越靠底）
+function layerOf(typeId){
+  const t=String(typeId||'').toLowerCase();
+  if(currentVariant&&currentVariant.layerOrder&&currentVariant.layerOrder[t]!==undefined)return currentVariant.layerOrder[t];
+  if(currentGroup&&currentGroup.layerOrder&&currentGroup.layerOrder[t]!==undefined)return currentGroup.layerOrder[t];
+  const td=typeDefOf(t);
+  return (td&&td.layer!==undefined)?td.layer:6;
+}
+// 默认注册表（types.json 加载失败时兜底，bus 类别）
+const DEFAULT_CATEGORIES=[
+  {id:'bus',name:'公交',types:[
+    {id:'wheels',name:'车轮',color:'#FF0000',colorable:false,kind:'wheel',layer:3},
+    {id:'mirrors',name:'后视镜',color:'#0000FF',colorable:true,kind:'mirror',layer:8},
+    {id:'roof',name:'车顶设备',color:'#FFFF00',colorable:true,kind:'roof',layer:7},
+    {id:'fronts',name:'车头',color:'#FF00FF',colorable:true,kind:'front',layer:4},
+    {id:'backs',name:'车尾',color:'#00FFFF',colorable:true,kind:'back',layer:5},
+    {id:'doors',name:'车门',color:'#800080',colorable:false,kind:'door',layer:5.5}
+  ]}
+];
+async function loadTypes(){
+  // [PERF] types.json 与 roof-stretch.json 互不依赖，并行拉取（省一个串行 RTT）
+  const [d,rr]=await Promise.all([
+    fetch('/fickit/transportpaint/shared_parts/types.json').then(r=>r.ok?r.json():null).catch(()=>null),
+    fetch('/fickit/transportpaint/shared_parts/roof-stretch.json').then(r=>r.ok?r.json():null).catch(()=>null)
+  ]);
+  if(d&&Array.isArray(d.categories)&&d.categories.length){
+    typeCategories=d.categories;
+  }else if(d&&Array.isArray(d.types)&&d.types.length){
+    typeCategories=[{id:'bus',name:'公交',types:d.types}]; // 旧格式兼容
+  }else{typeCategories=DEFAULT_CATEGORIES}
+  // [TP] 素材级三段拉伸注册表（shared_parts/roof-stretch.json）：素材固有属性，优先于锚点 stretch
+  roofStretchReg=(rr&&typeof rr==='object')?rr:{};
+  applyVehicleTypes();
+  partTypesLoaded=true;
+}
+// 按当前模板组类别切换类型列表
+function applyVehicleTypes(){
+  const v=currentVehicle();
+  const c=typeCategories.find(x=>x.id===v);
+  partTypes=(c&&Array.isArray(c.types))?c.types:[];
+}
+let autoMasks=new Map();
+let autoKnocks=new Map();
+let autoPairs=new Map();
+let doorWarnMsg=null;
+let roofWarnMsg=null;
+// [TP] 视图素材加载失败集合（selectVariant 填充，buildStatus 展示，切变体时重置）
+let viewLoadErrors=[];
+// 涂装白判定阈值：R/G/B 均不低于此值视为「可涂装白色」。
+// getAutoMask（蒙版抠图）/ getKnockedDetail（detail 挖空）/ colorizePart（部件上色）三处共用，保持一致。
+const PAINT_WHITE_RGB=225;
+// 涂装层底色：有涂装时先在涂装层铺底，涂装图未覆盖到的蒙版（车身）区域显示该底色，
+// 而不是 canvas 透明（深色预览背景下透出背景色，观感"发黑"）。默认白色，可在涂装区
+// 「底色」颜色选择器修改（运行时状态，纳入撤销快照）。
+let liveryBackdrop='#ffffff';
+
+// ================= [PERF] 逐像素扫描 Web Worker =================
+// 大画布（数千万像素，A380 级 16384×4270≈7000 万像素）的逐像素扫描
+// （蒙版抠图 getAutoMask / 挖空 getKnockedDetail / 蒙版+挖空一次扫描 getAutoMaskPair /
+// 涂装去透明 fillTransparentWithWhite / 贴花去白底 removeWhiteBg）默认交给 Web Worker 执行，
+// 主线程保持响应。
+// 完整降级：无 Worker / 无 createImageBitmap / Worker 报错 / 超时 → 自动回退到
+// 主线程同步扫描（原逻辑不变），两种路径逐像素结果完全一致。
+// Worker 源：一个自包含函数，序列化后经 Blob URL 创建。__PAINT_WHITE_RGB__ 占位符在
+// 序列化时注入当前阈值常量，保证 Worker 与主线程判定一致。
+function maskWorkerMain(){
+  var PAINT_WHITE_RGB=__PAINT_WHITE_RGB__;
+  self.onmessage=function(e){
+    var m=e.data,id=m.id,w=m.w,h=m.h;
+    try{
+      var d;
+      if(m.bitmap){
+        // 首选：主线程把 ImageBitmap 转移给 Worker，Worker 内 OffscreenCanvas 解码像素
+        var oc=new OffscreenCanvas(w,h);
+        var ox=oc.getContext('2d');
+        ox.drawImage(m.bitmap,0,0);
+        d=ox.getImageData(0,0,w,h).data;
+      }else if(m.buf){
+        // 兜底输入：直接给原始 RGBA 缓冲（无 OffscreenCanvas 环境也照常工作）
+        d=new Uint8ClampedArray(m.buf);
+      }else{throw new Error('no source');}
+      var n=d.length;
+      var out=(m.type==='pair')?[new Uint8ClampedArray(n),new Uint8ClampedArray(n)]:[new Uint8ClampedArray(n)];
+      // [PERF] removewhite 模式统计 kept（不透明非白像素数）/total（总像素数），
+      // 供主线程「保留像素占比过低则回退原图」的容错决策（与主线程实现逐字节一致）
+      var kept=0,total=0;
+      for(var i=0;i<n;i+=4){
+        var a=d[i+3];
+        var isW=(m.type==='fillwhite')?(a<255):(a>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB);
+        if(m.type==='pair'){
+          // mask：白色→不透明，其余→透明；knocked：白色→透明，其余保持
+          out[0][i]=d[i];out[0][i+1]=d[i+1];out[0][i+2]=d[i+2];out[0][i+3]=isW?255:0;
+          out[1][i]=d[i];out[1][i+1]=d[i+1];out[1][i+2]=d[i+2];out[1][i+3]=isW?0:a;
+        }else if(m.type==='knock'){
+          out[0][i]=d[i];out[0][i+1]=d[i+1];out[0][i+2]=d[i+2];out[0][i+3]=isW?0:a;
+        }else if(m.type==='removewhite'){
+          // 贴花去白底：白色像素→透明，其余保持；统计 kept/total
+          out[0][i]=d[i];out[0][i+1]=d[i+1];out[0][i+2]=d[i+2];out[0][i+3]=isW?0:a;
+          total++;
+          if(!isW&&a>0)kept++;
+        }else if(m.type==='fillwhite'){
+          // 涂装去透明：alpha<255 的像素整体填不透明白，其余像素原样
+          out[0][i]=isW?255:d[i];out[0][i+1]=isW?255:d[i+1];out[0][i+2]=isW?255:d[i+2];out[0][i+3]=255;
+        }else{ // mask
+          out[0][i]=d[i];out[0][i+1]=d[i+1];out[0][i+2]=d[i+2];out[0][i+3]=isW?255:0;
+        }
+      }
+      var msg={id:id,ok:true,type:m.type};
+      if(m.type==='pair'){
+        msg.mask=out[0].buffer;msg.knocked=out[1].buffer;
+        self.postMessage(msg,[out[0].buffer,out[1].buffer]);
+      }else{
+        msg.data=out[0].buffer;
+        if(m.type==='removewhite'){msg.kept=kept;msg.total=total;}
+        self.postMessage(msg,[out[0].buffer]);
+      }
+    }catch(err){self.postMessage({id:id,ok:false,error:String((err&&err.message)||err)});}
+  };
+}
+const MASK_WORKER_SRC=('('+maskWorkerMain.toString()+')()').replace('__PAINT_WHITE_RGB__',String(PAINT_WHITE_RGB));
+let maskWorker=null,maskWorkerBroken=false;
+const maskWorkerTasks=new Map();
+let maskWorkerSeq=0;
+const MASK_WORKER_TIMEOUT_MS=30000;
+function getMaskWorker(){
+  if(maskWorkerBroken)return null;
+  if(maskWorker)return maskWorker;
+  try{
+    if(typeof Worker==='undefined'||typeof createImageBitmap!=='function'){maskWorkerBroken=true;return null}
+    const url=URL.createObjectURL(new Blob([MASK_WORKER_SRC],{type:'application/javascript'}));
+    const w=new Worker(url);
+    w.onmessage=(e)=>{
+      const t=maskWorkerTasks.get(e.data&&e.data.id);
+      if(!t)return;
+      maskWorkerTasks.delete(e.data.id);
+      t.resolve(e.data);
+    };
+    w.onerror=()=>{
+      // Worker 崩溃：标记不可用并唤醒所有等待者（各自回退主线程扫描）
+      maskWorkerBroken=true;
+      if(maskWorker){try{maskWorker.terminate()}catch(e2){}maskWorker=null}
+      const tasks=maskWorkerTasks;
+      maskWorkerTasks.clear();
+      tasks.forEach(t=>t.resolve(null));
+    };
+    maskWorker=w;
+    return w;
+  }catch(e){maskWorkerBroken=true;return null}
+}
+// 把逐像素扫描交给 Worker；返回 {ok,type,mask?,knocked?,data?}，不可用/失败/超时返回 null
+function runMaskScan(type,src){
+  const w=getMaskWorker();
+  if(!w)return Promise.resolve(null);
+  return new Promise(resolve=>{
+    const id=++maskWorkerSeq;
+    const timer=setTimeout(()=>{if(maskWorkerTasks.delete(id))resolve(null)},MASK_WORKER_TIMEOUT_MS);
+    maskWorkerTasks.set(id,{resolve:(r)=>{clearTimeout(timer);resolve(r)}});
+    try{
+      createImageBitmap(src).then(bmp=>{
+        try{w.postMessage({id:id,type:type,w:src.width,h:src.height,bitmap:bmp},[bmp])}
+        catch(e2){if(maskWorkerTasks.delete(id))resolve(null)}
+      }).catch(()=>{if(maskWorkerTasks.delete(id))resolve(null)});
+    }catch(e){if(maskWorkerTasks.delete(id))resolve(null)}
+  });
+}
+// Worker 返回的缓冲 → 真实 canvas（drawImage/width/height 全兼容）
+function bufferToCanvas(buf,w,h){
+  if(!buf)return null;
+  try{
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf),w,h),0,0);
+    return c;
+  }catch(e){return null}
+}
+async function scanToCanvas(type,src){
+  const r=await runMaskScan(type,src);
+  if(r&&r.ok){
+    if(type==='pair'){
+      const mask=bufferToCanvas(r.mask,src.width,src.height);
+      const knocked=bufferToCanvas(r.knocked,src.width,src.height);
+      if(mask&&knocked)return{mask,knocked};
+    }else{
+      const c=bufferToCanvas(r.data,src.width,src.height);
+      if(c)return c;
+    }
+  }
+  return null;
+}
+// [PERF] 贴花去白底专用扫描：Worker 返回 {canvas,kept,total}（kept/total 供主线程
+// 「保留像素占比过低则回退原图」容错决策），Worker 不可用/失败时返回 null（调用方走主线程回退）
+async function scanRemoveWhite(src){
+  const r=await runMaskScan('removewhite',src);
+  if(r&&r.ok){
+    const c=bufferToCanvas(r.data,src.width,src.height);
+    if(c)return{canvas:c,kept:r.kept,total:r.total};
+  }
+  return null;
+}
+// 部件上色模式（纯色/涂装）——运行时状态，不持久化
+let partFillMode={roof:'solid',front:'solid',back:'solid',mirror:'solid'};
+let liveryLayerCanvas=null,liveryAvailable=false;
+let partWhiteMasks=new Map();
+let partKnocked=new Map();
+// [PERF] persistent offscreen canvases: avoid per-frame createElement + big canvas alloc
+let offLivery=null,offDecal=null,offMerged=null,offFrame=null;
+function ensureSize(cv,W,H){if(!cv){cv=document.createElement('canvas')}if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}return cv}
+// [PERF] 超大模板预览降采样：max(W,H) 超过 PREVIEW_SCALE_THRESHOLD 时，交互预览以
+// PREVIEW_SCALE 分辨率合成全部图层（像素量约为全分辨率的 S²），最后一次性放大回全分辨率主画布，
+// 大幅降低大画布（A380 级 16384×4270≈7000 万像素）拖拽/滑块的 GPU 填充量与离屏画布内存。
+// 导出（downloadResult 置 forceFullRes=true）与 <=12000 的普通模板始终走全分辨率路径，像素不变；
+// 画布坐标空间（贴花 x/y、变换、锚点、命中检测）始终是模板原生分辨率，不随预览缩放改变。
+const PREVIEW_SCALE_THRESHOLD=12000;
+const PREVIEW_SCALE=0.5;
+let forceFullRes=false;
+function previewScaleFor(W,H){
+  if(forceFullRes)return 1;
+  return Math.max(W,H)>PREVIEW_SCALE_THRESHOLD?PREVIEW_SCALE:1;
+}
+// [PERF] mergedMask (main mask + livery part masks union) cache: recompute only on state change
+let mergedCache={sig:'',canvas:null};
+// [PERF] decal layer cache + content version: recompute only when decals/mask/size change
+let decalCache={sig:'',canvas:null};
+let decalVersion=0;
+// [PERF] render re-entrancy guard + rAF frame coalescing (sliders/drag/wheel throttle)
+let renderBusy=false,followUp=null;
+let rafPending=false;
+function scheduleRender(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;render()})}
+// [PERF] warm auto-mask / knocked-detail caches right after livery upload: the heavy per-pixel
+// scan (tens of millions of px) runs here instead of blocking the first render frame
+function warmAutoCaches(){
+  const dr=resolveDetailOverride();
+  const d=(dr&&dr.img)||detailImgs[currentView];
+  if(!d)return;
+  const hasLivery=!!(liveryImgs[currentView]||(currentView==='right'&&leftRightLinked&&liveryImgs.left));
+  if(!maskImgs[currentView]&&!resolveMaskOverride()){
+    if(hasLivery)getAutoMaskPair(d).catch(()=>{})
+    else getAutoMask(d).catch(()=>{})
+  }else if(hasLivery){
+    getKnockedDetail(d).catch(()=>{})
+  }
+}
+// 贴花：按视图独立存储；decals 为当前视图列表；selectedDecal 当前选中；decalDrag 拖拽状态
+let decalsByView={left:[],right:[],front:[],back:[]};
+let decals=[],selectedDecal=null,decalDrag=null;
+// [TP] 多选批量：Shift+点击切换选中，selectedDecals 为选中集（selectedDecal 为最后点击的主选中）
+let selectedDecals=new Set();
+let selectedFrontWheel=null,selectedRearWheel=null,selectedRoof=null,selectedMirror=null;
+let selectedFront=null,selectedBack=null,selectedDoor=null;
+// [TP] 自定义类型（注册表新增）：选中款式 / 上色模式 / 颜色，按类型 id 存
+let selectedCustom={},customFillMode={},customColors={};
+let mirrorColor='#ffffff',roofColor='#ffffff',frontColor='#ffffff',backColor='#ffffff';
+
+let transforms={left:{scale:100,ox:0,oy:0,rot:0,fh:false,fv:false},right:{scale:100,ox:0,oy:0,rot:0,fh:false,fv:false},front:{scale:100,ox:0,oy:0,rot:0,fh:false,fv:false},back:{scale:100,ox:0,oy:0,rot:0,fh:false,fv:false}};
+function t(){return transforms[currentView]}
+
+// ---- [TP] 撤销/重做（Ctrl-Z / Ctrl-Y，最多 5 步）----
+let undoStack=[],redoStack=[];
+const UNDO_MAX=5;
+let customColorTimer=null;
+// [PERF] toDataURL 结果按 canvas 对象身份缓存：livery/贴花的 canvas 一旦生成便不再原地修改
+// （上传/编辑都会整体替换为新 canvas），同一对象多次 toDataURL 输出恒定。撤销/重做/保存/会话
+// 都反复调用 snapshotState——大涂装（如 8000×2100）PNG 编码单次可达数百 ms，缓存后每个
+// canvas 全程只编码一次，快照成本降为字符串引用复制（像素结果与逐次编码完全一致）。
+const dataUrlCache=new WeakMap();
+function cachedDataURL(el){
+  const s=dataUrlCache.get(el);
+  if(s!==undefined)return s;
+  let v=null;
+  try{v=el.toDataURL('image/png')}catch(e){v=null}
+  dataUrlCache.set(el,v);
+  return v;
+}
+// 贴花快照：img 可能是 HTMLImageElement 或 canvas（removeWhiteBg 返回 canvas）——Image 存 .src，canvas 存 .toDataURL
+function serializeDecals(dv){
+  const out={};
+  for(const v of Object.keys(dv)){
+    out[v]=(dv[v]||[]).map(d=>{
+      let src='';
+      if(d.img){
+        if(typeof d.img.toDataURL==='function')src=cachedDataURL(d.img);
+        else if(d.img.src)src=d.img.src;
+      }
+      // [TP] 文字贴花：序列化文字配置字段（恢复后仍可编辑）
+      const base={id:d.id,src,name:d.name,x:d.x,y:d.y,scale:d.scale,rotation:d.rotation,opacity:d.opacity,sx:d.sx||1,sy:d.sy||1};
+      if(d.text!=null)base.text=d.text,base.fontFamily=d.fontFamily,base.fontWeight=d.fontWeight,base.fontStyle=d.fontStyle,base.fontSize=d.fontSize,base.textColor=d.textColor,base.textAlign=d.textAlign;
+      return base;
+    });
+  }
+  return out;
+}
+function deserializeDecals(dv){
+  const out={left:[],right:[],front:[],back:[]};
+  for(const v of Object.keys(dv||{})){
+    out[v]=(dv[v]||[]).map(d=>{
+      const im=new Image();
+      if(d.src)im.src=d.src;
+      const dec={id:d.id,img:im,name:d.name,x:d.x,y:d.y,scale:d.scale,rotation:d.rotation,opacity:d.opacity,sx:d.sx||1,sy:d.sy||1};
+      if(d.text!=null)dec.text=d.text,dec.fontFamily=d.fontFamily,dec.fontWeight=d.fontWeight,dec.fontStyle=d.fontStyle,dec.fontSize=d.fontSize,dec.textColor=d.textColor,dec.textAlign=d.textAlign;
+      return dec;
+    });
+  }
+  return out;
+}
+function snapshotState(){
+  // liveryImgs 元素可能是 HTMLImageElement 或 canvas（fillTransparentWithWhite 返回 canvas）：
+  // Image 存 .src，canvas 存 .toDataURL（[PERF] 按对象身份缓存，见 cachedDataURL）
+  // [TP] 跳过全透明占位图，恢复/加载时自动重建，保持用户无感知且存储体积最小
+  const liv={};
+  for(const v of Object.keys(liveryImgs)){
+    const el=liveryImgs[v];
+    if(!el||isPlaceholder(el))continue;
+    if(typeof el.toDataURL==='function')liv[v]=cachedDataURL(el);
+    else if(el.src)liv[v]=el.src;
+  }
+  // [PERF] 手工深拷贝替代 JSON.parse(JSON.stringify(...))：liveryImgs/decalsByView 已是新建对象，
+  // 其余嵌套对象（selectedCustom/customColors/customFillMode/partFillMode/transforms 各视图）逐个复制；
+  // 避免对大段 dataURL 字符串做整树 JSON 往返（大涂装 + 多贴花时可省数十 ms/次快照）。
+  return {
+    liveryImgs:liv,
+    selectedFrontWheel,selectedRearWheel,selectedRoof,selectedMirror,selectedFront,selectedBack,selectedDoor,
+    selectedCustom:Object.assign({},selectedCustom),
+    customColors:Object.assign({},customColors),
+    customFillMode:Object.assign({},customFillMode),
+    mirrorColor,roofColor,frontColor,backColor,
+    partFillMode:Object.assign({},partFillMode),
+    liveryBackdrop,
+    decalsByView:serializeDecals(decalsByView),
+    transforms:{left:Object.assign({},transforms.left),right:Object.assign({},transforms.right),front:Object.assign({},transforms.front),back:Object.assign({},transforms.back)}
+  };
+}
+function restoreState(s){
+  // liveryImgs 从 src 重建 Image
+  liveryImgs={};
+  for(const v of Object.keys(s.liveryImgs||{})){
+    const src=s.liveryImgs[v];
+    if(src){const im=new Image();im.src=assetUrl(src);liveryImgs[v]=im}
+  }
+  // [TP] 为缺失视图补全透明占位图，保证后续功能可用
+  for(const vn of viewsAvailable){
+    if(liveryImgs[vn])continue;
+    const vp=currentVariant.views[vn];
+    const W=(vp&&vp.width)||currentVariant.width||800;
+    const H=(vp&&vp.height)||currentVariant.height||400;
+    liveryImgs[vn]=createTransparentPlaceholder(W,H);
+  }
+  selectedFrontWheel=s.selectedFrontWheel||null;selectedRearWheel=s.selectedRearWheel||null;
+  selectedRoof=s.selectedRoof||null;selectedMirror=s.selectedMirror||null;
+  selectedFront=s.selectedFront||null;selectedBack=s.selectedBack||null;selectedDoor=s.selectedDoor||null;
+  selectedCustom=s.selectedCustom||{};customColors=s.customColors||{};customFillMode=s.customFillMode||{};
+  mirrorColor=s.mirrorColor||'#ffffff';roofColor=s.roofColor||'#ffffff';frontColor=s.frontColor||'#ffffff';backColor=s.backColor||'#ffffff';
+  liveryBackdrop=s.liveryBackdrop||'#ffffff';
+  if(liveryBackdropEl)liveryBackdropEl.value=liveryBackdrop;
+  partFillMode=Object.assign({roof:'solid',front:'solid',back:'solid',mirror:'solid'},s.partFillMode||{});
+  decalsByView=deserializeDecals(s.decalsByView);
+  transforms=Object.assign({},s.transforms||{});
+  for(const v of ['left','right','front','back']){if(!transforms[v])transforms[v]={scale:100,ox:0,oy:0,rot:0,fh:false,fv:false}}
+  decals=decalsByView[currentView]||(decalsByView[currentView]=[]);
+  selectedDecal=null;decalDrag=null;decalVersion++;
+  mergedCache={sig:'',canvas:null};decalCache={sig:'',canvas:null};
+  // 仅同步下拉显示值（不重新计算——populatePartsSelects 会覆盖已恢复的 selected*）
+  frontSelect.value=selectedFront||'';backSelect.value=selectedBack||'';doorSelect.value=selectedDoor||'';
+  frontWheelSelect.value=selectedFrontWheel||'';rearWheelSelect.value=selectedRearWheel||'';
+  roofSelect.value=selectedRoof||'';mirrorSelect.value=selectedMirror||'';
+  updateFillModeUI&&updateFillModeUI();updateViewTabs&&updateViewTabs();updateUploadUI&&updateUploadUI();
+  if(typeof warmAutoCaches==='function')warmAutoCaches();
+}
+function pushUndo(){
+  const snap=snapshotState();
+  undoStack.push(snap);
+  if(undoStack.length>UNDO_MAX)undoStack.shift();
+  redoStack=[];
+  updateUndoUI();
+  sessionSave(snap); // [TP] 编辑即防抖写入会话，刷新可恢复
+}
+// 等待涂装/贴花图片（Image）加载完成——restoreState 从 dataURL 重建的 Image 是异步加载，立即 render 会画空白
+function waitImagesLoaded(){
+  const imgs=Object.values(liveryImgs).filter(Boolean);
+  for(const v of Object.keys(decalsByView||{})){
+    for(const d of (decalsByView[v]||[])){if(d&&d.img)imgs.push(d.img)}
+  }
+  return Promise.all(imgs.map(im=>{
+    if(im.complete&&im.naturalWidth>0)return Promise.resolve();
+    return new Promise(r=>{im.onload=()=>r();im.onerror=()=>r()});
+  }));
+}
+async function undo(){
+  if(!undoStack.length){setStatus('没有可撤销的操作','warn');updateUndoUI();return}
+  redoStack.push(snapshotState());
+  if(redoStack.length>UNDO_MAX)redoStack.shift();
+  restoreState(undoStack.pop());
+  setStatus('↩ 已撤销（可 Ctrl-Y 重做）','ok');updateUndoUI();
+  await waitImagesLoaded();
+  render();
+}
+async function redo(){
+  if(!redoStack.length){setStatus('没有可重做的操作','warn');updateUndoUI();return}
+  undoStack.push(snapshotState());
+  if(undoStack.length>UNDO_MAX)undoStack.shift();
+  restoreState(redoStack.pop());
+  setStatus('↪ 已重做','ok');updateUndoUI();
+  await waitImagesLoaded();
+  render();
+}
+// 撤销/重做按钮状态同步
+function updateUndoUI(){
+  const ub=document.getElementById('undoBtn'),rb=document.getElementById('redoBtn'),ui=document.getElementById('undoInfo');
+  if(ub){ub.style.opacity=undoStack.length?'1':'0.45';ub.disabled=!undoStack.length}
+  if(rb){rb.style.opacity=redoStack.length?'1':'0.45';rb.disabled=!redoStack.length}
+  if(ui)ui.textContent=undoStack.length?('可撤销 '+undoStack.length+' 步'+(redoStack.length?(' / 可重做 '+redoStack.length+' 步'):'')):'';
+}
+
+function setStatus(m,c){lastStatusHtml=null;statusEl.innerHTML=`<span class="${c||''}">${m}</span>`}
+// [PERF] buildStatus 脏检查：状态文本未变化时跳过 innerHTML 写入（拖拽/滑块帧 60fps 下减少 DOM 重写）
+let lastStatusHtml=null;
+function buildStatus(){
+  let h='';if(currentVariant)h+=`<span class="ok">✓ ${currentVariant.name} | ${vL(currentView)}</span><br>`;else h+='<span class="err">✗ 未加载模板</span><br>';
+  if(liveryImgs[currentView])h+=`<span class="ok">✓ ${vL(currentView)}涂装已加载</span><br>`;else h+=`<span class="warn">⚠ ${vL(currentView)}未上传涂装</span><br>`;
+  if(leftRightLinked&&liveryImgs.left)h+=`<span class="ok">✓ 左右镜像已同步</span><br>`;
+  if(partsMissing.size>0)h+=`<span class="warn">⚠ ${partsMissing.size} 个部件缺失</span><br>`;
+  if(viewLoadErrors.length>0)h+=`<span class="warn">⚠ 视图 ${viewLoadErrors.join('/')} 素材加载失败</span><br>`;
+  if(currentVariant){
+    if(doorWarnMsg)h+='<br><span class="warn">⚠ '+doorWarnMsg+'</span>';
+    if(roofWarnMsg)h+='<br><span class="warn">⚠ '+roofWarnMsg+'</span>';
+  }
+  if(h!==lastStatusHtml){lastStatusHtml=h;statusEl.innerHTML=h}
+}
+function vL(v){return{left:'左侧',right:'右侧',front:'前脸',back:'尾部'}[v]||v}
+function loadImage(src){return new Promise((r,rej)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>rej(new Error(src));i.src=src})}
+// 无 mask 模式：从 detail 的纯白色像素（r,g,b 均>=PAINT_WHITE_RGB 且 alpha>0）自动生成涂装蒙版，结果按源图缓存
+// [PERF] 扫描默认在 Web Worker 执行（主线程不冻结），失败自动回退主线程同步扫描；结果像素一致
+const autoMasksPending=new Map();
+async function getAutoMask(src){
+  if(!src)return null;
+  if(autoMasks.has(src))return autoMasks.get(src);
+  if(autoMasksPending.has(src))return autoMasksPending.get(src);
+  const p=(async()=>{
+    const wc=await scanToCanvas('mask',src);
+    if(wc){autoMasks.set(src,wc);return wc}
+    try{
+      const c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+      const cx=c.getContext('2d');cx.drawImage(src,0,0);
+      const id=cx.getImageData(0,0,c.width,c.height),d=id.data;
+      for(let i=0;i<d.length;i+=4){
+        if(d[i+3]>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB){d[i+3]=255}
+        else{d[i+3]=0}
+      }
+      cx.putImageData(id,0,0);
+      autoMasks.set(src,c); // 直接缓存 canvas（drawImage 可直接使用，省去 toDataURL/Image 解码）
+      return c;
+    }catch(e){return null}
+  })();
+  autoMasksPending.set(src,p);
+  try{return await p}finally{autoMasksPending.delete(src)}
+}
+// 无 mask 模式：把 detail 的纯白色像素（R/G/B 均>=PAINT_WHITE_RGB 且 alpha>0）挖空（置透明）。
+// detail 的白色像素就是涂装覆盖区（与 getAutoMask 同阈值），蒙版放行涂装后若不挖空，
+// 白色车身会把涂装完全盖住（表现为「涂装后仍是纯白」）。结果按源图缓存。
+const autoKnocksPending=new Map();
+async function getKnockedDetail(src){
+  if(!src)return null;
+  if(autoKnocks.has(src))return autoKnocks.get(src);
+  if(autoKnocksPending.has(src))return autoKnocksPending.get(src);
+  const p=(async()=>{
+    const wc=await scanToCanvas('knock',src);
+    if(wc){autoKnocks.set(src,wc);return wc}
+    try{
+      const c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+      const cx=c.getContext('2d');cx.drawImage(src,0,0);
+      const id=cx.getImageData(0,0,c.width,c.height),d=id.data;
+      for(let i=0;i<d.length;i+=4){
+        if(d[i+3]>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB){d[i+3]=0}
+      }
+      cx.putImageData(id,0,0);
+      autoKnocks.set(src,c);
+      return c;
+    }catch(e){return null}
+  })();
+  autoKnocksPending.set(src,p);
+  try{return await p}finally{autoKnocksPending.delete(src)}
+}
+// 一次扫描同时生成「涂装蒙版」与「挖空白像素的 detail」（Bug17 性能优化）：
+// 大图（数千万像素）只做一次 getImageData + 一次遍历 + 两次 putImageData，且直接返回 canvas，
+// 省去原实现每张图 toDataURL(PNG 编码)+Image 解码两遍大图开销（易卡崩/内存溢出）
+const autoPairsPending=new Map();
+async function getAutoMaskPair(src){
+  if(!src)return null;
+  if(autoPairs.has(src))return autoPairs.get(src);
+  if(autoPairsPending.has(src))return autoPairsPending.get(src);
+  const p=(async()=>{
+    const pr=await scanToCanvas('pair',src);
+    if(pr){autoPairs.set(src,pr);return pr}
+    try{
+      const mc=document.createElement('canvas');mc.width=src.width;mc.height=src.height;
+      const kc=document.createElement('canvas');kc.width=src.width;kc.height=src.height;
+      const mx=mc.getContext('2d'),kx=kc.getContext('2d');
+      mx.drawImage(src,0,0);kx.drawImage(src,0,0);
+      const mid=mx.getImageData(0,0,mc.width,mc.height),d=mid.data;
+      const kd=new Uint8ClampedArray(d.length);
+      for(let i=0;i<d.length;i+=4){
+        const a=d[i+3];
+        const isWhite=a>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB;
+        kd[i]=d[i];kd[i+1]=d[i+1];kd[i+2]=d[i+2];kd[i+3]=isWhite?0:a;
+        d[i+3]=isWhite?255:0;
+      }
+      mx.putImageData(mid,0,0);
+      kx.putImageData(new ImageData(kd,mc.width,mc.height),0,0);
+      const pair={mask:mc,knocked:kc};
+      autoPairs.set(src,pair);
+      return pair;
+    }catch(e){return null}
+  })();
+  autoPairsPending.set(src,p);
+  try{return await p}finally{autoPairsPending.delete(src)}
+}
+
+// 涂装去透明：alpha<255 的像素填成不透明白（画布合成语义），结果返回 canvas。
+// [PERF] 扫描默认在 Web Worker 执行，失败回退主线程同步扫描（像素一致）。
+async function fillTransparentWithWhite(si){
+  const wc=await scanToCanvas('fillwhite',si);
+  if(wc)return wc;
+  const o=document.createElement('canvas');o.width=si.width;o.height=si.height;const c=o.getContext('2d');c.drawImage(si,0,0);const d=c.getImageData(0,0,o.width,o.height).data;for(let i=0;i<d.length;i+=4){if(d[i+3]<255){d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=255}}c.putImageData(new ImageData(d,o.width,o.height),0,0);return o
+}
+
+async function colorizePart(si,hc){const rr=parseInt(hc.slice(1,3),16),gg=parseInt(hc.slice(3,5),16),bb=parseInt(hc.slice(5,7),16);const o=document.createElement('canvas');o.width=si.width;o.height=si.height;const c=o.getContext('2d');c.drawImage(si,0,0);const id=c.getImageData(0,0,o.width,o.height),d=id.data;for(let i=0;i<d.length;i+=4){if(d[i+3]>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB){d[i]=rr;d[i+1]=gg;d[i+2]=bb}}c.putImageData(id,0,0);return o}
+async function getColorizedPart(vfp,hc){const k=vfp+'|'+hc;if(partsColorized[k])return partsColorized[k];const orig=partsOriginal[vfp];if(!orig)return null;const colored=await colorizePart(orig,hc);partsColorized[k]=colored;return colored}
+function clearPartsState(){partsConfig=null;partsOriginal={};partsColorized={};partsMissing=new Set();calibConfig=null;sharedImgs={};sharedColorized={}}
+
+function createTransparentPlaceholder(W,H){
+  const c=document.createElement('canvas');c.width=W||1;c.height=H||1;c._isPlaceholder=true;return c
+}
+function isPlaceholder(img){return !!(img&&img._isPlaceholder)}
+function updateUploadUI(){const lr=currentView==='left'||currentView==='right';mirrorCtrl.style.display=lr?'flex':'none';uploadNote.style.display='none';liveryUpload.style.display='block';if(currentView==='right'&&leftRightLinked&&liveryImgs.left&&!isPlaceholder(liveryImgs.left)){liveryUpload.style.display='none';uploadNote.style.display='block';uploadNote.textContent='🪞 已镜像自左侧涂装'}else if(liveryImgs[currentView]&&!isPlaceholder(liveryImgs[currentView])){uploadNote.style.display='block';uploadNote.textContent='✓ '+vL(currentView)+' 已上传涂装（可重新上传）'}}
+
+function updateViewTabs(){document.querySelectorAll('.view-tab').forEach(b=>{const v=b.dataset.view;b.classList.toggle('active',v===currentView);b.classList.toggle('disabled',!viewsAvailable.has(v))})}
+function switchView(vn){if(!viewsAvailable.has(vn))return;currentView=vn;decals=decalsByView[vn]||(decalsByView[vn]=[]);selectedDecal=null;decalDrag=null;decalVersion++;autoMasks=new Map();autoKnocks=new Map();autoPairs=new Map();updateViewTabs();updateUploadUI();syncSliderUI();zoomViewFit();render()}
+document.getElementById('viewTabs').addEventListener('click',e=>{const b=e.target.closest('.view-tab');if(!b||b.classList.contains('disabled'))return;switchView(b.dataset.view)});
+mirrorCheck.addEventListener('change',()=>{leftRightLinked=mirrorCheck.checked;updateUploadUI();render()});
+
+async function loadGlobalParts(){
+  try{
+    const r=await fetch(`/fickit/transportpaint/shared_parts/config.json`);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const g=await r.json();
+    globalParts={wheels:Array.isArray(g.wheels)?g.wheels:[],mirrors:Array.isArray(g.mirrors)?g.mirrors:[],doors:Array.isArray(g.doors)?g.doors:[]}
+  }catch(e){globalParts=null}
+}
+async function loadTemplates(){
+  // [PERF] globalParts（shared_parts/config.json）与模板列表互不依赖，并行拉取；
+  // populateTemplateSelects 前的 await 保证 selectVariant 内 loadSharedParts 读到 globalParts
+  const gpP=loadGlobalParts();
+  let raw=null;
+  try{var r=await fetch(API_BASE + "/templates");if(r.ok){raw=await r.json()}else{throw new Error("API failed")}}
+  catch(e){try{var r=await fetch("/fickit/transportpaint/templates/config.json");if(!r.ok)throw new Error("HTTP "+r.status);raw=await r.json()}catch(e2){setStatus("模板配置加载失败: "+e2.message,"err");return}}
+  await gpP;
+  // 归一化：新格式（group→variants）与旧格式（直接 folder/views，自动包装为单版本组）统一为 组+版本 两级
+  templateGroups=(raw||[]).map(g=>{
+    if(g&&Array.isArray(g.variants)&&g.variants.length){
+      return{id:g.id,name:g.name,vehicle:g.vehicle||'bus',layerOrder:g.layerOrder||null,parts:g.parts||null,variants:g.variants.map(v=>({id:v.id,name:v.name,folder:v.folder||v.id,views:v.views||{},articulated:!!v.articulated,layerOrder:v.layerOrder||null}))}
+    }
+    return{id:g.id,name:g.name,vehicle:g.vehicle||'bus',layerOrder:g.layerOrder||null,parts:g.parts||null,variants:[{id:g.id||g.folder,name:g.name,folder:g.folder||g.id,views:g.views||{},layerOrder:g.layerOrder||null}]}
+  });
+  populateTemplateSelects()
+}
+async function loadPartsConfig(folder){clearPartsState();try{const r=await fetch(`/fickit/transportpaint/templates/${folder}/parts/config.json`);if(!r.ok)throw new Error('HTTP '+r.status);partsConfig=await r.json()}catch(e){console.warn('部件配置加载失败:',e.message);partsConfig=null}}
+
+async function preloadPartsImages(folder){
+  if(!partsConfig)return;
+  const groups=['wheels','mirrors','roof','fronts','backs','doors'];
+  const all=[];
+  for(const g of groups)all.push(...(partsConfig[g]||[]));
+  const items=[];
+  for(const p of all){
+    if(p.shared){
+      // 共享条目：file/side 走 shared_parts/（由 loadSharedParts 加载）；front/back 的 detail 按视图大图加载（视图 detail 替换）；
+      // door 的 detail 也在 shared_parts/，跳过（由 loadSharedParts 加载）
+      const pt=((p.type)||'').toLowerCase();
+      if((pt!=='door'&&pt!=='doors')){
+        if(p.detail)items.push(p.detail);
+        if(p.mask)items.push(p.mask)
+      }
+    }else{
+      if(p.file)items.push(p.file);
+      if(p.detail)items.push(p.detail);
+      if(p.side)items.push(p.side);
+    }
+  }
+  for(const view of viewsAvailable){
+    if(view==='right')continue;
+    const tasks=items.map(async key=>{
+      const url=`/fickit/transportpaint/templates/${folder}/parts/${view}/${key}`;
+      try{const img=await loadImage(url);partsOriginal[`${view}/${key}`]=img}catch(e){partsMissing.add(`${view}/${key}`);console.warn('部件缺失:',url)}
+    });
+    await Promise.allSettled(tasks);
+  }
+  if(viewsAvailable.has('right')){
+    const tasks=items.map(async key=>{
+      const url=`/fickit/transportpaint/templates/${folder}/parts/right/${key}`;
+      try{const img=await loadImage(url);partsOriginal[`right/${key}`]=img}catch(e){}
+    });
+    await Promise.allSettled(tasks);
+  }
+}
+
+// ---- 共享部件（独立小图）+ 标定锚点 ----
+// 读取模板 calib.json（标定锚点）；未标定/不存在时置空，渲染回退旧式整画布大图
+async function loadCalib(folder){
+  try{
+    const r=await fetch(`/fickit/transportpaint/templates/${folder}/calib.json`);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    calibConfig=await r.json()
+  }catch(e){calibConfig=null}
+}
+// 预加载共享小图（shared:true 条目，file 相对 shared_parts/）
+async function loadSharedParts(){
+  sharedImgs={};sharedColorized={};
+  const gpHas=!!(groupParts&&((groupParts.fronts&&groupParts.fronts.length)||(groupParts.backs&&groupParts.backs.length)));
+  if(!partsConfig&&!globalParts&&!gpHas)return;
+  const builtinGroups=['wheels','mirrors','roof','fronts','backs','doors'];
+  const files=[];
+  const add=(f)=>{if(f&&!files.includes(f))files.push(f)};
+  // 版本级 + 全局 + 组级（组级 fronts/backs 的 detail/side 也在这里预加载，否则切换车头/车尾无渲染变化）
+  // [TP] 版本级 partsConfig 遍历全部组键（含自定义类型组）；全局/组级仍是内置组
+  const cfgs=[partsConfig,globalParts,groupParts];
+  for(const cfg of cfgs){
+    if(!cfg)continue;
+    const keys=(cfg===partsConfig)?Object.keys(cfg):((cfg===groupParts)?Object.keys(cfg):builtinGroups);
+    for(const g of keys){
+      for(const p of (cfg[g]||[])){
+        if(!p.shared)continue;
+        add(p.file);add(p.side);add(p.mask);add(p.detail);
+        if(p.files){for(const k in p.files)add(p.files[k])}
+        if(p.views){for(const k in p.views){const vv2=p.views[k];if(typeof vv2==='string')add(vv2);else if(vv2&&typeof vv2==='object'){if(vv2.left)add(vv2.left);if(vv2.right)add(vv2.right);if(vv2.all)add(vv2.all)}}}
+        const pt=((p.type)||'').toLowerCase();
+        if((pt==='door'||pt==='doors')){
+          if(p.details){if(p.details.left)add(p.details.left);if(p.details.right)add(p.details.right);if(p.details.all)add(p.details.all)}
+        }
+      }
+    }
+  }
+  const tasks=files.map(async file=>{
+    const url=`/fickit/transportpaint/shared_parts/${file}`;
+    try{const img=await loadImage(url);sharedImgs[file]=img}catch(e){partsMissing.add('shared/'+file);console.warn('共享部件缺失:',url)}
+  });
+  await Promise.allSettled(tasks);
+}
+// 部件 type → 锚点键（内置单复数兼容；自定义类型用注册表 id 作为锚点键/parts 组名）
+function anchorKeyFor(p,group){
+  const t=((p&&p.type)||'').toLowerCase();
+  if(t==='wheel')return 'wheels';
+  if(t==='mirror')return 'mirrors';
+  if(t==='roof')return 'roof';
+  if(t==='front'||t==='fronts')return 'fronts';
+  if(t==='back'||t==='backs')return 'backs';
+  if(t==='door'||t==='doors')return 'doors';
+  if(typeDefOf(t))return typeDefOf(t).id; // [TP] 自定义类型：锚点键=注册表 id
+  return group;
+}
+// 取当前视图锚点；right 优先自己的标定，无则镜像 left（中心翻转 x' = W - x）
+function getAnchors(view,type,W){
+  const cal=calibConfig&&calibConfig[view];
+  if(cal&&Array.isArray(cal[type])&&cal[type].length)return cal[type];
+  if(view==='right'){
+    const l=calibConfig&&calibConfig.left&&calibConfig.left[type];
+    if(Array.isArray(l)&&l.length)return l.map(a=>({x:W-a.x,y:a.y,w:a.w,h:a.h}))
+  }
+  return null
+}
+// 前/后轮锚点：优先新键 frontWheels/rearWheels（含 right 镜像 left）；仅当两者都不存在时才回退旧 wheels 键
+function getWheelAnchors(view,key,W){
+  const cal=calibConfig&&calibConfig[view];
+  if(cal&&Array.isArray(cal[key])&&cal[key].length)return cal[key];
+  if(view==='right'){
+    const l=calibConfig&&calibConfig.left;
+    if(l&&Array.isArray(l[key])&&l[key].length)return l[key].map(a=>({x:W-a.x,y:a.y,w:a.w,h:a.h}))
+  }
+  const src=calibConfig&&calibConfig[view]?calibConfig[view]:null;
+  const lsrc=calibConfig&&calibConfig.left?calibConfig.left:null;
+  const hasSplit=function(s){return !!(s&&((Array.isArray(s.frontWheels)&&s.frontWheels.length)||(Array.isArray(s.rearWheels)&&s.rearWheels.length)))};
+  if(hasSplit(src)||hasSplit(lsrc))return null;
+  // 旧 wheels 键：优先按 color 区分前后轮（red=前轮，green=后轮），避免前后轮共用同一份锚点导致联动、都用前轮素材
+  const pickColor=(arr)=>key==='frontWheels'?arr.filter(a=>a.color==='red'):arr.filter(a=>a.color==='green');
+  if(cal&&Array.isArray(cal.wheels)&&cal.wheels.length){
+    const colored=pickColor(cal.wheels);
+    if(colored.length)return colored;
+    return cal.wheels; // 极旧数据无 color：前后共用同一份引用（drawWheelPart 走 a1===a2 用 front 素材画一次）
+  }
+  if(view==='right'&&lsrc&&Array.isArray(lsrc.wheels)&&lsrc.wheels.length){
+    const colored=pickColor(lsrc.wheels);
+    const arr=colored.length?colored:lsrc.wheels;
+    return arr.map(a=>({x:W-a.x,y:a.y,w:a.w,h:a.h}));
+  }
+  return null
+}
+// 按前/后轮锚点绘制一款轮子；role=all 同款被前后同时选中时合并锚点只画一次（去重防变暗）
+async function drawWheelPart(w,key1,key2,W,H){
+  if(!w.shared){if(w.file)drawPart(w.file,W,H);return}
+  const a1=getWheelAnchors(currentView,key1,W);
+  const a2=key2?getWheelAnchors(currentView,key2,W):null;
+  if(a1===a2){
+    // 旧 calib（前后同锚点）：用 front 素材（或缺省 file）画一次
+    if(!a1||!a1.length)return;
+    const img=await getSharedImg((w.views&&w.views.front)||w.file,false,'#ffffff');
+    if(!img)return;
+    ctx.save();ctx.globalCompositeOperation='source-over';
+    for(const a of a1){ctx.drawImage(img,a.x-a.w/2,a.y-a.h/2,a.w,a.h)}
+    ctx.restore();
+    return;
+  }
+  // 新 calib（frontWheels/rearWheels 分离）：前轮锚点用 front 素材，后轮锚点用 rear 素材
+  // 按锚点键取素材：frontWheels 锚点用该款前轮素材、rearWheels 锚点用该款后轮素材——
+  // 避免「前轮选轮2、后轮选轮1」时后轮位置误用轮1的前轮素材（素材串用）
+  const matFor=(key)=>key==='rearWheels'?((w.views&&w.views.rear)||w.file):((w.views&&w.views.front)||w.file);
+  const imgA=(a1&&a1.length)?await getSharedImg(matFor(key1),false,'#ffffff'):null;
+  const imgB=(a2&&a2.length)?await getSharedImg(matFor(key2),false,'#ffffff'):null;
+  if(!imgA&&!imgB)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';
+  if(a1)for(const a of a1){if(imgA)ctx.drawImage(imgA,a.x-a.w/2,a.y-a.h/2,a.w,a.h)}
+  if(a2)for(const a of a2){if(imgB)ctx.drawImage(imgB,a.x-a.w/2,a.y-a.h/2,a.w,a.h)}
+  ctx.restore()
+}
+// 取共享小图（支持换色缓存）
+async function getSharedImg(file,colorable,color){
+  const base=sharedImgs[file];
+  if(!base)return null;
+  if(colorable&&color&&color!=='#ffffff'){
+    const k=file+'|'+color;
+    if(sharedColorized[k])return sharedColorized[k];
+    const colored=await colorizePart(base,color);
+    sharedColorized[k]=colored;
+    return colored
+  }
+  return base
+}
+// [TP] 三段式拉伸绘制：锚点带 stretch {left,right,mode} 时，源图切成 左端|中段|右端 三段，
+// 左/右端按高度等比缩放不变形，中段拉伸/平铺吸收长度变化（同一张素材适配不同车长）。
+// part: 'full'（默认，三段完整）| 'front'（只画 左端+中段拉伸，铰接车前段）| 'rear'（只画 中段拉伸+右端，铰接车后段）
+// 调用前 ctx 坐标系原点应在锚点中心 (a.x,a.y)（外部已 translate），本函数用局部坐标绘制
+function drawStretchInto(c,img,a,st){
+  const SW=img.width,SH=img.height;
+  st=st||(a&&a.stretch)||{};
+  const L=Math.min(Math.max(0,st.left||0),SW-1);
+  const R=Math.min(Math.max(0,st.right||0),SW-1-L);
+  const part=a.part||'full';
+  const sy=a.h/SH;
+  const lw=L*sy,rw=R*sy;
+  const x0=-a.w/2,y0=-a.h/2;
+  const draw=(sx,sw,dw,dx)=>{if(dw>0.5&&sw>0.5)c.drawImage(img,sx,0,sw,SH,dx,y0,dw,a.h)};
+  if(part==='front'){
+    // 铰接车前段：左端原样 + 中段拉伸填满剩余
+    draw(0,L,lw,x0);
+    draw(L,SW-L-R,Math.max(0,a.w-lw),x0+lw);
+  }else if(part==='rear'){
+    // 铰接车后段：中段拉伸 + 右端原样
+    const mw=Math.max(0,a.w-rw);
+    draw(L,SW-L-R,mw,x0);
+    draw(SW-R,R,rw,x0+mw);
+  }else{
+    // 完整三段
+    const mw=Math.max(0,a.w-lw-rw);
+    draw(0,L,lw,x0);
+    const midSrcW=SW-L-R;
+    if(st.mode==='tile'&&mw>0&&midSrcW>0){
+      // 平铺：按源中段宽度循环
+      for(let dx=x0+lw;dx<x0+lw+mw;dx+=midSrcW*sy){
+        const dw2=Math.min(midSrcW*sy,x0+lw+mw-dx);
+        c.drawImage(img,L,0,midSrcW*(dw2/(midSrcW*sy)),SH,dx,y0,dw2,a.h);
+      }
+    }else{
+      draw(L,midSrcW,mw,x0+lw);
+    }
+    draw(SW-R,R,rw,x0+lw+mw);
+  }
+}
+// 按锚点把共享小图绘制到当前视图（source-over，按色块尺寸缩放；锚点带 stretch 时三段式拉伸）
+async function drawSharedPart(file,type,colorable,color,W,H){
+  const anchors=getAnchors(currentView,type,W);
+  if(!anchors||!anchors.length)return;
+  const flip=!!arguments[6];
+  const hasStretch=anchors.some(a=>!!stretchFor(file,a));
+  // 涂装覆盖模式：白色区已由 collectLiveryPartMasks 并入主蒙版（涂装覆盖到部件区域），
+  // 这里只画「白色挖空」后的部件细节（非白色轮廓/彩绘保留在涂装之上）
+  if(colorable&&fillModeForType(type)==='livery'&&liveryAvailable){
+    const base=sharedImgs[file];
+    if(base){
+      const knocked=await getPartKnocked(base);
+      if(knocked){
+        ctx.save();ctx.globalCompositeOperation='source-over';
+        for(const a of anchors){
+          const st=stretchFor(file,a);
+          if(st){
+            ctx.save();ctx.translate(a.x,a.y);ctx.scale(flip?-1:1,1);
+            const fa={...a,part:(flip&&a.part==='front')?'rear':(flip&&a.part==='rear')?'front':a.part};
+            drawStretchInto(ctx,knocked,fa,st);
+            ctx.restore();
+            continue;
+          }
+          if(flip){ctx.save();ctx.translate(a.x,a.y);ctx.scale(-1,1);ctx.drawImage(knocked,-a.w/2,-a.h/2,a.w,a.h);ctx.restore()}
+          else{ctx.drawImage(knocked,a.x-a.w/2,a.y-a.h/2,a.w,a.h)}
+        }
+        ctx.restore();
+        return;
+      }
+    }
+  }
+  const img=await getSharedImg(file,colorable,color);
+  if(!img)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';
+  if(flip){
+    // 镜像：以锚点中心为轴水平翻转。锚点本身就是当前视图坐标（right 标定已是左视图镜像值），
+    // 不能再整体镜像画布（translate(W,0)+scale(-1,1) 会把锚点位置再翻一次，导致双重镜像错位）
+    for(const a of anchors){
+      ctx.save();
+      const st=stretchFor(file,a);
+      if(st){
+        // 三段式 + 镜像：translate 到锚点中心后 scale(-1,1)，再交换 front/rear 段
+        ctx.translate(a.x,a.y);ctx.scale(-1,1);
+        const fa={...a,part:(a.part==='front')?'rear':(a.part==='rear')?'front':a.part};
+        drawStretchInto(ctx,img,fa,st);
+        ctx.restore();
+        continue;
+      }
+      ctx.translate(a.x,a.y);ctx.scale(-1,1);
+      ctx.drawImage(img,-a.w/2,-a.h/2,a.w,a.h);
+      ctx.restore();
+    }
+  }else{
+    for(const a of anchors){
+      const st=stretchFor(file,a);
+      if(st){
+        ctx.save();ctx.translate(a.x,a.y);drawStretchInto(ctx,img,a,st);ctx.restore();
+        continue;
+      }
+      ctx.drawImage(img,a.x-a.w/2,a.y-a.h/2,a.w,a.h)
+    }
+  }
+  ctx.restore()
+}
+// 全局部件有效列表：版本自带非空则用版本（旧模板保持原样），否则用全局部件库；全局缺失时回退版本
+// 真全局：轮/镜/门以全局库为主；版本级残留条目（旧数据）在全局没有时才追加显示，避免旧模板显示消失
+// [TP] 类别隔离：当前类别注册表没有该类型时（如飞机类别无 wheels/mirrors/doors）返回空，不显示公交部件
+function effWheels(){if(!typeDefOf('wheels'))return[];const v=partsConfig?.wheels||[];const g=(globalParts&&Array.isArray(globalParts.wheels))?globalParts.wheels:[];return v.concat(g.filter(x=>!v.find(y=>y.id===x.id)))}
+function effMirrors(){if(!typeDefOf('mirrors'))return[];const v=partsConfig?.mirrors||[];const g=(globalParts&&Array.isArray(globalParts.mirrors))?globalParts.mirrors:[];return v.concat(g.filter(x=>!v.find(y=>y.id===x.id)))}
+function effDoors(){if(!typeDefOf('doors'))return[];const v=partsConfig?.doors||[];const g=(globalParts&&Array.isArray(globalParts.doors))?globalParts.doors:[];return v.concat(g.filter(x=>!v.find(y=>y.id===x.id)))}
+// 组级车头/车尾：版本级 fronts/backs 非空则版本优先（旧数据），否则用组条目 parts
+function effFronts(){const v=partsConfig?.fronts||[];return (v&&v.length)?v:(groupParts.fronts||[])}
+function effBacks(){const v=partsConfig?.backs||[];return (v&&v.length)?v:(groupParts.backs||[])}
+// [TP] 自定义类型有效列表：版本级 partsConfig[类型组] 优先，组级 groupParts[类型组] 兜底（组级部件同组所有版本通用）
+function effCustom(typeId){
+  const v=partsConfig&&partsConfig[typeId];
+  if(Array.isArray(v)&&v.length)return v;
+  return Array.isArray(groupParts[typeId])?groupParts[typeId]:[];
+}
+// 车门（标定渲染）：按当前视图 doors 锚点把共享小图拉伸绘制（多锚点=多扇车门；右视图由 getAnchors 镜像 left）
+async function drawDoorPart(file,W,H){
+  const anchors=getAnchors(currentView,'doors',W);
+  if(!anchors||!anchors.length)return;
+  const img=await getSharedImg(file,false,'#ffffff');
+  if(!img)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';
+  for(const a of anchors){
+    ctx.drawImage(img,a.x-a.w/2,a.y-a.h/2,a.w,a.h)
+  }
+  ctx.restore()
+}
+// 后视镜多视图：按当前视图取素材文件与是否需水平翻转（right 用 left 图时镜像）
+function mirrorFileForView(m){
+  const v=m.views;
+  // 旧数据（仅 file，无 views）：left/right 共用该图，right 水平镜像（旧数据回退）
+  if(!v)return{file:m.file||null,flip:(currentView==='right')};
+  if(currentView==='left')return{file:v.left||m.file||null,flip:false};
+  if(currentView==='right')return{file:v.right||v.left||m.file||null,flip:!v.right&&!!(v.left)};
+  if(currentView==='front')return{file:(typeof v.front==='string'?v.front:(v.left||m.file))||null,flip:false};
+  if(currentView==='back')return{file:v.back||null,flip:false};
+  return{file:null,flip:false}
+}
+// 后视镜绘制入口：front 视图置底（在涂装/蒙版/细节之下）且 front 支持左右分素材
+async function drawMirrors(W,H){
+  const m=effMirrors().find(x=>x.id===selectedMirror);
+  if(!m)return;
+  if(currentView==='front'){
+    await drawFrontMirrors(m,W,H);
+    return;
+  }
+  const mv=mirrorFileForView(m);
+  if(m.shared&&mv.file)await drawSharedPart(mv.file,anchorKeyFor(m,'mirrors'),m.colorable,mirrorColor,W,H,mv.flip);
+  else if(m.file)await drawColorablePart(m.file,m.colorable,mirrorColor,W,H);
+}
+// 车顶部件：right 自动镜像 left；front/back 用 files.front / files.back；left/right 用 files.left / files.right（或 all/file）
+async function drawRoofPart(W,H){
+  if(!selectedRoof||!partsConfig)return;
+  const r=partsConfig.roof?.find(x=>x.id===selectedRoof);
+  if(!r)return;
+  const rf=currentView==='right'?((r.files&&(r.files.left||r.files.all))||r.file):((r.files&&(r.files[currentView]||r.files.all))||r.file);
+  const rflip=currentView==='right'&&r.shared;
+  if(r.shared&&rf)await drawSharedPart(rf,anchorKeyFor(r,'roof'),r.colorable,roofColor,W,H,rflip);
+  else if(rf)await drawColorablePart(rf,r.colorable,roofColor,W,H)
+}
+// front 正视图后视镜：views.front 为 {left,right} 时按锚点 x 分左右；为字符串/旧格式则所有锚点共用
+async function drawFrontMirrors(m,W,H){
+  const anchors=getAnchors(currentView,'mirrors',W);
+  if(!anchors||!anchors.length)return;
+  const f=m.views&&m.views.front;
+  if(f&&typeof f==='object'){
+    const sorted=anchors.slice().sort((a,b)=>a.x-b.x);
+    const imgs={};
+    if(f.left)imgs.left=await getSharedImg(f.left,m.colorable,mirrorColor);
+    if(f.right)imgs.right=await getSharedImg(f.right,m.colorable,mirrorColor);
+    if(!imgs.left&&!imgs.right)return;
+    ctx.save();ctx.globalCompositeOperation='source-over';
+    for(let i=0;i<sorted.length;i++){
+      const a=sorted[i];
+      let side;
+      if(sorted.length===1)side=(a.x<W/2)?'left':'right';
+      else side=(i<Math.ceil(sorted.length/2))?'left':'right';
+      const img=imgs[side]||imgs.left||imgs.right;
+      if(img)ctx.drawImage(img,a.x-a.w/2,a.y-a.h/2,a.w,a.h);
+    }
+    ctx.restore();
+  }else{
+    const mv=mirrorFileForView(m);
+    const img=await getSharedImg(mv.file,m.colorable,mirrorColor);
+    if(!img)return;
+    ctx.save();ctx.globalCompositeOperation='source-over';
+    for(const a of anchors){ctx.drawImage(img,a.x-a.w/2,a.y-a.h/2,a.w,a.h)}
+    ctx.restore();
+  }
+}
+// 清除某部件（旧/新两套缓存）的改色缓存
+function clearColorizedFor(file){
+  if(!file)return;
+  const p1='/'+file+'|',p2=file+'|';
+  Object.keys(partsColorized).forEach(k=>{if(k.includes(p1))delete partsColorized[k]});
+  Object.keys(sharedColorized).forEach(k=>{if(k.includes(p2))delete sharedColorized[k]})
+}
+
+// [TP] 自定义类型部件行：每个注册表自定义类型一行（下拉 + 上色模式 + 颜色），数据存 selectedCustom/customFillMode/customColors
+function renderCustomPartRows(pref){
+  pref=pref||{};
+  const cps=document.getElementById('customParts');
+  if(!cps)return;
+  const customs=partTypes.filter(t=>isCustomPartType(t.id));
+  if(!customs.length){cps.innerHTML='';return}
+  cps.innerHTML='<div style="border-top:1px solid #0f3460;margin:8px 0 4px"></div>';
+  customs.forEach(td=>{
+    const typeId=td.id;
+    const items=effCustom(typeId);
+    const prevSel=selectedCustom[typeId];
+    if(items.length&&prevSel&&!items.find(x=>x.id===prevSel))selectedCustom[typeId]=null;
+    const sel=(pref['c_'+typeId]&&items.find(x=>x.id===pref['c_'+typeId]))?pref['c_'+typeId]:(selectedCustom[typeId]||items[0]?.id||null);
+    selectedCustom[typeId]=sel||null;
+    const colorable=!!td.colorable;
+    if(colorable&&!customFillMode[typeId])customFillMode[typeId]='solid';
+    if(colorable&&!customColors[typeId])customColors[typeId]='#ffffff';
+    const selItem=items.find(x=>x.id===sel);
+    const row=document.createElement('div');
+    row.innerHTML=
+      '<label>🛠️ '+escHtml(td.name||typeId)+'</label>'+
+      '<select class="cp-sel" data-type="'+typeId+'"><option value="">—</option>'+
+      items.map(x=>'<option value="'+x.id+'">'+escHtml(x.name)+'</option>').join('')+'</select>'+
+      (colorable?('<div class="mode-row" style="display:'+((selItem&&selItem.colorable)?'flex':'none')+'"><label>上色:</label><select class="cp-mode" data-type="'+typeId+'"><option value="solid">纯色</option><option value="livery">涂装</option></select></div>'+
+      '<div class="color-row" style="display:'+((selItem&&selItem.colorable&&customFillMode[typeId]==='solid')?'flex':'none')+'"><label>🎨 颜色:</label><input type="color" class="cp-color" data-type="'+typeId+'" value="'+customColors[typeId]+'"></div>'):'');
+    cps.appendChild(row);
+    if(colorable)enhanceColorInput(row.querySelector('.cp-color')); // [TP] hex/HSL 文本输入（input 冒泡到 cps.oninput 委托）
+    const selEl=row.querySelector('.cp-sel');
+    selEl.value=sel||'';
+    if(colorable){
+      row.querySelector('.cp-mode').value=customFillMode[typeId]||'solid';
+    }
+  });
+  // 事件绑定（一次性委托：change/input 冒泡到容器）
+  cps.onchange=(e)=>{
+    const t=e.target.dataset&&e.target.dataset.type;
+    if(!t)return;
+    if(e.target.classList.contains('cp-sel')){
+      pushUndo();
+      selectedCustom[t]=e.target.value||null;
+      const item=effCustom(t).find(x=>x.id===selectedCustom[t]);
+      if(item&&item.colorable&&!customFillMode[t])customFillMode[t]='solid';
+      renderCustomPartRows(); // 重绘以刷新模式/颜色行显隐
+      render();
+    }else if(e.target.classList.contains('cp-mode')){
+      pushUndo();
+      customFillMode[t]=e.target.value;
+      renderCustomPartRows();
+      render();
+    }
+  };
+  cps.oninput=(e)=>{
+    const t=e.target.dataset&&e.target.dataset.type;
+    if(!t||!e.target.classList.contains('cp-color'))return;
+    if(!e.target.dataset.undop){e.target.dataset.undop='1';pushUndo()}
+    customColors[t]=e.target.value;
+    const item=effCustom(t).find(x=>x.id===selectedCustom[t]);
+    if(item&&item.file)clearColorizedFor(item.file);
+    render();
+    clearTimeout(customColorTimer);customColorTimer=setTimeout(()=>{e.target.dataset.undop=''},500);
+  };
+}
+function populatePartsSelects(pref){
+  pref=pref||{};
+  // [TP] 内置类型名称从注册表读取（如把 roof 改名"发动机"则 UI 同步显示）
+  document.querySelectorAll('label[data-type-label]').forEach(l=>{
+    const td=typeDefOf(l.getAttribute('data-type-label'));
+    if(td)l.textContent=td.name;
+  });
+  // [TP] 类别隔离：当前类别注册表没有的类型，隐藏其部件行（如飞机类别不显示公交的车轮/车门/后视镜等）
+  document.querySelectorAll('[data-ptype]').forEach(row=>{
+    const t=row.getAttribute('data-ptype');
+    row.style.display=typeDefOf(t)?'':'none';
+  });
+  frontSelect.innerHTML='<option value="">—</option>';const gFronts=effFronts();if(gFronts.length){frontSelect.innerHTML+=gFronts.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');selectedFront=(pref.front&&gFronts.find(x=>x.id===pref.front))?pref.front:(gFronts[0]?.id||null);frontSelect.value=selectedFront||''}else{selectedFront=null}
+  backSelect.innerHTML='<option value="">—</option>';const gBacks=effBacks();if(gBacks.length){backSelect.innerHTML+=gBacks.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');selectedBack=(pref.back&&gBacks.find(x=>x.id===pref.back))?pref.back:(gBacks[0]?.id||null);backSelect.value=selectedBack||''}else{selectedBack=null}
+  doorSelect.innerHTML='<option value="">—</option>';
+  const gDoors=effDoors();
+  if(gDoors.length){doorSelect.innerHTML+=gDoors.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');selectedDoor=(pref.door&&gDoors.find(x=>x.id===pref.door))?pref.door:(gDoors[0]?.id||null);doorSelect.value=selectedDoor||''}else{selectedDoor=null}
+  frontWheelSelect.innerHTML='<option value="">—</option>';rearWheelSelect.innerHTML='<option value="">—</option>';
+  // 优先级：版本自带的 wheels/mirrors 非空则用版本（旧模板保持原样），否则用全局部件库；全局配置缺失时回退版本
+  const gWheels=effWheels();
+  if(gWheels.length){
+    const fw=gWheels.filter(w=>{const r=(w.role||'all');return r==='all'||r==='front'});
+    const rw=gWheels.filter(w=>{const r=(w.role||'all');return r==='all'||r==='rear'});
+    frontWheelSelect.innerHTML+=fw.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+    rearWheelSelect.innerHTML+=rw.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+    selectedFrontWheel=(pref.frontWheel&&fw.find(x=>x.id===pref.frontWheel))?pref.frontWheel:(fw[0]?.id||null);
+    selectedRearWheel=(pref.rearWheel&&rw.find(x=>x.id===pref.rearWheel))?pref.rearWheel:(rw[0]?.id||null);
+    frontWheelSelect.value=selectedFrontWheel||'';rearWheelSelect.value=selectedRearWheel||'';
+  }else{selectedFrontWheel=null;selectedRearWheel=null}
+  roofSelect.innerHTML='<option value="">—</option>';if(partsConfig?.roof){roofSelect.innerHTML+=partsConfig.roof.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');selectedRoof=(pref.roof&&partsConfig.roof.find(x=>x.id===pref.roof))?pref.roof:(partsConfig.roof[0]?.id||null);roofSelect.value=selectedRoof||''}else{selectedRoof=null}
+  mirrorSelect.innerHTML='<option value="">—</option>';
+  const gMirrors=effMirrors();
+  if(gMirrors.length){mirrorSelect.innerHTML+=gMirrors.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');selectedMirror=(pref.mirror&&gMirrors.find(x=>x.id===pref.mirror))?pref.mirror:(gMirrors[0]?.id||null);mirrorSelect.value=selectedMirror||''}else{selectedMirror=null}
+  // [TP] 自定义类型部件行：按注册表（排除内置 6 类）生成 下拉 + 上色模式 + 颜色
+  renderCustomPartRows(pref);
+  updateFillModeUI()
+}
+// 部件上色 UI：colorable 部件显示「上色模式」行；纯色模式显示颜色选择器，涂装模式隐藏颜色
+function updateFillModeUI(){
+  const m=effMirrors().find(x=>x.id===selectedMirror);mirrorModeRow.style.display=(m&&m.colorable)?'flex':'none';mirrorColorRow.style.display=(m&&m.colorable&&partFillMode.mirror==='solid')?'flex':'none';
+  const r=partsConfig?.roof?.find(x=>x.id===selectedRoof);roofModeRow.style.display=(r&&r.colorable)?'flex':'none';roofColorRow.style.display=(r&&r.colorable&&partFillMode.roof==='solid')?'flex':'none';
+  const f=effFronts().find(x=>x.id===selectedFront);frontModeRow.style.display=(f&&f.colorable)?'flex':'none';frontColorRow.style.display=(f&&f.colorable&&partFillMode.front==='solid')?'flex':'none';
+  const b=effBacks().find(x=>x.id===selectedBack);backModeRow.style.display=(b&&b.colorable)?'flex':'none';backColorRow.style.display=(b&&b.colorable&&partFillMode.back==='solid')?'flex':'none';
+}
+// 部件锚点键 → 上色模式键
+function fillModeForType(type){
+  if(type==='roof')return partFillMode.roof;
+  if(type==='fronts')return partFillMode.front;
+  if(type==='backs')return partFillMode.back;
+  if(type==='mirrors')return partFillMode.mirror;
+  // [TP] 自定义类型：按类型 id 读模式
+  if(typeDefOf(type)&&isCustomPartType(type))return customFillMode[type]||'solid';
+  return 'solid'
+}
+// 部件白色掩码（白色像素不透明，其余透明；供涂装覆盖模式裁剪用），按源图缓存
+async function getPartWhiteMask(img){
+  if(!img)return null;
+  if(partWhiteMasks.has(img))return partWhiteMasks.get(img);
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const cx=c.getContext('2d');cx.drawImage(img,0,0);
+  const id=cx.getImageData(0,0,c.width,c.height),d=id.data;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB){d[i+3]=255}
+    else{d[i+3]=0}
+  }
+  cx.putImageData(id,0,0);
+  partWhiteMasks.set(img,c);
+  return c;
+}
+// 车顶标定锚点覆盖面积占画布比例过大（如铰接棚整面标定）→ 涂装覆盖 union 会污染主蒙版（涂装覆盖整个大矩形），需回退纯色
+function roofAnchorHuge(W,H){
+  const anchors=getAnchors(currentView,'roof',W);
+  if(!anchors||!anchors.length)return false;
+  const total=anchors.reduce((s,a)=>s+a.w*a.h,0);
+  return total>(W*H)*0.4;
+}
+// 部件白色挖空版（白色像素→透明；配合蒙版并集：白色区由涂装显示，只保留非白色轮廓/彩绘细节），按源图缓存
+async function getPartKnocked(img){
+  if(!img)return null;
+  if(partKnocked.has(img))return partKnocked.get(img);
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const cx=c.getContext('2d');cx.drawImage(img,0,0);
+  const id=cx.getImageData(0,0,c.width,c.height),d=id.data;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB){d[i+3]=0}
+  }
+  cx.putImageData(id,0,0);
+  partKnocked.set(img,c);
+  return c;
+}
+// 收集「开启涂装模式」的 colorable 部件白色掩码，画到 W×H 画布（供与主蒙版做并集用）；
+// 覆盖：车顶（各视图）、车头/车尾 side（左右视图）、后视镜侧视图；flip 与渲染一致（right 镜像）
+async function collectLiveryPartMasksInto(mxCtx,W,H){
+  if(!liveryAvailable)return false;
+  let any=false;
+  const isLR=currentView==='left'||currentView==='right';
+  const addMask=async(file,type,flip)=>{
+    const base=sharedImgs[file];
+    if(!base)return;
+    const m=await getPartWhiteMask(base);
+    if(!m)return;
+    const anchors=getAnchors(currentView,type,W);
+    if(!anchors||!anchors.length)return;
+    const hasStretch=anchors.some(a=>!!stretchFor(file,a));
+    any=true;
+    for(const a of anchors){
+      const st=stretchFor(file,a);
+      if(st){
+        mxCtx.save();
+        mxCtx.translate(a.x,a.y);mxCtx.scale(flip?-1:1,1);
+        const fa={...a,part:(flip&&a.part==='front')?'rear':(flip&&a.part==='rear')?'front':a.part};
+        drawStretchInto(mxCtx,m,fa,st);
+        mxCtx.restore();
+        continue;
+      }
+      if(flip){mxCtx.save();mxCtx.translate(a.x,a.y);mxCtx.scale(-1,1);mxCtx.drawImage(m,-a.w/2,-a.h/2,a.w,a.h);mxCtx.restore()}
+      else{mxCtx.drawImage(m,a.x-a.w/2,a.y-a.h/2,a.w,a.h)}
+    }
+  };
+  if(selectedRoof&&partsConfig&&partFillMode.roof==='livery'){
+    const r=partsConfig.roof?.find(x=>x.id===selectedRoof);
+    if(r&&r.colorable){
+      const rf=currentView==='right'?((r.files&&(r.files.left||r.files.all))||r.file):((r.files&&(r.files[currentView]||r.files.all))||r.file);
+      // 车顶标定范围大是正常的（铰接棚覆盖大半车身）：getPartWhiteMask 只并入素材实际白色区域，
+      // 不会因锚点大而污染主蒙版；车顶白色区正常参与涂装覆盖
+      if(r.shared&&rf)await addMask(rf,'roof',currentView==='right');
+    }
+  }
+  if(isLR&&selectedFront&&partFillMode.front==='livery'){
+    const f=effFronts().find(x=>x.id===selectedFront);
+    if(f&&f.colorable&&f.shared&&f.side)await addMask(f.side,'fronts',currentView==='right');
+  }
+  if(isLR&&selectedBack&&partFillMode.back==='livery'){
+    const b=effBacks().find(x=>x.id===selectedBack);
+    if(b&&b.colorable&&b.shared&&b.side)await addMask(b.side,'backs',currentView==='right');
+  }
+  if(currentView!=='front'&&selectedMirror&&partFillMode.mirror==='livery'){
+    const m=effMirrors().find(x=>x.id===selectedMirror);
+    if(m&&m.colorable&&m.shared){
+      const mv=mirrorFileForView(m);
+      if(mv.file)await addMask(mv.file,'mirrors',mv.flip);
+    }
+  }
+  // [TP] 自定义类型涂装覆盖：开启涂装模式且 colorable 时并入白色掩码（素材取 file/side）
+  for(const td of partTypes){
+    if(!isCustomPartType(td.id))continue;
+    if(!selectedCustom[td.id]||customFillMode[td.id]!=='livery')continue;
+    const it=effCustom(td.id).find(x=>x.id===selectedCustom[td.id]);
+    if(!it||!it.colorable||!it.shared)continue;
+    const mat=it.side||it.file;
+    if(mat)await addMask(mat,td.id,currentView==='right');
+  }
+  return any;
+}
+
+function populateTemplateSelects(){
+  templateSelect.innerHTML=templateGroups.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+  if(templateGroups.length>0){
+    // [FIX] 同步下拉显示（selectGroup 内也会同步，这里保证初始一致）
+    try{templateSelect.value=templateGroups[0].id}catch(e){}
+    selectGroup(templateGroups[0].id)
+  }
+}
+function populateVariantSelect(){
+  variantSelect.innerHTML=(currentGroup&&currentGroup.variants||[]).map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
+  variantSelect.style.display=(currentGroup&&currentGroup.variants&&currentGroup.variants.length>1)?'':'none'
+}
+async function selectGroup(gid){
+  currentGroup=templateGroups.find(g=>g.id===gid);
+  if(!currentGroup)return null;
+  // [FIX] 模板下拉与当前组同步（此前 value 从未设置，加载设计后下拉仍显示第一个组）
+  try{if(templateSelect)templateSelect.value=gid}catch(e){}
+  // [TP] 切换模板组时按车辆类别切换类型注册表（如飞机 vs 公交的部件类型/色号不同）
+  applyVehicleTypes();
+  selectedCustom={};customFillMode={};customColors={};
+  // [TP] 组级部件泛化：读取组条目 parts 的全部类型键（fronts/backs/wings/...），供 effFronts/effBacks/effCustom 合并
+  groupParts={fronts:[],backs:[]};
+  if(currentGroup.parts&&typeof currentGroup.parts==='object'){
+    for(const k of Object.keys(currentGroup.parts)){
+      if(Array.isArray(currentGroup.parts[k]))groupParts[k]=currentGroup.parts[k];
+    }
+  }
+  // [PERF] 组切换强制重载部件资源（不同组可能复用同名 folder，缓存按组隔离）
+  loadedPartsFolder=null;
+  populateVariantSelect();
+  if(currentGroup.variants.length)return selectVariant(currentGroup.variants[0].id);
+  return null;
+}
+// [FIX] 模板/变体切换竞态令牌：selectVariant 异步加载期间若被新的切换取代（用户并发操作
+// 或加载设计链与手动切换交织），旧调用丢弃其素材写入与后续 render，避免「模板 A + 模板 B
+// 素材」错配叠图。每次 selectVariant 递增并返回自己的 seq，applyDesignState 据此判断
+// 恢复前是否已被取代。
+let selectVariantSeq=0;
+async function selectVariant(vid){
+  const v=currentGroup&&currentGroup.variants.find(x=>x.id===vid);
+  if(!v)return null;
+  const mySeq=++selectVariantSeq;
+  // 尽量保留部件选中状态；新版本无对应款式时回退默认
+  const pref={front:selectedFront,back:selectedBack,door:selectedDoor,frontWheel:selectedFrontWheel,rearWheel:selectedRearWheel,roof:selectedRoof,mirror:selectedMirror};
+  // [TP] 自定义类型选中状态保留（pref 用 c_<typeId> 键）
+  partTypes.forEach(td=>{if(isCustomPartType(td.id))pref['c_'+td.id]=selectedCustom[td.id]||null});
+  // [PERF] 视图复用判定必须在 currentVariant 覆写前取旧变体 views（见下方说明）
+  const prevViews=currentVariant?currentVariant.views:null;
+  currentVariant=v;setStatus('加载: '+v.name+'...','');
+  // [TP] 切换模板/版本时清空撤销栈（撤销只针对当前模板的编辑）
+  undoStack=[];redoStack=[];updateUndoUI&&updateUndoUI();
+  const f=v.folder;
+  // [PERF] 同组同 folder 变体切换提速：
+  //  1) 视图条目与当前变体完全一致（同 folder + 同 detail/mask/尺寸/rev）→ 复用已解码的
+  //     maskImgs/detailImgs/viewsAvailable/autoMasks 等，跳过视图图片重载；
+  //  2) folder 未变化 → 跳过 parts/calib/部件素材/共享小图重载（同一 folder 的 parts/config.json、
+  //     calib.json 与素材文件相同；partsConfig/calibConfig 为 null 时仍重试一次配置加载，兼容
+  //     上次瞬时失败后同 folder 重切的场景）。
+  //  结果与优化前逐位一致（相同 URL 的解码产物），仅省去网络往返与图片解码。
+  const sameViews=prevViews&&v.views&&JSON.stringify(prevViews)===JSON.stringify(v.views);
+  if(sameViews){
+    // 视图条目一致：保留当前 maskImgs/detailImgs/viewsAvailable/autoMasks 缓存
+  }else{
+    viewsAvailable.clear();maskImgs={};detailImgs={};autoMasks=new Map();
+    autoKnocks=new Map();autoPairs=new Map();
+    const entries=Object.entries(v.views||{});
+    // 视图加载：mask 可选；无 mask 时若有上传预抠蒙版（maskAuto）直接加载，否则进入无 mask 模式由 detail 白色像素运行时生成
+    // [TP] URL 带 rev 参数（视图素材修订号），绕过浏览器对 detail/mask 的 10 分钟缓存（编辑替换后立即生效）
+    const revQ=(vp)=>vp&&vp.rev?('?rev='+vp.rev):'';
+    const results=await Promise.allSettled(entries.map(async ([vn,vp])=>{
+      let m=null;
+      if(vp.mask){try{m=await loadImage(`/fickit/transportpaint/templates/${f}/${vp.mask}${revQ(vp)}`)}catch(e){m=null}}
+      if(!m&&vp.maskAuto){try{m=await loadImage(`/fickit/transportpaint/templates/${f}/${vp.maskAuto}${revQ(vp)}`)}catch(e){m=null}}
+      const d=await loadImage(`/fickit/transportpaint/templates/${f}/${vp.detail}${revQ(vp)}`);
+      // [FIX] 竞态：加载完成前已被新的模板/变体切换取代 → 丢弃本批素材
+      if(selectVariantSeq!==mySeq)return;
+      maskImgs[vn]=m;detailImgs[vn]=d;viewsAvailable.add(vn);
+    }));
+    if(selectVariantSeq!==mySeq)return mySeq;
+    viewLoadErrors=[];
+    for(let i=0;i<entries.length;i++){if(results[i].status==='rejected'){viewLoadErrors.push(entries[i][0]);console.warn(`视图 ${entries[i][0]} 加载失败:`,results[i].reason.message)}}
+  }
+  liveryImgs={};
+  decalsByView={left:[],right:[],front:[],back:[]};decals=[];selectedDecal=null;decalDrag=null;partWhiteMasks=new Map();partKnocked=new Map();liveryLayerCanvas=null;liveryAvailable=false;decalVersion=0;mergedCache={sig:'',canvas:null};decalCache={sig:'',canvas:null};
+  // [TP] 为每个可用视图预置一张完全透明的涂装占位图，使保存/导出/撤销等依赖涂装图片的功能可用；用户无感知
+  for(const vn of viewsAvailable){
+    const vp=currentVariant.views[vn];
+    const W=(vp&&vp.width)||currentVariant.width||800;
+    const H=(vp&&vp.height)||currentVariant.height||400;
+    liveryImgs[vn]=createTransparentPlaceholder(W,H);
+  }
+  // [PERF] 无依赖的配置加载并行化（parts 与 calib 互不依赖）；随后 部件素材 与 共享小图 也并行下载
+  if(f!==loadedPartsFolder||(!partsConfig&&!calibConfig)){
+    await Promise.all([loadPartsConfig(f),loadCalib(f)]);
+    await Promise.all([preloadPartsImages(f),loadSharedParts()]);
+    loadedPartsFolder=f;
+  }
+  // [FIX] 竞态：parts 加载期间被取代 → 不再为本变体 populate/render
+  if(selectVariantSeq!==mySeq)return mySeq;
+  populatePartsSelects(pref);
+  if(viewsAvailable.has('left'))currentView='left';else if(viewsAvailable.has('right'))currentView='right';else if(viewsAvailable.has('front'))currentView='front';else if(viewsAvailable.has('back'))currentView='back';else currentView='left';
+  // 关键：重置后 decals 必须与 decalsByView[当前视图] 保持同一引用（否则上传 push 到 decalsByView 而 render/列表/命中读 decals 脱钩 → 贴花不可见/无列表/手柄点不动）
+  decals=decalsByView[currentView]||(decalsByView[currentView]=[]);
+  zoomViewFit();
+  updateViewTabs();updateUploadUI();setStatus('✓ '+v.name,'ok');render();
+  return mySeq;
+}
+
+// ---- 部件绘制辅助（右视图 fallback 到 left + 翻转） ----
+function resolvePartImg(file){
+  let key=`${currentView}/${file}`,img=partsOriginal[key];
+  if(img)return{img,needsFlip:false};
+  if(currentView==='right'){key=`left/${file}`;img=partsOriginal[key];if(img)return{img,needsFlip:true}}
+  return null
+}
+function drawPart(file,W,H){
+  const r=resolvePartImg(file);if(!r)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';
+  if(r.needsFlip){ctx.translate(W,0);ctx.scale(-1,1)}
+  ctx.drawImage(r.img,0,0,W,H);ctx.restore()
+}
+async function drawColorablePart(file,colorable,color,W,H){
+  let result=resolvePartImg(file);if(!result)return;
+  let img=result.img;
+  if(colorable&&color!=='#ffffff'){const srcKey=(currentView==='right'&&!partsOriginal[`${currentView}/${file}`])?`left/${file}`:`${currentView}/${file}`;img=await getColorizedPart(srcKey,color)}
+  if(!img)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';
+  if(result.needsFlip){ctx.translate(W,0);ctx.scale(-1,1)}
+  ctx.drawImage(img,0,0,W,H);ctx.restore()
+}
+
+// 视图 detail 覆盖：车头/车尾/车门选装时返回替换用的 detail 图（右视图沿用 left + 水平翻转 fallback）
+function resolveDetailOverride(){
+  let item=null;
+  const isLR=(currentView==='left'||currentView==='right');
+  if(currentView==='front'&&selectedFront){item=effFronts().find(x=>x.id===selectedFront)}
+  else if(currentView==='back'&&selectedBack){item=effBacks().find(x=>x.id===selectedBack)}
+  else if(isLR&&selectedDoor){
+    // 车门：用 effDoors()（版本 doors + 全局部件库 doors 并集），与 front/back 的 effFronts/effBacks 保持一致；
+    // 新格式（shared+file，走 drawDoorPart 标定渲染）不做整面替换，避免与标定渲染打架
+    const di=effDoors().find(x=>x.id===selectedDoor);
+    if(di&&!(di.shared&&di.file))item=di;
+  }
+  if(!item)return null;
+  if(isLR){
+    // 车门：left/right 视图各用 details.left/right，无则回退单 detail
+    const dk=currentView==='left'?'left':'right';
+    const doorFile=(item.details&&item.details[dk])||item.detail;
+    if(!doorFile)return null;
+    if(item.shared){
+      const simg=sharedImgs[doorFile];
+      if(simg)return{img:simg,needsFlip:(currentView==='right'&&!(item.details&&item.details.right))}
+    }
+    return resolvePartImg(doorFile)
+  }
+  // front/back 视图：整面替换 detail（shared 优先 shared_parts，否则按版本目录大图）
+  if(!item.detail)return null;
+  if(item.shared){
+    const simg=sharedImgs[item.detail];
+    if(simg)return{img:simg,needsFlip:false}
+  }
+  return resolvePartImg(item.detail)
+}
+// 蒙版替换：front/back 视图选中车头/车尾款且条目有 mask 时整面换蒙版（shared 优先 shared_parts，否则按版本目录大图）
+function resolveMaskOverride(){
+  let item=null;
+  if(currentView==='front'&&selectedFront){item=effFronts().find(x=>x.id===selectedFront)}
+  else if(currentView==='back'&&selectedBack){item=effBacks().find(x=>x.id===selectedBack)}
+  if(!item||!item.mask)return null;
+  if(item.shared){
+    const simg=sharedImgs[item.mask];
+    if(simg)return{img:simg,needsFlip:false}
+  }
+  const pimg=partsOriginal[`${currentView}/${item.mask}`];
+  if(pimg)return{img:pimg,needsFlip:false}
+  return null
+}
+
+// [TP] 构建部件绘制任务列表（按 layer 排序；负图层画在模板之下、非负画在 detail 之上）。
+// 提取为模块级函数：全分辨率 doRender 与预览降采样 doRenderScaled 共用同一套任务构建逻辑。
+function buildPartTasks(W,H){
+  const isLR = currentView==='left'||currentView==='right';
+  doorWarnMsg=null;
+  const tasks=[];
+  if(isLR){
+    // 车轮
+    if(partsConfig||globalParts){
+      const ew=effWheels();
+      const fw=selectedFrontWheel?ew.find(x=>x.id===selectedFrontWheel):null;
+      const rw=selectedRearWheel?ew.find(x=>x.id===selectedRearWheel):null;
+      if(fw||rw)tasks.push({layer:layerOf('wheels'),draw:async()=>{
+        if(fw&&rw&&fw.id===rw.id){await drawWheelPart(fw,'frontWheels','rearWheels',W,H)}
+        else{if(fw)await drawWheelPart(fw,'frontWheels',null,W,H);if(rw)await drawWheelPart(rw,'rearWheels',null,W,H)}
+      }});
+    }
+    // 车头 side
+    if(selectedFront&&(partsConfig||groupParts)){
+      tasks.push({layer:layerOf('fronts'),draw:async()=>{
+        const f=effFronts().find(x=>x.id===selectedFront);
+        if(f){if(f.shared)await drawSharedPart(f.side,anchorKeyFor(f,'fronts'),f.colorable,frontColor,W,H,currentView==='right');else if(f.side)await drawColorablePart(f.side,f.colorable,frontColor,W,H)}
+      }});
+    }
+    // 车尾 side
+    if(selectedBack&&(partsConfig||groupParts)){
+      tasks.push({layer:layerOf('backs'),draw:async()=>{
+        const b=effBacks().find(x=>x.id===selectedBack);
+        if(b){if(b.shared)await drawSharedPart(b.side,anchorKeyFor(b,'backs'),b.colorable,backColor,W,H,currentView==='right');else if(b.side)await drawColorablePart(b.side,b.colorable,backColor,W,H)}
+      }});
+    }
+    // 车门（标定渲染）
+    if(selectedDoor&&(partsConfig||globalParts)){
+      tasks.push({layer:layerOf('doors'),draw:async()=>{
+        const dm=effDoors().find(x=>x.id===selectedDoor);
+        if(dm&&dm.shared&&dm.file){
+          const da=getAnchors(currentView,'doors',W);
+          if(!da||!da.length){doorWarnMsg='车门「'+dm.name+'」：当前视图未标定 doors 锚点（请在标定工具画紫色 #800080 色块并保存），暂不绘制';}
+          else{doorWarnMsg=null;await drawDoorPart(dm.file,W,H)}
+        }
+      }});
+    }
+    // 后视镜
+    tasks.push({layer:layerOf('mirrors'),draw:async()=>{await drawMirrors(W,H)}});
+    // 车顶
+    if(selectedRoof&&partsConfig){
+      tasks.push({layer:layerOf('roof'),draw:async()=>{await drawRoofPart(W,H)}});
+    }
+  }else{
+    // front/back 视图：车门（标定渲染）
+    if(selectedDoor&&(partsConfig||globalParts)){
+      tasks.push({layer:layerOf('doors'),draw:async()=>{
+        const dm=effDoors().find(x=>x.id===selectedDoor);
+        if(dm&&dm.shared&&dm.file){
+          const da=getAnchors(currentView,'doors',W);
+          if(!da||!da.length){doorWarnMsg='车门「'+dm.name+'」：当前视图未标定 doors 锚点（请在标定工具画紫色 #800080 色块并保存），暂不绘制';}
+          else{doorWarnMsg=null;await drawDoorPart(dm.file,W,H)}
+        }
+      }});
+    }
+  }
+  // 自定义类型（侧视图与 front/back 均支持，有锚点才画）
+  partTypes.filter(t=>isCustomPartType(t.id)).forEach(td=>{
+    const tid=td.id;
+    if(!selectedCustom[tid])return;
+    const it=effCustom(tid).find(x=>x.id===selectedCustom[tid]);
+    if(!it||!it.shared)return;
+    const mat=it.side||it.file||(it.files&&(it.files[currentView]||it.files.all||it.files.left));
+    if(!mat)return;
+    tasks.push({layer:layerOf(tid),draw:async()=>{
+      const col=(td.colorable&&customColors[tid])||'#ffffff';
+      await drawSharedPart(mat,anchorKeyFor(it,tid),it.colorable,col,W,H,currentView==='right');
+    }});
+  });
+  tasks.sort((a,b)=>(a.layer||6)-(b.layer||6));
+  return tasks;
+}
+// ---- 渲染 ----
+async function render(){
+  if(renderBusy){
+    // coalesce: record intent + waiters; a single follow-up render runs after the current one
+    const p=new Promise(res=>{ (followUp=followUp||{resolvers:[]}).resolvers.push(res); });
+    return p;
+  }
+  renderBusy=true;
+  try{await doRender()}catch(e){console.error('render error:',e)}finally{
+    renderBusy=false;
+    if(followUp){
+      const f=followUp;followUp=null;
+      render().then(()=>{f.resolvers.forEach(r=>r())});
+    }
+  }
+}
+async function doRender(){
+  if(!currentVariant){liveryLayerCanvas=null;liveryAvailable=false;canvas.width=800;canvas.height=400;ctx.clearRect(0,0,800,400);ctx.fillStyle='#333';ctx.font='20px "Microsoft YaHei"';ctx.textAlign='center';ctx.fillText('等待模板加载...',400,200);buildStatus();return}
+
+  // 每个视图独立尺寸：优先取视图自己的 width/height，否则回退到模板顶层
+  const vcfg = currentVariant.views[currentView];
+  const W = (vcfg && vcfg.width)  || currentVariant.width  || 800;
+  const H = (vcfg && vcfg.height) || currentVariant.height || 400;
+
+  // [PERF] 超大模板预览降采样：S<1 时走降采样合成路径（合成在 RW×RH 画布、最后放大回全分辨率），
+  // 导出（forceFullRes）与普通模板仍走下方全分辨率路径（像素不变）
+  const S=previewScaleFor(W,H);
+  if(S<1)return doRenderScaled(W,H,S);
+
+  if(canvas.width!==W)canvas.width=W;
+  if(canvas.height!==H)canvas.height=H;
+  ctx.clearRect(0,0,W,H);
+  let detail=detailImgs[currentView],detailFlip=false;
+  const dr=resolveDetailOverride();
+  if(dr){detail=dr.img;detailFlip=dr.needsFlip}
+  let mask=maskImgs[currentView],maskFlip=false;
+  const mr=resolveMaskOverride();
+  if(mr){mask=mr.img;maskFlip=mr.needsFlip}
+  let effectiveLivery=liveryImgs[currentView],effectiveFlipH=t().fh;
+  if(currentView==='right'&&leftRightLinked){effectiveLivery=liveryImgs.left||effectiveLivery;effectiveFlipH=!effectiveFlipH}
+  liveryAvailable=!!effectiveLivery; // 提前设置：collectLiveryPartMasks（蒙版并集）依赖本帧涂装可用性，避免首帧不 union
+  // 无 mask 模式：mask 缺失时用当前 detail（含车头/车尾/车门替换后的 detail）的纯白色像素自动生成蒙版；
+  // 有涂装时一次扫描同时生成「蒙版 + 挖空白像素的 detail」（性能优化），无涂装时只需蒙版
+  let maskWasAuto=false,knockedDetail=null;
+  if(!mask){
+    if(effectiveLivery){
+      const pair=await getAutoMaskPair(detail);
+      if(pair){mask=pair.mask;maskWasAuto=true;knockedDetail=pair.knocked}
+    }else{
+      mask=await getAutoMask(detail);maskWasAuto=!!mask
+    }
+  }
+  if(!mask){ctx.fillStyle='#333';ctx.fillText('该视图暂无素材',W/2,H/2);buildStatus();return}
+
+  // 前置图层（front/back 视图，自底向顶）：后视镜 → 车顶 → 主蒙版（涂装）最上覆盖车顶
+  if(currentView==='front'||currentView==='back'){
+    await drawMirrors(W,H);    // 后视镜最底（back 无后视镜素材则不画，直接从车顶开始）
+    await drawRoofPart(W,H);   // 车顶在蒙版（涂装）之下，被涂装覆盖
+  }
+
+  // 涂装覆盖模式：把开启涂装模式的部件白色掩码并入主蒙版（并集 union），
+  // 使涂装覆盖「车身 + 这些部件区域」；纯色模式部件保持独立绘制
+  let mergedMask=mask;
+  // [PERF] mergedMask cached by signature: recompute only when part selection / mask / size changes,
+  // avoids creating a full WxH canvas and re-drawing part masks every frame (TLK ~30-43M px)
+  const maskIdForSig=(m)=>m?(m.src||('auto:'+((detail&&detail.src)||'none'))):'none';
+  // [TP] 自定义类型状态并入签名：勾选/切换自定义部件或模式/颜色后 mergedCache 必须重建（否则涂装覆盖不更新）
+  const customSig=partTypes.filter(t=>isCustomPartType(t.id))
+    .map(t=>t.id+':'+(selectedCustom[t.id]||'')+':'+(customFillMode[t.id]||'')+':'+(customColors[t.id]||'')).join(',');
+  const mergedSig=[currentVariant.id,currentView,W,H,maskIdForSig(mask),maskFlip?1:0,liveryAvailable?1:0,
+    selectedRoof||'',selectedFront||'',selectedBack||'',selectedMirror||'',
+    partFillMode.roof,partFillMode.front,partFillMode.back,partFillMode.mirror,customSig].join('|');
+  if(mergedCache.sig!==mergedSig){
+    const mm=ensureSize(offMerged,W,H);offMerged=mm;
+    const mx=mm.getContext('2d');
+    mx.clearRect(0,0,W,H);
+    mx.save();if(maskFlip){mx.translate(W,0);mx.scale(-1,1)}mx.drawImage(mask,0,0,W,H);mx.restore();
+    const any=await collectLiveryPartMasksInto(mx,W,H);
+    mergedCache={sig:mergedSig,canvas:any?mm:null};
+  }
+  if(mergedCache.canvas)mergedMask=mergedCache.canvas;
+  // [TP] 图层坐标系：detail（模板本身）为基准层 0 —— 负图层（layer<0）部件画在模板本身之下（被涂装/detail 覆盖），
+  // 非负（layer>=0）画在 detail 之上。负图层部件直接画主画布、不做蒙版裁剪：
+  // 蒙版（车身）内被后续涂装层盖住（不出现在 mask 之上），蒙版外保持可见（正常部分保留）。
+  const allTasks=buildPartTasks(W,H);
+  const negTasks=allTasks.filter(t=>(t.layer||6)<0);
+  const posTasks=allTasks.filter(t=>(t.layer||6)>=0);
+  // 负图层部件（layer<0）：画在模板本身之下（先画，被后续涂装/detail 覆盖）
+  for(const t of negTasks){await t.draw()}
+
+  // Layer 1&2: 涂装/底色 + 蒙版 —— 在临时画布上合成后贴回主画布，
+  // destination-in 只裁剪涂装层本身，不会把已置底绘制的正视图后视镜在蒙版透明处擦除
+  const lc=ensureSize(offLivery,W,H);offLivery=lc;
+  const lx=lc.getContext('2d');
+  lx.clearRect(0,0,W,H);
+  const applyMask=()=>{
+    lx.save();lx.globalCompositeOperation='destination-in';
+    if(mergedMask===mask&&maskFlip){lx.translate(W,0);lx.scale(-1,1)}
+    lx.drawImage(mergedMask,0,0,W,H);lx.restore();
+  };
+  if(effectiveLivery){
+    // [TP] 涂装层先铺底色（liveryBackdrop）：涂装图未覆盖到的蒙版（车身）区域显示底色，而不是透明（深色背景下发黑）
+    lx.fillStyle=liveryBackdrop;lx.fillRect(0,0,W,H);
+    lx.save();lx.translate(W/2,H/2);if(t().rot)lx.rotate(t().rot*Math.PI/180);lx.scale(effectiveFlipH?-1:1,t().fv?-1:1);lx.scale(t().scale/100,t().scale/100);lx.translate(t().ox,t().oy);
+    const la=effectiveLivery.width/effectiveLivery.height,ca=W/H;let dw,dh;if(la>ca){dw=W*1.5;dh=dw/la}else{dh=H*1.5;dw=dh*la}
+    lx.drawImage(effectiveLivery,-dw/2,-dh/2,dw,dh);lx.restore();
+    applyMask();
+  }else{lx.fillStyle='#d5d8e0';lx.fillRect(0,0,W,H);applyMask()}
+  ctx.drawImage(lc,0,0);
+  liveryLayerCanvas=lc;
+
+  // Layer 2.5: 贴花 —— 绘制在「涂装+蒙版」之后、「detail(车身细节)」之前。
+  // 期望：贴花只覆盖涂装/主蒙版区域；detail（车窗/车灯/细节线）与后续部件永远盖在贴花之上（贴花不遮挡车身细节）。
+  // 仍受蒙版裁剪（destination-in mergedMask）；选中框/手柄为覆盖层（导出 PNG 时临时取消选中重绘，不进入图片）。
+  // [PERF] decal layer cached by signature: reuse composite when decals/mask/size unchanged,
+  // so slider/drag frames do not re-composite the full decal layer (destination-in) each time
+  const decalSig=[W,H,mergedSig,decalVersion,decals.length].join('|');
+  if(decals.length&&mask){
+    let dc=null;
+    if(decalCache.sig!==decalSig){
+      dc=ensureSize(offDecal,W,H);offDecal=dc;
+      const dx=dc.getContext('2d');
+      dx.clearRect(0,0,W,H);
+      for(const d of decals){
+        dx.save();
+        if(d.opacity!=null)dx.globalAlpha=d.opacity;
+        dx.translate(d.x,d.y);
+        if(d.rotation)dx.rotate(d.rotation*Math.PI/180);
+        dx.scale((d.scale||1)*(d.sx||1),(d.scale||1)*(d.sy||1)); // [TP] 非等比拉伸 sx/sy
+        dx.drawImage(d.img,-d.img.width/2,-d.img.height/2);
+        dx.restore();
+      }
+      dx.save();dx.globalCompositeOperation='destination-in';
+      // 用 mergedMask（含 collectLiveryPartMasks 并集后的蒙版）裁剪：开启涂装覆盖的部件区域既是涂装区也是贴花区；
+      // flip 处理与主蒙版 applyMask 一致（union 画布已含 maskFlip，仅原始 mask 需单独翻转）
+      if(mergedMask===mask&&maskFlip){dx.translate(W,0);dx.scale(-1,1)}
+      dx.drawImage(mergedMask,0,0,W,H);dx.restore();
+      decalCache={sig:decalSig,canvas:dc};
+    }else{dc=decalCache.canvas}
+    if(dc)ctx.drawImage(dc,0,0);
+  }else if(decalCache.sig!==decalSig){decalCache={sig:decalSig,canvas:null}}
+
+  // Layer 3: 细节（车头/车尾/车门选装时替换默认 detail；右视图 fallback left + 翻转）
+  if(detail){
+    let dImg=detail;
+    // 有涂装：detail 白色像素是可涂装覆盖区（白色=可涂装区语义，无论有无手工 mask），挖空让涂装从车身透出，
+    // 否则白色车身盖在涂装层之上（「上传涂装后车身仍纯白」）。
+    // 无 mask 模式 knockedDetail 已由 getAutoMaskPair 一次扫描生成（缓存）；有手工 mask 模式用 getKnockedDetail（缓存）
+    if(effectiveLivery){
+      let kd=knockedDetail;
+      if(!kd)kd=await getKnockedDetail(detail);
+      if(kd)dImg=kd;
+    }
+    ctx.save();
+    if(detailFlip){ctx.translate(W,0);ctx.scale(-1,1)}
+    ctx.globalCompositeOperation='source-over';ctx.drawImage(dImg,0,0,W,H);ctx.restore()
+  }
+
+  // 非负图层部件（layer>=0）：画在模板 detail 之上（按 layer 升序，数字小先画=靠底）。
+  // 负图层（layer<0）已在 detail 之前绘制（画在模板本身之下）。
+  for(const t of posTasks){await t.draw()}
+
+  // 选中框/手柄覆盖层永远最顶（导出 PNG 时临时取消选中，不进入图片）
+  if(selectedDecal){drawDecalOverlay()}
+
+  roofWarnMsg=(partFillMode.roof==='livery'&&selectedRoof&&roofAnchorHuge(W,H))?'车顶标定范围较大（占画布≥40%）：涂装覆盖将覆盖车顶素材的白色区域，车身主蒙版涂装不受影响；如需车顶保持原样请改「纯色」':null;
+  buildStatus();
+  renderDecalList();
+}
+
+// [PERF] 超大模板（如 A380 16384×4270≈7000 万像素）预览降采样渲染：
+// 全部图层在 S×S 分辨率（RW×RH）的离屏画布上合成，最后一次性放大回全分辨率主画布。
+// 与全分辨率路径的差异仅在「画布尺寸 + 统一 scale(S) 变换 + 跨画布贴回时重置变换」，
+// 绘制顺序/合成规则（destination-in 蒙版裁剪、贴花层缓存、负/非负图层、选中框覆盖层）完全一致。
+// 仅影响交互预览；导出（downloadResult 置 forceFullRes）与 <=12000 的模板走全分辨率路径，像素不变。
+async function doRenderScaled(W,H,S){
+  const RW=Math.max(1,Math.round(W*S)),RH=Math.max(1,Math.round(H*S));
+  const setId=(c)=>{c.setTransform(1,0,0,1,0,0)};
+  const setS=(c)=>{c.setTransform(S,0,0,S,0,0)};
+
+  // ---- 素材解析与蒙版（与全分辨率路径共用同一套缓存）----
+  let detail=detailImgs[currentView],detailFlip=false;
+  const dr=resolveDetailOverride();
+  if(dr){detail=dr.img;detailFlip=dr.needsFlip}
+  let mask=maskImgs[currentView],maskFlip=false;
+  const mr=resolveMaskOverride();
+  if(mr){mask=mr.img;maskFlip=mr.needsFlip}
+  let effectiveLivery=liveryImgs[currentView],effectiveFlipH=t().fh;
+  if(currentView==='right'&&leftRightLinked){effectiveLivery=liveryImgs.left||effectiveLivery;effectiveFlipH=!effectiveFlipH}
+  liveryAvailable=!!effectiveLivery; // 提前设置：collectLiveryPartMasks（蒙版并集）依赖本帧涂装可用性，避免首帧不 union
+  let maskWasAuto=false,knockedDetail=null;
+  if(!mask){
+    if(effectiveLivery){
+      const pair=await getAutoMaskPair(detail);
+      if(pair){mask=pair.mask;maskWasAuto=true;knockedDetail=pair.knocked}
+    }else{
+      mask=await getAutoMask(detail);maskWasAuto=!!mask
+    }
+  }
+  if(!mask){ctx.fillStyle='#333';ctx.fillText('该视图暂无素材',W/2,H/2);buildStatus();return}
+
+  // ---- mergedMask（签名含缩放系数 S，预览/导出切换自动重建缓存）----
+  const maskIdForSig=(m)=>m?(m.src||('auto:'+((detail&&detail.src)||'none'))):'none';
+  const customSig=partTypes.filter(t=>isCustomPartType(t.id))
+    .map(t=>t.id+':'+(selectedCustom[t.id]||'')+':'+(customFillMode[t.id]||'')+':'+(customColors[t.id]||'')).join(',');
+  const mergedSig=[currentVariant.id,currentView,W,H,'S'+S,maskIdForSig(mask),maskFlip?1:0,liveryAvailable?1:0,
+    selectedRoof||'',selectedFront||'',selectedBack||'',selectedMirror||'',
+    partFillMode.roof,partFillMode.front,partFillMode.back,partFillMode.mirror,customSig].join('|');
+  if(mergedCache.sig!==mergedSig){
+    const mm=ensureSize(offMerged,RW,RH);offMerged=mm;
+    const mx=mm.getContext('2d');
+    setId(mx);mx.clearRect(0,0,RW,RH);
+    setS(mx);mx.save();if(maskFlip){mx.translate(W,0);mx.scale(-1,1)}mx.drawImage(mask,0,0,W,H);mx.restore();
+    const any=await collectLiveryPartMasksInto(mx,W,H);
+    mergedCache={sig:mergedSig,canvas:any?mm:null};
+  }
+  let mergedMask=mask;
+  if(mergedCache.canvas)mergedMask=mergedCache.canvas;
+
+  // ---- 合成帧（RW×RH）：全部图层画在这里，最后一次性放大回主画布 ----
+  const frame=ensureSize(offFrame,RW,RH);offFrame=frame;
+  const fx=frame.getContext('2d');
+  setId(fx);fx.clearRect(0,0,RW,RH);
+  const prevCtx=ctx;
+  ctx=fx; // 部件绘制函数共用全局 ctx（负/非负图层、前置后视镜/车顶等）
+  try{
+    setS(fx);
+    // 前置图层（front/back 视图）：后视镜 → 车顶 → 主蒙版（涂装）最上覆盖车顶
+    if(currentView==='front'||currentView==='back'){
+      await drawMirrors(W,H);
+      await drawRoofPart(W,H);
+    }
+    const allTasks=buildPartTasks(W,H);
+    const negTasks=allTasks.filter(t=>(t.layer||6)<0);
+    const posTasks=allTasks.filter(t=>(t.layer||6)>=0);
+    for(const t of negTasks){await t.draw()}
+
+    // Layer 1&2: 涂装/底色 + 蒙版（destination-in 只裁剪涂装层本身）
+    const lc=ensureSize(offLivery,RW,RH);offLivery=lc;
+    const lx=lc.getContext('2d');
+    setId(lx);lx.clearRect(0,0,RW,RH);
+    setS(lx);
+    const applyMask=()=>{
+      lx.save();lx.globalCompositeOperation='destination-in';
+      if(mergedMask===mask&&maskFlip){lx.translate(W,0);lx.scale(-1,1)}
+      lx.drawImage(mergedMask,0,0,W,H);lx.restore();
+    };
+    if(effectiveLivery){
+      // [TP] 涂装层先铺底色（setS 变换下 fillRect(0,0,W,H) 等价铺满 RW×RH）
+      lx.fillStyle=liveryBackdrop;lx.fillRect(0,0,W,H);
+      lx.save();lx.translate(W/2,H/2);if(t().rot)lx.rotate(t().rot*Math.PI/180);lx.scale(effectiveFlipH?-1:1,t().fv?-1:1);lx.scale(t().scale/100,t().scale/100);lx.translate(t().ox,t().oy);
+      const la=effectiveLivery.width/effectiveLivery.height,ca=W/H;let dw,dh;if(la>ca){dw=W*1.5;dh=dw/la}else{dh=H*1.5;dw=dh*la}
+      lx.drawImage(effectiveLivery,-dw/2,-dh/2,dw,dh);lx.restore();
+      applyMask();
+    }else{lx.fillStyle='#d5d8e0';lx.fillRect(0,0,W,H);applyMask()}
+    setId(fx);fx.drawImage(lc,0,0);setS(fx);
+
+    // Layer 2.5: 贴花（仍受 mergedMask 裁剪；签名含 S，预览/导出切换自动重建）
+    const decalSig=[W,H,'S'+S,mergedSig,decalVersion,decals.length].join('|');
+    if(decals.length&&mask){
+      let dc=null;
+      if(decalCache.sig!==decalSig){
+        dc=ensureSize(offDecal,RW,RH);offDecal=dc;
+        const dx=dc.getContext('2d');
+        setId(dx);dx.clearRect(0,0,RW,RH);
+        setS(dx);
+        for(const d of decals){
+          dx.save();
+          if(d.opacity!=null)dx.globalAlpha=d.opacity;
+          dx.translate(d.x,d.y);
+          if(d.rotation)dx.rotate(d.rotation*Math.PI/180);
+          dx.scale((d.scale||1)*(d.sx||1),(d.scale||1)*(d.sy||1)); // [TP] 非等比拉伸 sx/sy
+          dx.drawImage(d.img,-d.img.width/2,-d.img.height/2);
+          dx.restore();
+        }
+        dx.save();dx.globalCompositeOperation='destination-in';
+        if(mergedMask===mask&&maskFlip){dx.translate(W,0);dx.scale(-1,1)}
+        dx.drawImage(mergedMask,0,0,W,H);dx.restore();
+        decalCache={sig:decalSig,canvas:dc};
+      }else{dc=decalCache.canvas}
+      setId(fx);fx.drawImage(dc,0,0);setS(fx);
+    }else if(decalCache.sig!==decalSig){decalCache={sig:decalSig,canvas:null}}
+
+    // Layer 3: 细节（有涂装时挖空白像素）
+    if(detail){
+      let dImg=detail;
+      if(effectiveLivery){
+        let kd=knockedDetail;
+        if(!kd)kd=await getKnockedDetail(detail);
+        if(kd)dImg=kd;
+      }
+      fx.save();
+      if(detailFlip){fx.translate(W,0);fx.scale(-1,1)}
+      fx.globalCompositeOperation='source-over';fx.drawImage(dImg,0,0,W,H);fx.restore()
+    }
+    // 非负图层部件（layer>=0）
+    for(const t of posTasks){await t.draw()}
+
+    // ---- 一次性放大回全分辨率主画布 + 选中框/手柄覆盖层（全分辨率、保持清晰）----
+    ctx=prevCtx;
+    if(canvas.width!==W)canvas.width=W;
+    if(canvas.height!==H)canvas.height=H;
+    // 'copy' 合成：整幅覆盖（透明区域保持透明），等价于 clearRect+source-over 但省一次全分辨率清除
+    ctx.save();
+    ctx.globalCompositeOperation='copy';
+    ctx.drawImage(frame,0,0,RW,RH,0,0,W,H);
+    ctx.restore();
+    if(selectedDecal){drawDecalOverlay()}
+  }finally{
+    ctx=prevCtx; // 异常也必须还原全局 ctx，避免后续渲染画到离屏画布上
+  }
+  roofWarnMsg=(partFillMode.roof==='livery'&&selectedRoof&&roofAnchorHuge(W,H))?'车顶标定范围较大（占画布≥40%）：涂装覆盖将覆盖车顶素材的白色区域，车身主蒙版涂装不受影响；如需车顶保持原样请改「纯色」':null;
+  buildStatus();
+  renderDecalList();
+}
+
+// ---- 涂装上传 ----
+liveryUpload.addEventListener('change',async(e)=>{const f=e.target.files[0];if(!f)return;pushUndo();setStatus('处理...','');const r=new FileReader();r.onload=async(ev)=>{const raw=new Image();raw.onload=async()=>{const p=await fillTransparentWithWhite(raw);liveryImgs[currentView]=p;if(leftRightLinked){if(currentView==='left')liveryImgs.right=p;else if(currentView==='right')liveryImgs.left=p};warmAutoCaches();setStatus('✓ '+vL(currentView)+'涂装已加载','ok');updateUploadUI();if(autoFitOnUpload&&autoFitOnUpload.checked)await autoFitLivery();else render()};raw.src=ev.target.result};r.readAsDataURL(f)});
+
+// ---- [TP] 涂装自动适配车身 ----
+// 扫描当前视图蒙版（mergedCache 并集优先，fallback 手工 mask）的非透明像素包围盒（降采样 1/50，
+// 大模板也只有几万像素），按 doRender 的 1.5 倍基础绘制规则反推 scale/ox/oy，使涂装恰好盖满车身。
+async function autoFitLivery(){
+  if(!currentVariant){setStatus('请先选择模板','warn');return}
+  const vcfg=currentVariant.views&&currentVariant.views[currentView];
+  const W=(vcfg&&vcfg.width)||currentVariant.width||canvas.width||800;
+  const H=(vcfg&&vcfg.height)||currentVariant.height||canvas.height||400;
+  const eff=liveryImgs[currentView]||(currentView==='right'&&leftRightLinked?liveryImgs.left:null);
+  if(!eff){setStatus('请先上传涂装','warn');return}
+  const src=mergedCache.canvas||maskImgs[currentView]||null;
+  if(!src){setStatus('没有可用的车身蒙版，无法自动适配','warn');return}
+  const sw=Math.max(2,Math.round(W/50)),sh=Math.max(2,Math.round(H/50));
+  const sc=document.createElement('canvas');sc.width=sw;sc.height=sh;
+  const sxc=sc.getContext('2d');sxc.drawImage(src,0,0,sw,sh);
+  let dd;
+  try{dd=sxc.getImageData(0,0,sw,sh).data}catch(e){dd=null}
+  if(!dd){setStatus('无法读取蒙版像素','warn');return}
+  let x0=sw,y0=sh,x1=-1,y1=-1;
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+    if(dd[(y*sw+x)*4+3]>10){
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+    }
+  }
+  if(x1<0){setStatus('蒙版内没有不透明区域，无法自动适配','warn');return}
+  const bbox={x:Math.round(x0*W/sw),y:Math.round(y0*H/sh),w:Math.round((x1-x0+1)*W/sw),h:Math.round((y1-y0+1)*H/sh)};
+  // 基础绘制尺寸（与 doRender 的 1.5 倍规则一致）
+  const la=eff.width/eff.height,ca=W/H;let bw,bh;
+  if(la>ca){bw=W*1.5;bh=bw/la}else{bh=H*1.5;bw=bh*la}
+  // cover：取两方向缩放较大者，涂装恰好盖满车身（蒙版外部分会被裁剪）
+  const s=Math.max(bbox.w/bw,bbox.h/bh)*100;
+  const ox=Math.round(bbox.x+bbox.w/2-W/2);
+  const oy=Math.round(bbox.y+bbox.h/2-H/2);
+  pushUndo();
+  const x=t();
+  x.scale=Math.max(10,Math.min(400,Math.round(s)));
+  x.ox=Math.max(-10000,Math.min(10000,ox));
+  x.oy=Math.max(-10000,Math.min(10000,oy));
+  x.rot=0; // 旋转会使覆盖范围变化，自动适配时归零
+  syncMirrorTransform();syncSliderUI();
+  setStatus('✓ 已按车身自动适配（缩放 '+x.scale+'%）','ok');
+  render();
+}
+document.getElementById('autoFitBtn').addEventListener('click',autoFitLivery);
+
+// ---- 滑块 ----
+// [TP] 滑块连续触发：首次 input 记一次 undo（500ms 窗口内不重复记）
+let sliderUndoTimer=null;
+function sliderUndoGuard(){if(sliderUndoTimer)return;pushUndo();sliderUndoTimer=setTimeout(()=>{sliderUndoTimer=null},500)}
+// [PERF] syncSliderUI 高频路径（滑块/滚轮/画布拖拽/方向键）合并到 rAF：input/mousemove 事件可超 60Hz，
+// 直接同步会每事件写 ~9 个 DOM 属性（布局失效次数随事件频率走）；合并后每帧至多一次，显示无感。
+let sliderUIPending=false;
+function scheduleSliderUI(){
+  if(sliderUIPending)return;
+  sliderUIPending=true;
+  requestAnimationFrame(()=>{sliderUIPending=false;syncSliderUI()});
+}
+function syncSliderUI(){const x=t();document.getElementById('scaleVal').textContent=x.scale;document.getElementById('offsetXVal').textContent=x.ox;document.getElementById('offsetYVal').textContent=x.oy;document.getElementById('rotateVal').textContent=x.rot;scaleSlider.value=x.scale;offsetXSlider.value=x.ox;offsetYSlider.value=x.oy;rotateSlider.value=x.rot;flipHBtn.textContent='↔ 水平翻转: '+(x.fh?'开':'关');flipVBtn.textContent='↕ 垂直翻转: '+(x.fv?'开':'关');flipHBtn.classList.toggle('active',x.fh);flipVBtn.classList.toggle('active',x.fv)}
+scaleSlider.addEventListener('input',()=>{sliderUndoGuard();t().scale=+scaleSlider.value;syncMirrorTransform();scheduleSliderUI();scheduleRender()});offsetXSlider.addEventListener('input',()=>{sliderUndoGuard();t().ox=+offsetXSlider.value;syncMirrorTransform();scheduleSliderUI();scheduleRender()});offsetYSlider.addEventListener('input',()=>{sliderUndoGuard();t().oy=+offsetYSlider.value;syncMirrorTransform();scheduleSliderUI();scheduleRender()});rotateSlider.addEventListener('input',()=>{sliderUndoGuard();t().rot=+rotateSlider.value;syncMirrorTransform();scheduleSliderUI();scheduleRender()});
+function syncMirrorTransform(){if(!leftRightLinked)return;const src=t();let dst;if(currentView==='left')dst=transforms.right;else if(currentView==='right')dst=transforms.left;else return;dst.scale=src.scale;dst.ox=src.ox;dst.oy=src.oy;dst.rot=src.rot;dst.fv=src.fv}function toggleFlipH(){pushUndo();t().fh=!t().fh;syncMirrorTransform();syncSliderUI();render()}function toggleFlipV(){pushUndo();t().fv=!t().fv;syncMirrorTransform();syncSliderUI();render()}function resetTransform(){pushUndo();const x=t();x.scale=100;x.ox=0;x.oy=0;x.rot=0;x.fh=false;x.fv=false;syncMirrorTransform();syncSliderUI();render()}
+
+// [TP] 增强全部颜色输入（色板 + hex/HSL 文本输入）
+enhanceColorInput(frontColorEl);enhanceColorInput(backColorEl);enhanceColorInput(roofColorEl);enhanceColorInput(mirrorColorEl);enhanceColorInput(liveryBackdropEl);
+
+// ---- 模板/部件切换 ----
+templateSelect.addEventListener('change',()=>selectGroup(templateSelect.value));
+variantSelect.addEventListener('change',()=>selectVariant(variantSelect.value));
+frontSelect.addEventListener('change',()=>{pushUndo();selectedFront=frontSelect.value||null;updateFillModeUI();render()});
+backSelect.addEventListener('change',()=>{pushUndo();selectedBack=backSelect.value||null;updateFillModeUI();render()});
+doorSelect.addEventListener('change',()=>{pushUndo();selectedDoor=doorSelect.value||null;render()});
+frontWheelSelect.addEventListener('change',()=>{pushUndo();selectedFrontWheel=frontWheelSelect.value||null;render()});
+rearWheelSelect.addEventListener('change',()=>{pushUndo();selectedRearWheel=rearWheelSelect.value||null;render()});
+roofSelect.addEventListener('change',()=>{pushUndo();selectedRoof=roofSelect.value||null;updateFillModeUI();render()});
+mirrorSelect.addEventListener('change',()=>{pushUndo();selectedMirror=mirrorSelect.value||null;updateFillModeUI();render()});
+
+// ---- 改色 ----
+let ct=null;
+// [TP] 颜色输入增强：色板 + 十六进制直接输入 + HSL 模式。内部状态一律 #RRGGBB。
+function hslToHex(h, s, l){
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100;
+  const f = (n) => { const k = (n + h / 30) % 12; const a = s * Math.min(l, 1 - l); const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, "0"); };
+  return "#" + f(0) + f(8) + f(4);
+}
+function parseColorInput(str){
+  const s = String(str || "").trim().toLowerCase();
+  if(!s) return null;
+  const hexM = s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if(hexM){
+    let h = hexM[1];
+    if(h.length === 3) h = h.split("").map(c => c + c).join("");
+    return "#" + h;
+  }
+  const hslM = s.match(/^hsl\(\s*([\d.]+)\s*[, ]\s*([\d.]+)%?\s*[, ]\s*([\d.]+)%?\s*\)$/);
+  if(hslM){
+    const h = parseFloat(hslM[1]), s2 = parseFloat(hslM[2]), l = parseFloat(hslM[3]);
+    if(!isNaN(h) && !isNaN(s2) && !isNaN(l)) return hslToHex(h, s2, l);
+  }
+  return null;
+}
+// 增强一个颜色 input：右侧插入文本输入，支持 #RGB/#RRGGBB/hsl(h,s%,l%)。
+// 色板变化 → 同步文本；文本生效 → 更新色板并 dispatch input（既有 handler 负责状态+渲染）；
+// onApply（可选）在文本生效时直接回调（用于无 input 委托的场景，如 admin 列表行内）。
+function enhanceColorInput(colorEl, onApply){
+  if(!colorEl || colorEl.dataset.enhanced) return;
+  colorEl.dataset.enhanced = "1";
+  const wrap = colorEl.parentElement;
+  if(!wrap) return;
+  const txt = document.createElement("input");
+  txt.type = "text";
+  txt.className = "color-hex-input";
+  txt.value = colorEl.value || "#ffffff";
+  txt.style.cssText = "flex:1;min-width:76px;padding:5px 8px;border-radius:6px;border:1px solid #0f3460;background:#1a1a2e;color:#e0e0e0;font-size:0.8em";
+  txt.title = "支持 #RRGGBB / #RGB / hsl(h,s%,l%)，回车或失焦生效";
+  wrap.appendChild(txt);
+  const syncFromColor = () => { txt.value = colorEl.value; };
+  const applyFromText = () => {
+    const hex = parseColorInput(txt.value);
+    if(hex){
+      if(colorEl.value !== hex) colorEl.value = hex;
+      txt.value = hex;
+      txt.style.borderColor = "#0f3460";
+      if(onApply) onApply(hex);
+      try{ colorEl.dispatchEvent(new Event("input", { bubbles: true })); }catch(e){}
+      return true;
+    }
+    txt.style.borderColor = "#f06060";
+    setTimeout(() => { txt.style.borderColor = "#0f3460"; }, 900);
+    return false;
+  };
+  colorEl.addEventListener("input", syncFromColor);
+  txt.addEventListener("change", applyFromText);
+  txt.addEventListener("keydown", (e) => { if(e.key === "Enter"){ e.preventDefault(); applyFromText(); } });
+}
+// 颜色 input：连续触发，只在每次「开始修改」时记一次 undo（用 dataset 标志）
+function colorUndoGuard(el){if(!el.dataset.undop){el.dataset.undop='1';pushUndo()}clearTimeout(ct);setTimeout(()=>{el.dataset.undop=''},500)}
+frontColorEl.addEventListener('input',()=>{colorUndoGuard(frontColorEl);frontColor=frontColorEl.value;clearTimeout(ct);ct=setTimeout(()=>{const f=effFronts().find(x=>x.id===selectedFront);if(f?.side)clearColorizedFor(f.side);render()},150)});
+backColorEl.addEventListener('input',()=>{colorUndoGuard(backColorEl);backColor=backColorEl.value;clearTimeout(ct);ct=setTimeout(()=>{const b=effBacks().find(x=>x.id===selectedBack);if(b?.side)clearColorizedFor(b.side);render()},150)});
+roofColorEl.addEventListener('input',()=>{colorUndoGuard(roofColorEl);roofColor=roofColorEl.value;clearTimeout(ct);ct=setTimeout(()=>{const r=partsConfig?.roof?.find(x=>x.id===selectedRoof);if(r){if(r.file)clearColorizedFor(r.file);if(r.files){for(const k in r.files)clearColorizedFor(r.files[k])}}render()},150)});
+mirrorColorEl.addEventListener('input',()=>{colorUndoGuard(mirrorColorEl);mirrorColor=mirrorColorEl.value;clearTimeout(ct);ct=setTimeout(()=>{const m=effMirrors().find(x=>x.id===selectedMirror);if(m?.file)clearColorizedFor(m.file);render()},150)});
+liveryBackdropEl.addEventListener('input',()=>{colorUndoGuard(liveryBackdropEl);liveryBackdrop=liveryBackdropEl.value;clearTimeout(ct);ct=setTimeout(()=>{render()},150)});
+
+// ---- 部件上色模式（纯色/涂装）----
+frontFillMode.addEventListener('change',()=>{pushUndo();partFillMode.front=frontFillMode.value;updateFillModeUI();render()});
+backFillMode.addEventListener('change',()=>{pushUndo();partFillMode.back=backFillMode.value;updateFillModeUI();render()});
+roofFillMode.addEventListener('change',()=>{pushUndo();partFillMode.roof=roofFillMode.value;updateFillModeUI();render()});
+mirrorFillMode.addEventListener('change',()=>{pushUndo();partFillMode.mirror=mirrorFillMode.value;updateFillModeUI();render()});
+
+// ---- 贴花：数据与几何辅助 ----
+function loadFileAsImage(file){return new Promise((res)=>{const r=new FileReader();r.onload=ev=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=ev.target.result};r.onerror=()=>res(null);r.readAsDataURL(file)})}
+// 上传去白底（白色像素转透明，沿用 PAINT_WHITE_RGB 阈值）
+// [PERF] 扫描默认在 Web Worker 执行（不冻结主线程），返回 kept/total 供容错决策；
+// Worker 不可用/失败时回退主线程同步扫描（原逻辑逐字节不变），两种路径像素结果一致。
+async function removeWhiteBg(img){
+  const r=await scanRemoveWhite(img);
+  if(r){
+    // 容错：若贴花本身是白/浅色图导致几乎全部被挖空，回退原图，避免「上传后贴花完全不可见」
+    if(r.kept<r.total*0.02)return img;
+    return r.canvas;
+  }
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const cx=c.getContext('2d');cx.drawImage(img,0,0);
+  const id=cx.getImageData(0,0,c.width,c.height),d=id.data;
+  let kept=0,total=0;
+  for(let i=0;i<d.length;i+=4){
+    total++;
+    if(d[i+3]>0&&d[i]>=PAINT_WHITE_RGB&&d[i+1]>=PAINT_WHITE_RGB&&d[i+2]>=PAINT_WHITE_RGB){d[i+3]=0}
+    else if(d[i+3]>0){kept++}
+  }
+  cx.putImageData(id,0,0);
+  // 容错：若贴花本身是白/浅色图导致几乎全部被挖空，回退原图，避免「上传后贴花完全不可见」
+  if(kept < total*0.02)return img;
+  return c;
+}
+// 上传时贴花默认放画布中心；若中心落在当前视图蒙版透明区（如车窗），自动吸附到最近的蒙版不透明点，
+// 保证上传后贴花可见（蒙版裁剪仍生效，只是初始位置落在车身上）
+function snapDecalToMask(d,W,H){
+  let maskSrc=maskImgs[currentView];
+  if(!maskSrc){
+    // autoMasks 的 key 可能是「替换后的 detail」（front/back 有车头/车尾替换时），直接取任意已生成的蒙版做吸附
+    for(const v of autoMasks.values()){if(v){maskSrc=v;break}}
+  }
+  if(!maskSrc)return;
+  try{
+    const sw=Math.max(40,Math.round(W/100)),sh=Math.max(20,Math.round(H/100));
+    const sc=document.createElement('canvas');sc.width=sw;sc.height=sh;
+    const sxc=sc.getContext('2d');sxc.drawImage(maskSrc,0,0,sw,sh);
+    const id=sxc.getImageData(0,0,sw,sh),dd=id.data;
+    const cxp=Math.round(sw/2),cyp=Math.round(sh/2);
+    const maxR=Math.max(sw,sh);
+    for(let r=0;r<=maxR;r++){
+      const step=Math.max(4,Math.round(28-r/12));
+      for(let a=0;a<360;a+=step){
+        const xx=Math.round(cxp+r*Math.cos(a*Math.PI/180));
+        const yy=Math.round(cyp+r*Math.sin(a*Math.PI/180));
+        if(xx<0||xx>=sw||yy<0||yy>=sh)continue;
+        if(dd[(yy*sw+xx)*4+3]>100){d.x=Math.round(xx*W/sw);d.y=Math.round(yy*H/sh);return}
+      }
+    }
+  }catch(e){}
+}
+// 贴花四角（画布坐标，按中心+缩放+旋转）
+function decalCorners(d){
+  const sx=d.sx||1,sy=d.sy||1;
+  const w=d.img.width*d.scale*sx/2,h=d.img.height*d.scale*sy/2;
+  const rad=d.rotation*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+  return [[-w,-h],[w,-h],[w,h],[-w,h]].map(p=>({x:d.x+p[0]*cos-p[1]*sin,y:d.y+p[0]*sin+p[1]*cos}));
+}
+// 点是否在贴花变换矩形内
+function inDecalRect(d,px,py){
+  const sx=d.sx||1,sy=d.sy||1;
+  const dx=px-d.x,dy=py-d.y;
+  const rad=-d.rotation*Math.PI/180;
+  const lx=dx*Math.cos(rad)-dy*Math.sin(rad);
+  const ly=dx*Math.sin(rad)+dy*Math.cos(rad);
+  return Math.abs(lx)<=d.img.width*d.scale*sx/2&&Math.abs(ly)<=d.img.height*d.scale*sy/2;
+}
+function overlayK(){return Math.max(1,canvas.width/Math.max(1,canvas.clientWidth))}
+// 命中检测：旋转柄/四角缩放柄/贴花本体
+function hitDecalHandle(px,py){
+  if(!decals.length)return null;
+  // 显示固定尺寸 × k（k=画布像素/显示像素），保证在超大画布下缩小时手柄仍可点中
+  const k=overlayK(),hs=Math.max(10,12*k);
+  if(selectedDecal){
+    const d=selectedDecal,pts=decalCorners(d);
+    for(let i=0;i<4;i++){if(Math.abs(px-pts[i].x)<=hs&&Math.abs(py-pts[i].y)<=hs)return{d,drag:'scale',corner:i}}
+    const topMid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+    const ex=pts[1].x-pts[0].x,ey=pts[1].y-pts[0].y,len=Math.sqrt(ex*ex+ey*ey)||1;
+    const rl=Math.max(18,26*k);
+    let nx=-ey/len,ny=ex/len;
+    const ccx=(pts[0].x+pts[1].x+pts[2].x+pts[3].x)/4,ccy=(pts[0].y+pts[1].y+pts[2].y+pts[3].y)/4;
+    if((topMid.x+nx*rl-ccx)*nx+(topMid.y+ny*rl-ccy)*ny<0){nx=-nx;ny=-ny}
+    const rp={x:topMid.x+nx*rl,y:topMid.y+ny*rl};
+    if(Math.abs(px-rp.x)<=hs&&Math.abs(py-rp.y)<=hs)return{d,drag:'rotate'};
+    // [TP] 四边中点拉伸手柄：左/右边=水平拉伸(sx)，上/下边=垂直拉伸(sy)
+    for(let i=0;i<4;i++){
+      const mid={x:(pts[i].x+pts[(i+1)%4].x)/2,y:(pts[i].y+pts[(i+1)%4].y)/2};
+      if(Math.abs(px-mid.x)<=hs&&Math.abs(py-mid.y)<=hs)return{d,drag:(i===1||i===3)?'stretchX':'stretchY'};
+    }
+  }
+  for(let i=decals.length-1;i>=0;i--){
+    const d=decals[i];
+    if(inDecalRect(d,px,py))return{d,drag:selectedDecal===d?'move':'select'};
+  }
+  return null;
+}
+// 选中框与手柄（覆盖层绘制，导出时临时取消选中不进入 PNG）
+function drawDecalOverlay(){
+  const d=selectedDecal;
+  if(!d)return;
+  const k=overlayK(),pts=decalCorners(d);
+  ctx.save();
+  // [TP] 多选：其余选中贴花画橙色虚线框（不画手柄）
+  for(const other of selectedDecals){
+    if(other===d)continue;
+    const opts=decalCorners(other);
+    ctx.save();
+    ctx.strokeStyle='#ffb347';ctx.lineWidth=Math.max(2,2*k);ctx.setLineDash([6*k,4*k]);
+    ctx.beginPath();ctx.moveTo(opts[0].x,opts[0].y);
+    for(let i=1;i<4;i++)ctx.lineTo(opts[i].x,opts[i].y);
+    ctx.closePath();ctx.stroke();ctx.restore();
+  }
+  // 选中框：加粗亮色虚线（显示约 3px 宽、8px 虚线节）
+  ctx.strokeStyle='#4da3ff';ctx.lineWidth=Math.max(3,3*k);ctx.setLineDash([8*k,5*k]);
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<4;i++)ctx.lineTo(pts[i].x,pts[i].y);
+  ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+  // 四角缩放手柄（显示约 11px 方块）
+  const hs=Math.max(9,11*k);
+  for(const p of pts){ctx.fillStyle='#4da3ff';ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1.5,2*k);ctx.fillRect(p.x-hs/2,p.y-hs/2,hs,hs);ctx.strokeRect(p.x-hs/2,p.y-hs/2,hs,hs)}
+  // [TP] 四边中点拉伸手柄（菱形）：左/右=水平、上/下=垂直
+  const hs2=Math.max(6,8*k);
+  for(let i=0;i<4;i++){
+    const mid={x:(pts[i].x+pts[(i+1)%4].x)/2,y:(pts[i].y+pts[(i+1)%4].y)/2};
+    ctx.fillStyle='#ffb347';ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1,1.5*k);
+    ctx.beginPath();ctx.moveTo(mid.x-hs2,mid.y);ctx.lineTo(mid.x,mid.y-hs2);ctx.lineTo(mid.x+hs2,mid.y);ctx.lineTo(mid.x,mid.y+hs2);ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  // 顶部旋转柄（显示约 26px 长柄 + 9px 圆点）
+  const topMid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+  const ex=pts[1].x-pts[0].x,ey=pts[1].y-pts[0].y,len=Math.sqrt(ex*ex+ey*ey)||1;
+  const rl=Math.max(18,26*k);
+  let nx=-ey/len,ny=ex/len;
+  const ccx=(pts[0].x+pts[1].x+pts[2].x+pts[3].x)/4,ccy=(pts[0].y+pts[1].y+pts[2].y+pts[3].y)/4;
+  if((topMid.x+nx*rl-ccx)*nx+(topMid.y+ny*rl-ccy)*ny<0){nx=-nx;ny=-ny}
+  const rp={x:topMid.x+nx*rl,y:topMid.y+ny*rl};
+  ctx.strokeStyle='#4da3ff';ctx.lineWidth=Math.max(2,3*k);
+  ctx.beginPath();ctx.moveTo(topMid.x,topMid.y);ctx.lineTo(rp.x,rp.y);ctx.stroke();
+  ctx.fillStyle='#4da3ff';ctx.strokeStyle='#fff';
+  ctx.beginPath();ctx.arc(rp.x,rp.y,Math.max(7,9*k),0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function deleteSelectedDecal(){
+  if(!selectedDecal)return;
+  pushUndo();
+  const list=decalsByView[currentView]||decals;
+  const i=list.indexOf(selectedDecal);
+  if(i>=0)list.splice(i,1);
+  decalVersion++;selectedDecal=null;decalDrag=null;render();
+}
+// 画布坐标转换（client → canvas 像素）
+function canvasPoint(e){
+  const rect=canvas.getBoundingClientRect();
+  return{x:(e.clientX-rect.left)*(canvas.width/rect.width),y:(e.clientY-rect.top)*(canvas.height/rect.height)};
+}
+// 贴花列表：条目显示文件名，点击条目=选中该贴花（与画布选中联动、高亮）；
+// 删除统一走「删除选中贴花」按钮（对当前选中项生效），列表内不放删除按钮
+let decalListSig='';
+function renderDecalList(){
+  const el=document.getElementById('decalList');
+  if(!el)return;
+  // [PERF] only rewrite DOM/listeners when content or selection changes (skip slider/drag frames)
+  const sig=(selectedDecal?1:0)+'|'+decals.length+'|'+decals.map(d=>d.id).join(',')+'|'+selectedDecals.size;
+  if(sig===decalListSig)return;
+  decalListSig=sig;
+  el.innerHTML=decals.length?decals.map((d,i)=>{
+    return '<div class="decal-item'+(d===selectedDecal?' sel':'')+'" data-i="'+i+'" title="点击选中"><span class="di-name">'+escHtml(d.name||('贴花'+(i+1)))+'</span></div>';
+  }).join(''):'<div style="color:#889;font-size:0.75em;padding:4px">暂无贴花</div>';
+  el.querySelectorAll('.decal-item').forEach(item=>{
+    item.addEventListener('click',()=>{
+      const i=+item.getAttribute('data-i');
+      if(decals[i]){selectedDecal=decals[i];decalDrag=null;render()}
+    });
+  });
+  // [TP] 贴花工具条（透明度滑块/图层排序）随选中态显隐，并同步滑块值
+  if(decalTools){
+    decalTools.style.display=selectedDecal?'block':'none';
+    if(selectedDecal&&decalOpacitySlider){
+      const pct=Math.round((selectedDecal.opacity==null?1:selectedDecal.opacity)*100);
+      decalOpacitySlider.value=pct;decalOpacityVal.textContent=pct;
+    }
+  }
+  syncDecalTextTools(); // [TP] 文字贴花编辑工具条同步
+  syncDecalNumericTools(); // [TP] 数值编辑面板同步
+  syncDecalMultiTools(); // [TP] 批量工具条同步
+}
+// [TP] 贴花图层排序：改当前视图贴花数组顺序（渲染按数组顺序绘制），选中项移动
+function decalLayerMove(dir){
+  if(!selectedDecal)return;
+  const list=decalsByView[currentView]||decals;
+  const i=list.indexOf(selectedDecal);
+  if(i<0)return;
+  const j=i+dir;
+  if(j<0||j>=list.length)return;
+  pushUndo();
+  list.splice(i,1);list.splice(j,0,selectedDecal);
+  decalVersion++;render();
+}
+function decalLayerMoveTo(target){
+  if(!selectedDecal)return;
+  const list=decalsByView[currentView]||decals;
+  const i=list.indexOf(selectedDecal);
+  if(i<0)return;
+  pushUndo();
+  list.splice(i,1);
+  list.splice(target<=0?0:list.length,0,selectedDecal);
+  decalVersion++;render();
+}
+// [TP] 贴花透明度（数据模型一直有 opacity 字段，此前 UI 未暴露）
+decalOpacitySlider.addEventListener('input',()=>{
+  if(!selectedDecal)return;
+  colorUndoGuard(decalOpacitySlider);
+  selectedDecal.opacity=+decalOpacitySlider.value/100;
+  decalOpacityVal.textContent=decalOpacitySlider.value;
+  decalVersion++;
+  scheduleRender();
+});
+
+// ---- [TP] 文字贴花：特殊贴花（text 字段非空），渲染时把文字画成 canvas，复用贴花全部变换/蒙版/导出链路 ----
+// 把文字配置渲染为一张透明底 canvas（多行支持；measureText 不可用时按字符数估算宽度）
+function renderTextDecalCanvas(cfg){
+  const size=Math.max(8,cfg.fontSize||32);
+  const family=cfg.fontFamily||"sans-serif";
+  const weight=(cfg.fontWeight==="bold")?"bold":"";
+  const style=(cfg.fontStyle==="italic")?"italic":"";
+  // [TP] 通用字体族不加引号，其他字体名用引号包裹（支持含空格/特殊字符的本机字体名，如 "Microsoft YaHei"）
+  const generic=["serif","sans-serif","monospace","cursive","fantasy"];
+  const fam=generic.indexOf(family)!==-1?family:'"'+String(family).replace(/"/g,"")+'"';
+  const font=[style,weight,size+"px",fam].filter(Boolean).join(" ").trim()||"sans-serif";
+  const measure=document.createElement("canvas");
+  const mctx=measure.getContext("2d");
+  let mw=0;
+  try{ mctx.font=font; }catch(e){}
+  const lines=String(cfg.text||"").split("\n");
+  lines.forEach(l=>{
+    let w=10;
+    if(typeof mctx.measureText==="function"){ try{ w=mctx.measureText(l).width; }catch(e){ w=l.length*size*0.6; } }
+    else w=l.length*size*0.6;
+    if(w>mw)mw=w;
+  });
+  const lineH=size*1.2,pad=Math.max(2,Math.round(size*0.1));
+  const W=Math.max(2,Math.ceil(mw+pad*2)),H=Math.max(2,Math.ceil(lines.length*lineH+pad*2));
+  const cv=document.createElement("canvas");
+  cv.width=W;cv.height=H;
+  const c=cv.getContext("2d");
+  try{ c.font=font; }catch(e){}
+  c.textBaseline="middle";
+  c.textAlign=cfg.textAlign||"center";
+  c.fillStyle=cfg.textColor||"#000000";
+  if(typeof c.fillText==="function"){
+    lines.forEach((l,i)=>{
+      const y=pad+lineH*i+lineH/2;
+      const x=(cfg.textAlign==="left")?pad:((cfg.textAlign==="right")?(W-pad):W/2);
+      c.fillText(l,x,y);
+    });
+  }
+  return cv;
+}
+// 添加文字贴花：无弹窗——直接添加空文本框并聚焦文字输入框，即输即显（选中态可改字体/字号等）
+function addTextDecal(){
+  if(!currentVariant){alert("请先选择模板");return}
+  const vcfg=currentVariant.views&&currentVariant.views[currentView];
+  const W=(vcfg&&vcfg.width)||currentVariant.width||canvas.width||800;
+  const H=(vcfg&&vcfg.height)||currentVariant.height||canvas.height||400;
+  pushUndo();
+  const cfg={text:"",fontFamily:"Microsoft YaHei",fontWeight:"normal",fontStyle:"normal",fontSize:32,textColor:"#000000",textAlign:"center"};
+  const d={id:"T"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"文字",img:renderTextDecalCanvas(cfg),x:W/2,y:H/2,scale:1,rotation:0,opacity:1,text:cfg.text,fontFamily:cfg.fontFamily,fontWeight:cfg.fontWeight,fontStyle:cfg.fontStyle,fontSize:cfg.fontSize,textColor:cfg.textColor,textAlign:cfg.textAlign};
+  decals.push(d);
+  selectedDecal=d;decalDrag=null;
+  decalVersion++;
+  render();
+  // [TP] 直接聚焦文字输入框：用户即输即显（无需弹窗）。
+  // 工具条随 render 显示（display:none 元素无法聚焦），故延迟到显示后聚焦。
+  setTimeout(()=>{
+    if(decalTextInput&&typeof decalTextInput.focus==="function"){
+      decalTextInput.focus();
+      if(typeof decalTextInput.select==="function")decalTextInput.select();
+    }
+  },80);
+}
+let textTimer=null;
+// 编辑文字贴花：按当前配置重新生成 canvas（undo 防抖）
+function regenerateTextDecal(){
+  const d=selectedDecal;
+  if(!d||typeof d.text!=="string")return;
+  if(!d.__undop){d.__undop=1;pushUndo()}
+  d.img=renderTextDecalCanvas(d);
+  d.name=String(d.text||"").split("\n")[0].slice(0,12)||"文字";
+  decalVersion++;
+  render();
+  clearTimeout(textTimer);textTimer=setTimeout(()=>{d.__undop=0},500);
+}
+function toggleDecalFont(which){
+  if(!selectedDecal||typeof selectedDecal.text!=="string")return;
+  if(which==="bold")selectedDecal.fontWeight=selectedDecal.fontWeight==="bold"?"normal":"bold";
+  else selectedDecal.fontStyle=selectedDecal.fontStyle==="italic"?"normal":"italic";
+  syncDecalTextTools();
+  regenerateTextDecal();
+}
+// 文字编辑工具条：选中文字贴花时显示并同步当前配置（text 为空字符串也算文字贴花）
+function syncDecalTextTools(){
+  const t=document.getElementById('decalTextTools');
+  const d=(selectedDecal&&typeof selectedDecal.text==="string")?selectedDecal:null;
+  if(t)t.style.display=d?'block':'none';
+  if(!d)return;
+  const inp=document.getElementById('decalTextInput'),fs=document.getElementById('decalFontSel'),
+        fz=document.getElementById('decalFontSize'),tc=document.getElementById('decalTextColor'),
+        ta=document.getElementById('decalTextAlign'),b=document.getElementById('decalFontBold'),
+        i=document.getElementById('decalFontItalic');
+  if(inp)inp.value=d.text||'';
+  if(fs)fs.value=d.fontFamily||'sans-serif';
+  if(fz)fz.value=d.fontSize||32;
+  if(tc)tc.value=d.textColor||'#000000';
+  if(ta)ta.value=d.textAlign||'center';
+  if(b)b.classList.toggle('active',d.fontWeight==='bold');
+  if(i)i.classList.toggle('active',d.fontStyle==='italic');
+}
+// 文字编辑控件事件
+const decalTextInput=document.getElementById('decalTextInput');
+const decalFontSel=document.getElementById('decalFontSel');
+const decalFontSize=document.getElementById('decalFontSize');
+const decalTextColor=document.getElementById('decalTextColor');
+const decalTextAlign=document.getElementById('decalTextAlign');
+if(decalTextInput)decalTextInput.addEventListener('input',()=>{if(selectedDecal&&typeof selectedDecal.text==="string"){selectedDecal.text=decalTextInput.value;regenerateTextDecal()}});
+if(decalFontSel)decalFontSel.addEventListener('change',()=>{if(selectedDecal&&typeof selectedDecal.text==="string"){selectedDecal.fontFamily=decalFontSel.value.trim()||"sans-serif";regenerateTextDecal()}});
+if(decalFontSize)decalFontSize.addEventListener('change',()=>{if(selectedDecal&&typeof selectedDecal.text==="string"){selectedDecal.fontSize=Math.max(8,parseInt(decalFontSize.value)||32);regenerateTextDecal()}});
+if(decalTextColor)decalTextColor.addEventListener('input',()=>{if(selectedDecal&&typeof selectedDecal.text==="string"){selectedDecal.textColor=decalTextColor.value;regenerateTextDecal()}});
+if(decalTextAlign)decalTextAlign.addEventListener('change',()=>{if(selectedDecal&&typeof selectedDecal.text==="string"){selectedDecal.textAlign=decalTextAlign.value;regenerateTextDecal()}});
+if(decalTextColor)enhanceColorInput(decalTextColor);
+
+// ---- [TP] 贴花数值精确编辑（X/Y/宽/高/旋转）----
+let numTimer=null;
+function applyDecalNumeric(field,val){
+  const d=selectedDecal;
+  if(!d)return;
+  const v=parseFloat(val);
+  if(isNaN(v))return;
+  if(field==='x')d.x=Math.round(v);
+  else if(field==='y')d.y=Math.round(v);
+  else if(field==='w'){const base=d.img.width*(d.scale||1);d.sx=Math.max(0.05,Math.min(10,v/base));}
+  else if(field==='h'){const base=d.img.height*(d.scale||1);d.sy=Math.max(0.05,Math.min(10,v/base));}
+  else if(field==='rot')d.rotation=v;
+  decalVersion++;
+  render();
+  if(!d.__num){d.__num=1;pushUndo()}
+  clearTimeout(numTimer);numTimer=setTimeout(()=>{d.__num=0},500);
+}
+function syncDecalNumericTools(){
+  const box=document.getElementById('decalNumTools');
+  const d=selectedDecal;
+  if(box)box.style.display=d?'block':'none';
+  if(!d)return;
+  const xEl=document.getElementById('decalNumX'),yEl=document.getElementById('decalNumY'),
+        wEl=document.getElementById('decalNumW'),hEl=document.getElementById('decalNumH'),
+        rEl=document.getElementById('decalNumRot');
+  if(xEl)xEl.value=Math.round(d.x);
+  if(yEl)yEl.value=Math.round(d.y);
+  if(wEl)wEl.value=Math.round(d.img.width*(d.scale||1)*(d.sx||1));
+  if(hEl)hEl.value=Math.round(d.img.height*(d.scale||1)*(d.sy||1));
+  if(rEl)rEl.value=Math.round(d.rotation);
+}
+const decalNumX=document.getElementById('decalNumX'),decalNumY=document.getElementById('decalNumY'),
+      decalNumW=document.getElementById('decalNumW'),decalNumH=document.getElementById('decalNumH'),
+      decalNumRot=document.getElementById('decalNumRot');
+if(decalNumX)decalNumX.addEventListener('change',()=>applyDecalNumeric('x',decalNumX.value));
+if(decalNumY)decalNumY.addEventListener('change',()=>applyDecalNumeric('y',decalNumY.value));
+if(decalNumW)decalNumW.addEventListener('change',()=>applyDecalNumeric('w',decalNumW.value));
+if(decalNumH)decalNumH.addEventListener('change',()=>applyDecalNumeric('h',decalNumH.value));
+if(decalNumRot)decalNumRot.addEventListener('change',()=>applyDecalNumeric('rot',decalNumRot.value));
+
+// ---- [TP] 贴花多选批量（Shift+点击多选；批量删除/透明度/对齐）----
+let batchTimer=null;
+function syncDecalMultiTools(){
+  const box=document.getElementById('decalMultiTools');
+  if(box)box.style.display=selectedDecals.size>1?'block':'none';
+  const cnt=document.getElementById('decalMultiCount');
+  if(cnt)cnt.textContent=selectedDecals.size;
+}
+function deleteSelectedDecals(){
+  if(!selectedDecals.size)return;
+  pushUndo();
+  for(const d of [...selectedDecals]){const i=decals.indexOf(d);if(i>=0)decals.splice(i,1)}
+  selectedDecals=new Set();selectedDecal=null;
+  decalVersion++;render();
+}
+function batchSetOpacity(v){
+  if(!selectedDecals.size)return;
+  if(!selectedDecals.__u){selectedDecals.__u=1;pushUndo()}
+  for(const d of selectedDecals)d.opacity=v;
+  decalVersion++;render();
+  clearTimeout(batchTimer);batchTimer=setTimeout(()=>{selectedDecals.__u=0},500);
+}
+function batchAlign(axis){
+  if(selectedDecals.size<2)return;
+  pushUndo();
+  const arr=[...selectedDecals];
+  // 保留浮点（旋转角点为浮点，取整会引入亚像素误差）
+  if(axis==='left'){const target=Math.min(...arr.map(d=>decalCorners(d)[0].x));arr.forEach(d=>{const c=decalCorners(d);d.x=d.x+(target-c[0].x)})}
+  else if(axis==='right'){const target=Math.max(...arr.map(d=>decalCorners(d)[1].x));arr.forEach(d=>{const c=decalCorners(d);d.x=d.x+(target-c[1].x)})}
+  else if(axis==='centerH'){const avg=arr.reduce((s,d)=>s+d.x,0)/arr.length;arr.forEach(d=>{d.x=avg})}
+  else if(axis==='top'){const target=Math.min(...arr.map(d=>decalCorners(d)[0].y));arr.forEach(d=>{const c=decalCorners(d);d.y=d.y+(target-c[0].y)})}
+  else if(axis==='bottom'){const target=Math.max(...arr.map(d=>decalCorners(d)[2].y));arr.forEach(d=>{const c=decalCorners(d);d.y=d.y+(target-c[2].y)})}
+  else if(axis==='centerV'){const avg=arr.reduce((s,d)=>s+d.y,0)/arr.length;arr.forEach(d=>{d.y=avg})}
+  decalVersion++;render();
+}
+const decalMultiOpacity=document.getElementById('decalMultiOpacity');
+if(decalMultiOpacity)decalMultiOpacity.addEventListener('input',()=>{batchSetOpacity(+decalMultiOpacity.value/100)});
+// [TP] 检测本机已安装字体（无需授权、全浏览器兼容，纯前端后台探测）：
+//  1) document.fonts.check()（FontFaceSet，现代浏览器均支持）
+//  2) 兜底 canvas measureText 宽度对比法（与系统 sans-serif 宽度对比）
+// 渲染始终使用客户端本地字体，这里只是把候选表里「确实可用」的字体枚举出来。
+// （queryLocalFonts 需要安全上下文+授权，经 IP 访问（非 HTTPS/localhost）时不可用，已弃用）
+const LOCAL_FONT_CANDIDATES=[
+  "Microsoft YaHei","微软雅黑","Microsoft YaHei UI","SimHei","黑体","SimSun","宋体","NSimSun","KaiTi","楷体","FangSong","仿宋","LiSu","隶书","YouYuan","幼圆",
+  "STXihei","华文细黑","STKaiti","华文楷体","STSong","华文宋体","STZhongsong","华文中宋","STFangsong","华文仿宋","STHupo","华文琥珀","STLiti","华文隶书","STXingkai","华文行楷","STCaiyun","华文彩云",
+  "DengXian","等线","Arial","Arial Black","Impact","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Consolas","Segoe UI","Segoe Print","Segoe Script",
+  "monospace","sans-serif","serif","cursive","fantasy"
+];
+function probeLocalFonts(){
+  const usable=[];
+  try{
+    if(document.fonts&&typeof document.fonts.check==="function"){
+      LOCAL_FONT_CANDIDATES.forEach(f=>{ try{ if(document.fonts.check('16px "'+f+'"')) usable.push(f); }catch(e){} });
+    }
+  }catch(e){}
+  if(!usable.length){
+    try{
+      const c=document.createElement("canvas"),cx=c.getContext("2d");
+      const probe="中文字体Test12";
+      cx.font="16px sans-serif";
+      const base=(typeof cx.measureText==="function")?cx.measureText(probe).width:0;
+      LOCAL_FONT_CANDIDATES.forEach(f=>{
+        try{
+          cx.font='16px "'+f+'", sans-serif';
+          const w=cx.measureText(probe).width;
+          if(Math.abs(w-base)>0.5)usable.push(f);
+        }catch(e){}
+      });
+    }catch(e){}
+  }
+  return usable;
+}
+// 字体列表面板渲染（queryLocalFonts 全量枚举 或 探测法 共用）
+function renderFontListPanel(panel,names,count){
+  panel.innerHTML="";
+  [...names].sort().forEach(n=>{
+    const item=document.createElement("div");
+    item.textContent=n;
+    item.style.cssText="padding:4px 8px;font-size:0.8em;color:#ccc;cursor:pointer;border-radius:4px";
+    item.onmouseenter=()=>{item.style.background="#222244"};
+    item.onmouseleave=()=>{item.style.background="transparent"};
+    item.onclick=()=>{
+      if(selectedDecal&&typeof selectedDecal.text==="string"){
+        selectedDecal.fontFamily=n;
+        if(decalFontSel)decalFontSel.value=n;
+        regenerateTextDecal();
+        setStatus('✓ 字体已应用：'+n,'ok');
+      }
+    };
+    panel.appendChild(item);
+  });
+  panel.style.display='block';
+  return count;
+}
+document.getElementById('loadLocalFontsBtn').addEventListener('click',async()=>{
+  const panel=document.getElementById('fontListPanel');
+  const base=["Microsoft YaHei","SimHei","SimSun","KaiTi","Arial","Impact","monospace","sans-serif","serif"];
+  // 1) 优先：Local Font Access API（仅安全上下文 localhost/HTTPS 可用）——可枚举本机【全部】字体
+  if(typeof window.queryLocalFonts==="function"){
+    try{
+      const fonts=await window.queryLocalFonts();
+      const names=new Set();
+      fonts.forEach(f=>{const n=(f&&f.family||"").trim();if(n)names.add(n)});
+      base.forEach(n=>names.add(n));
+      renderFontListPanel(panel,names,fonts.length);
+      setStatus('✓ 已读取本机全部字体 '+fonts.length+' 个，点击下方列表应用（或手动输入）','ok');
+      return;
+    }catch(e){
+      // 用户拒绝授权或环境异常 → 降级探测法
+      if(!(e&&(e.name==="NotAllowedError"||e.name==="SecurityError")))console.warn('queryLocalFonts 失败:',e);
+    }
+  }
+  // 2) 降级：候选表探测法（浏览器隐私限制下网页无法枚举全部字体；localhost 访问可获完整列表）
+  const usable=probeLocalFonts();
+  if(!usable.length){
+    panel.style.display='none';
+    setStatus('未能自动探测字体（本机字体极少或浏览器过旧），可直接在字体框手动输入本机字体名','warn');
+    return;
+  }
+  const names=new Set(usable);
+  base.forEach(n=>names.add(n));
+  renderFontListPanel(panel,names,usable.length);
+  setStatus('✓ 已探测到 '+usable.length+' 个可用字体（非安全上下文无法枚举全部；改用 http://localhost:8080 打开可获取本机全部字体），点击列表应用或手动输入','ok');
+});
+// 上传贴花（多选）：去白底；按画布尺寸自动缩放（目标宽≈画布 30%、宽高都不超 60%）、居中、0 度
+decalUpload.addEventListener('change',async e=>{
+  const files=[...(e.target.files||[])];
+  if(!files.length)return;
+  pushUndo();
+  const vcfg=currentVariant&&currentVariant.views?currentVariant.views[currentView]:null;
+  const W=(vcfg&&vcfg.width)||canvas.width||800,H=(vcfg&&vcfg.height)||canvas.height||400;
+  // [PERF] 多文件 FileReader/图片解码并行（Promise.all），处理顺序按文件顺序不变
+  const raws=await Promise.all(files.map(f=>loadFileAsImage(f)));
+  let n=0;
+  for(let fi=0;fi<files.length;fi++){
+    const raw=raws[fi];
+    if(!raw)continue;
+    const img=(decalRemoveWhite&&decalRemoveWhite.checked)?await removeWhiteBg(raw):raw; // 默认原样上传；勾选后去白底
+    const list=decalsByView[currentView]||(decalsByView[currentView]=[]);
+    decals=list; // 同步当前视图引用（兜底，防止任何路径脱钩）
+    const s1=W*0.3/img.width,s2=W*0.6/img.width,s3=H*0.6/img.height;
+    const scale=Math.max(0.01,Math.min(s1,s2,s3));
+    const d={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),img,name:files[fi].name||('贴花'+(n+1)),x:W/2,y:H/2,scale,rotation:0,opacity:1};
+    snapDecalToMask(d,W,H);
+    list.push(d);selectedDecal=d;n++;
+  }
+  e.target.value='';
+  if(n)decalVersion++;
+  if(n)setStatus('✓ 已添加 '+n+' 张贴花（画布上可选中拖动/缩放/旋转）','ok');
+  render();
+});
+window.addEventListener('keydown',e=>{
+  // [TP] 撤销/重做（Ctrl-Z / Ctrl-Y；输入框内不拦截；e.repeat 时忽略——按住键的自动重复会一次撤销多步）
+  const inField=e.target&&e.target.closest&&e.target.closest('input,select,textarea');
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')){
+    if(!inField&&!e.repeat){e.preventDefault();undo()}
+    return;
+  }
+  if((e.ctrlKey||e.metaKey)&&(e.key==='y'||e.key==='Y')){
+    if(!inField&&!e.repeat){e.preventDefault();redo()}
+    return;
+  }
+  if((e.key==='Delete'||e.key==='Backspace')&&selectedDecal&&!inField){e.preventDefault();deleteSelectedDecal()}
+  // [TP] 方向键微调：有选中贴花 → 移动贴花；否则微调当前视图涂装偏移（Shift=10px，防抖合并 undo）
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowDown')&&!inField&&!e.repeat){
+    e.preventDefault();
+    const step=e.shiftKey?10:1;
+    nudgeSelection(e.key,step);
+  }
+});
+// 方向键微调（连续按键 400ms 防抖合并为一次 undo）
+let nudgeTimer=null;
+function nudgeSelection(key,step){
+  const dx=key==='ArrowLeft'?-step:(key==='ArrowRight'?step:0);
+  const dy=key==='ArrowUp'?-step:(key==='ArrowDown'?step:0);
+  if(selectedDecal){
+    selectedDecal.x+=dx;selectedDecal.y+=dy;
+    decalVersion++;
+  }else{
+    const x=t();
+    x.ox=Math.max(-10000,Math.min(10000,x.ox+dx));
+    x.oy=Math.max(-10000,Math.min(10000,x.oy+dy));
+    syncMirrorTransform();scheduleSliderUI();
+  }
+  scheduleRender();
+  if(!nudgeTimer){nudgeTimer=setTimeout(()=>{nudgeTimer=null;if(selectedDecal||true)pushUndo()},400)}
+}
+
+// ---- 下载 ----
+async function downloadResult(){
+  if(!currentVariant){alert("请先选择模板");return}
+  const hadSel=selectedDecal;
+  if(hadSel){selectedDecal=null;decalDrag=null}
+  // [PERF] 超大模板预览降采样：导出前强制全分辨率渲染（PNG 与优化前像素一致），导出后恢复预览帧
+  const vcfg=currentVariant&&currentVariant.views?currentVariant.views[currentView]:null;
+  const W=(vcfg&&vcfg.width)||currentVariant.width||canvas.width||800;
+  const H=(vcfg&&vcfg.height)||currentVariant.height||canvas.height||400;
+  const inPreview=Math.max(W,H)>PREVIEW_SCALE_THRESHOLD;
+  const needRender=!!hadSel||inPreview;
+  if(needRender&&inPreview)forceFullRes=true;
+  try{
+    if(needRender)await render();
+    // [TP] 导出分辨率：渲染保持全分辨率（画质最优），按选择把主画布缩绘到目标尺寸后再编码——
+    // 超大模板（A380 级 16384×4270）导出小分辨率时免去 toDataURL 巨型 PNG 的编码内存峰值与下载体积
+    const es=parseFloat(exportScaleSelect.value)||1;
+    let url;
+    if(es>=1){
+      url=canvas.toDataURL("image/png");
+    }else{
+      const ew=Math.max(1,Math.round(canvas.width*es)),eh=Math.max(1,Math.round(canvas.height*es));
+      const tmp=document.createElement('canvas');tmp.width=ew;tmp.height=eh;
+      tmp.getContext('2d').drawImage(canvas,0,0,ew,eh);
+      url=tmp.toDataURL("image/png");
+    }
+    if(hadSel)selectedDecal=hadSel;
+    // [TP] 文件名带模板标识与时间戳（与后端存档命名一致），方便区分多次下载
+    const safeName=String(currentVariant.id||'template').replace(/[^a-zA-Z0-9_-]/g,'_');
+    const ts=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+    const a=document.createElement("a");a.download=safeName+"_"+currentView+"_"+ts+".png";a.href=url;a.click();
+    archiveToServer(url)
+  }finally{
+    forceFullRes=false;
+    if(needRender)render(); // 恢复预览帧（含选中态重绘）
+  }
+}
+async function archiveToServer(dataUrl){try{fetch(API_BASE + "/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({templateId:currentVariant.id,templateName:currentVariant.name,view:currentView,image:dataUrl})}).catch(function(e){})}catch(e){}}
+
+// ---- [TP] 保存/加载设计（对接 liveries / livery_images 表）----
+// 序列化：snapshotState（含各视图涂装 dataURL、部件/颜色/贴花/变换）+
+// 恢复所需的模板组/版本/当前视图/镜像联动标识（snapshotState 本身不含这些）。
+function designPayloadFrom(snap){
+  return {
+    templateId: currentGroup ? currentGroup.id : null,
+    variantId: currentVariant ? currentVariant.id : null,
+    view: currentView,
+    mirrorLinked: leftRightLinked ? 1 : 0,
+    name: "",
+    state: snap
+  };
+}
+function buildDesignPayload(){return designPayloadFrom(snapshotState())}
+// 刷新会话恢复：编辑操作（pushUndo）防抖 1.5s 写入 localStorage（含模板/视图标识 + 完整快照），
+// 刷新后 init 检测到则显示「恢复上次设计」按钮。localStorage 5MB 限制内保存，超限静默跳过。
+let sessionTimer=null;
+function sessionSave(snap){
+  clearTimeout(sessionTimer);
+  sessionTimer=setTimeout(()=>{
+    try{
+      localStorage.setItem("tp_session",JSON.stringify(designPayloadFrom(snap)));
+    }catch(e){}
+  },1500);
+}
+function checkSessionRestore(){
+  const btn=document.getElementById('restoreSessionBtn');
+  if(!btn)return;
+  try{
+    const raw=localStorage.getItem("tp_session");
+    if(raw&&raw.length>10){btn.style.display='block';setStatus('💾 检测到上次未保存的设计，可点击「恢复上次设计」','warn')}
+  }catch(e){}
+}
+// [TP] 管理员从管理端「设计管理中打开」：localStorage.tp_admin_open 携带设计状态，加载后清除
+function checkAdminOpen(){
+  let payload=null;
+  try{const raw=localStorage.getItem("tp_admin_open");if(raw)payload=JSON.parse(raw)}catch(e){payload=null}
+  if(!payload||!payload.state)return;
+  adminOpenDesignId=payload.designId||null; // 保存到服务器时写回原设计
+  updateSaveServerBtn();
+  (async()=>{
+    try{
+      await applyDesignState(payload);
+      try{localStorage.removeItem("tp_admin_open")}catch(e){}
+      setStatus('✓ 已加载管理端打开的设计'+(payload.fromAdmin?'（来自设计管理）':''),'ok');
+    }catch(e){console.warn('加载管理端打开的设计失败:',e)}
+  })();
+}
+// [TP] 从「我的设计」页以 ?design=ID 打开设计器时自动加载
+function checkUrlDesign(){
+  try{
+    const q=new URLSearchParams(location.search);
+    const did=q.get('design');
+    if(did&&/^\d+$/.test(did))loadDesign(parseInt(did));
+  }catch(e){}
+}
+async function restoreSession(){
+  let payload=null;
+  try{const raw=localStorage.getItem("tp_session");if(raw)payload=JSON.parse(raw)}catch(e){payload=null}
+  if(!payload||!payload.state){setStatus('没有可恢复的设计','warn');return}
+  try{await applyDesignState(payload)}catch(e){alert('恢复失败：'+e.message);return}
+  try{localStorage.removeItem("tp_session")}catch(e){}
+  const btn=document.getElementById('restoreSessionBtn');if(btn)btn.style.display='none';
+  setStatus('✓ 已恢复上次设计','ok');
+}
+// 恢复设计核心：切模板组/版本（原子重置）→ 恢复快照 → 视图/镜像联动 → 图片就绪后渲染。
+// loadDesign（服务端保存）与 restoreSession（本地会话）共用。
+async function applyDesignState(payload){
+  const st=(payload&&payload.state)||{};
+  const gid=payload&&payload.templateId, vid=(payload&&payload.variantId)||st.variantId;
+  // [FIX] 竞态保护：本链最后一次 selectVariant 返回的 seq；期间若发生并发模板/变体切换
+  // （selectVariantSeq 被其他调用递增），放弃本设计的恢复——restoreState 会把设计快照
+  // 套到用户刚选的模板上，造成「模板 A + 模板 B 素材」错配叠图。
+  let myLastSeq=null;
+  if(gid&&templateGroups.some(g=>g.id===gid)){
+    myLastSeq=await selectGroup(gid);
+    if(vid&&currentGroup&&currentGroup.variants.some(v=>v.id===vid))myLastSeq=await selectVariant(vid);
+  }else if(vid){
+    myLastSeq=await selectGroup(vid); // 旧格式单模板：版本 id 即组 id
+  }
+  if(myLastSeq!==null&&selectVariantSeq!==myLastSeq)return;
+  restoreState(st);
+  const ml=(payload&&payload.mirrorLinked!=null)?payload.mirrorLinked:st.mirrorLinked;
+  if(ml!=null){leftRightLinked=!!ml;mirrorCheck.checked=leftRightLinked}
+  const vw=(payload&&payload.view)||st.view;
+  if(vw&&viewsAvailable.has(vw)){currentView=vw}
+  decals=decalsByView[currentView]||(decalsByView[currentView]=[]);
+  updateViewTabs&&updateViewTabs();updateUploadUI&&updateUploadUI();
+  await waitImagesLoaded();
+  render();
+}
+// ---- [TP] 本地设计库（保存到浏览器，不占服务器硬盘；服务器库由 admin 开关控制）----
+// IndexedDB 优先（容量大），localStorage 兜底（小设计/无 IndexedDB 环境）。
+// 记录结构：{ id, name, templateId, variantId, view, mirrorLinked, state, savedAt }
+function localDbOpen(){
+  return new Promise((res, rej) => {
+    try{
+      const r = indexedDB.open("tp-designs", 1);
+      r.onupgradeneeded = () => { const db = r.result; if(!db.objectStoreNames.contains("designs")) db.createObjectStore("designs", { keyPath: "id" }); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error || new Error("indexedDB open failed"));
+    }catch(e){ rej(e); }
+  });
+}
+async function localDbPut(rec){
+  const db = await localDbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("designs", "readwrite");
+    tx.objectStore("designs").put(rec);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error || new Error("indexedDB put failed"));
+  });
+}
+async function localDbGetAll(){
+  const db = await localDbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("designs", "readonly");
+    const rq = tx.objectStore("designs").getAll();
+    rq.onsuccess = () => res(rq.result || []);
+    rq.onerror = () => rej(rq.error || new Error("indexedDB getAll failed"));
+  });
+}
+async function localDbGet(id){
+  const db = await localDbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("designs", "readonly");
+    const rq = tx.objectStore("designs").get(id);
+    rq.onsuccess = () => res(rq.result || null);
+    rq.onerror = () => rej(rq.error || new Error("indexedDB get failed"));
+  });
+}
+async function localDbDelete(id){
+  const db = await localDbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("designs", "readwrite");
+    tx.objectStore("designs").delete(id);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error || new Error("indexedDB delete failed"));
+  });
+}
+const LOCAL_LS_KEY = "tp_local_designs";
+function lsReadAll(){
+  try{ const raw = localStorage.getItem(LOCAL_LS_KEY); if(!raw) return []; const a = JSON.parse(raw); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+}
+function lsWriteAll(list){ localStorage.setItem(LOCAL_LS_KEY, JSON.stringify(list)); }
+async function localSaveDesign(rec){
+  if(typeof indexedDB !== "undefined"){
+    try{ await localDbPut(rec); return "indexeddb"; }catch(e){ /* 兜底 */ }
+  }
+  const list = lsReadAll();
+  const i = list.findIndex(x => x.id === rec.id);
+  if(i >= 0) list[i] = rec; else list.push(rec);
+  lsWriteAll(list);
+  return "localstorage";
+}
+async function localGetDesigns(){
+  if(typeof indexedDB !== "undefined"){
+    try{ const all = await localDbGetAll(); if(all && all.length) return all; }catch(e){ /* 兜底 */ }
+  }
+  return lsReadAll();
+}
+async function localGetDesign(id){
+  if(typeof indexedDB !== "undefined"){
+    try{ const d = await localDbGet(id); if(d) return d; }catch(e){ /* 兜底 */ }
+  }
+  return lsReadAll().find(x => x.id === id) || null;
+}
+async function localDeleteDesign(id){
+  if(typeof indexedDB !== "undefined"){
+    try{ await localDbDelete(id); return; }catch(e){ /* 兜底 */ }
+  }
+  lsWriteAll(lsReadAll().filter(x => x.id !== id));
+}
+// 设计器保存（本地）：prompt 命名 → 本地同名确认覆盖 → 存入本地库
+async function saveLocalDesign(){
+  if(!currentVariant){alert("请先选择模板");return}
+  const payload = buildDesignPayload();
+  let dname = prompt("设计名称：", ((currentVariant.name||currentVariant.id)+" "+vL(currentView)));
+  if(dname==null)return;
+  dname = dname.trim() || ((currentVariant.name||currentVariant.id)+" 设计");
+  const existing = (await localGetDesigns()).find(x => x.name === dname);
+  let id = existing ? existing.id : null;
+  if(existing && !confirm('本地已存在同名设计「'+dname+'」\n确定 = 覆盖更新；取消 = 另存为新设计')) id = null;
+  if(!id) id = "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const rec = { id, name: dname, templateId: payload.templateId, variantId: payload.variantId, view: payload.view, mirrorLinked: payload.mirrorLinked, state: payload.state, savedAt: new Date().toISOString() };
+  try{
+    const where = await localSaveDesign(rec);
+    setStatus('✓ 已保存到本地（'+(where==="indexeddb"?"浏览器本地库":"localStorage")+'）：「'+dname+'」','ok');
+  }catch(e){ alert('本地保存失败：'+e.message); }
+}
+// 服务器设计库开关（admin 可开关；默认关闭 = 保存设计默认本地）
+let serverLibrary=false;
+function updateSaveServerBtn(){
+  const btn = document.getElementById('saveServerBtn');
+  if(btn)btn.style.display = (serverLibrary || adminOpenDesignId) ? 'block' : 'none';
+}
+async function loadServerLibraryFlag(){
+  try{
+    const r = await fetch(API_BASE + "/settings");
+    if(r.ok){ const d = await r.json(); serverLibrary = !!d.serverLibrary; }
+  }catch(e){ serverLibrary = false; }
+  updateSaveServerBtn();
+}
+// 从「我的设计」页以 ?local=ID 打开时加载本地设计
+function checkLocalDesign(){
+  try{
+    const q = new URLSearchParams(location.search);
+    const lid = q.get('local');
+    if(lid && /^[\w-]+$/.test(lid)){
+      localGetDesign(lid).then(rec => {
+        if(!rec){ setStatus('⚠ 本地设计不存在或已被删除','warn'); return; }
+        return applyDesignState(rec).then(()=>{ setStatus('✓ 已加载本地设计：'+(rec.name||rec.id),'ok'); });
+      }).catch(e=>{ console.warn('加载本地设计失败:',e); });
+    }
+  }catch(e){}
+}
+// [TP] 管理员从设计管理中打开的设计 id（tp_admin_open.designId）——保存到服务器时写回原设计（保留原作者归属）
+let adminOpenDesignId=null;
+async function saveDesign(){
+  if(!currentVariant){alert("请先选择模板");return}
+  
+  const payload=buildDesignPayload();
+  let dname=prompt("设计名称：",((currentVariant.name||currentVariant.id)+" "+vL(currentView)));
+  if(dname==null)return;
+  dname=dname.trim()||((currentVariant.name||currentVariant.id)+" 设计");
+  payload.name=dname;
+  // [TP] 管理员从设计管理中打开 → 写回原设计（保留原作者归属），不再另存到管理员名下
+  if(adminOpenDesignId){
+    try{
+      const r=await fetch(API_BASE + "/admin/liveries/"+adminOpenDesignId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const d=await r.json();
+      if(r.ok){setStatus('✓ 已更新原设计（#'+adminOpenDesignId+'，归属原作者）','ok');return}
+      alert('更新原设计失败：'+(d.error||('HTTP '+r.status)));return;
+    }catch(e){alert('更新原设计失败：'+e.message);return}
+  }
+  // 同名覆盖确认：已存在同名设计时询问覆盖更新（避免重复副本堆积）
+  try{
+    const lr=await fetch(API_BASE + "/liveries",{headers:{}});
+    if(lr.ok){
+      const list=await lr.json();
+      const dup=list.find(x=>x.name===dname);
+      if(dup&&confirm('已存在同名设计「'+dname+'」（#'+dup.id+'）\n确定 = 覆盖更新该设计；取消 = 另存为新设计')){
+        const r=await fetch(API_BASE + "/liveries/"+dup.id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+        const d=await r.json();
+        if(r.ok){setStatus('✓ 已覆盖更新设计：'+(dname||('#'+dup.id)),'ok');return}
+        alert('覆盖更新失败：'+(d.error||('HTTP '+r.status)));return;
+      }
+    }
+  }catch(e){/* 列表查询失败则走新建 */}
+  setStatus('保存中...','');
+  try{
+    const r=await fetch(API_BASE + "/liveries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const d=await r.json();
+    if(r.ok){setStatus('✓ 设计已保存：'+(d.name||dname||('#'+d.id))+'（可在「我的设计」中管理）','ok')}
+    else{alert('保存失败：'+(d.error||('HTTP '+r.status)))}
+  }catch(e){alert('保存失败：'+e.message)}
+}
+async function toggleDesignList(forceOpen){
+  const el=document.getElementById('designListPanel');
+  if(!el)return; // 已迁移到独立页 my-designs.html
+  const target=forceOpen?true:(el.style.display==='none'||!el.style.display);
+  el.style.display=target?'block':'none';
+  if(!target)return;
+  const list=document.getElementById('designList');
+  
+  list.innerHTML='<div style="color:#889">加载中...</div>';
+  try{
+    const r=await fetch(API_BASE + "/liveries",{headers:{}});
+    if(!r.ok){list.innerHTML='<div style="color:#f06060">加载失败：HTTP '+r.status+'</div>';return}
+    const rows=await r.json();
+    if(!rows.length){list.innerHTML='<div style="color:#889">暂无保存的设计（保存后在此加载）</div>';return}
+    list.innerHTML=rows.map(x=>'<div class="decal-item" style="flex-wrap:wrap;padding:4px 7px">'+
+      '<span class="di-name" style="flex-basis:100%">'+escHtml(x.name||('设计 #'+x.id))+'</span>'+
+      '<span style="font-size:0.7em;color:#889">'+escHtml(String(x.template_id||''))+' · '+escHtml(String(x.updated_at||x.created_at||'').slice(0,16).replace('T',' '))+'</span>'+
+      '<span style="display:flex;gap:4px;margin-left:auto">'+
+      '<button class="btn-sm" onclick="loadDesign('+x.id+')">加载</button>'+
+      '<button class="btn-sm" onclick="deleteDesign('+x.id+')">删除</button></span></div>').join('');
+  }catch(e){list.innerHTML='<div style="color:#f06060">加载失败：'+escHtml(e.message)+'</div>'}
+}
+async function loadDesign(id){
+  
+  try{
+    const r=await fetch(API_BASE + "/liveries/"+id,{headers:{}});
+    if(!r.ok){alert('加载失败：'+(((await r.json()).error)||('HTTP '+r.status)));return}
+    const d=await r.json();
+    await applyDesignState({
+      templateId:d.templateId,
+      variantId:(d.state&&d.state.variantId)||null,
+      view:(d.state&&d.state.view)||null,
+      mirrorLinked:d.mirrorLinked,
+      state:d.state||{}
+    });
+    setStatus('✓ 已加载设计：'+(d.name||('#'+id)),'ok');
+  }catch(e){alert('加载失败：'+e.message)}
+}
+async function deleteDesign(id){
+  if(!confirm('确认删除该设计？'))return;
+  
+  try{
+    const r=await fetch(API_BASE + "/liveries/"+id,{method:"DELETE",headers:{}});
+    const d=await r.json();
+    if(r.ok){setStatus('✓ 设计已删除','ok');toggleDesignList(true)}
+    else{alert('删除失败：'+(d.error||('HTTP '+r.status)))}
+  }catch(e){alert('删除失败：'+e.message)}
+}
+
+// ---- [TP] 整体视图缩放/平移（画布导航，不影响编辑）----
+// 放大 = 改变主 canvas 的 CSS 显示尺寸（内联 width/height 覆盖 max-width:100%），
+// 预览区出现滚动条可滚动查看；canvasPoint 基于 getBoundingClientRect 换算，
+// 放大后鼠标坐标仍精确映射画布原生坐标 → 贴花拖拽/缩放/命中手柄/涂装操作全部照常。
+// 交互：Alt+滚轮 = 缩放（光标为中心）、Alt+拖动 = 平移视图、按钮 −/+/适应、
+// 触屏双指捏合缩放；「适应窗口」= 恢复 CSS 自动缩放（显示整幅画布）。
+// 视图缩放是显示状态：不进撤销快照、不改变设计数据、不影响导出 PNG（画布像素不变）。
+let viewZoomMode='fit'; // 'fit'（CSS 自适应）| 'custom'（指定倍数）
+let viewZoomK=1;
+const viewZoomArea=document.getElementById('preview-area');
+const viewZoomLabelEl=document.getElementById('viewZoomLabel');
+const VIEW_ZOOM_MIN=0.25,VIEW_ZOOM_MAX=8;
+// 「适应窗口」显示倍数：整幅画布恰好放入预览区（受容器宽/高双向约束）。
+// 大模板（如 A380 16000×4200）该比例可远小于 0.25——缩放下限即为它，不设固定最小值。
+function viewZoomFitK(){
+  try{
+    const aw=viewZoomArea?viewZoomArea.clientWidth:0,ah=viewZoomArea?viewZoomArea.clientHeight:0;
+    if(aw>0&&ah>0&&canvas.width>0&&canvas.height>0)return Math.min(aw/canvas.width,ah/canvas.height);
+  }catch(e){}
+  return 1;
+}
+function applyViewZoom(){
+  if(viewZoomMode==='custom'){
+    canvas.style.width=Math.round(canvas.width*viewZoomK)+'px';
+    canvas.style.height=Math.round(canvas.height*viewZoomK)+'px';
+    canvas.style.maxWidth='none';
+    canvas.style.maxHeight='none';
+  }else{
+    canvas.style.width='';canvas.style.height='';canvas.style.maxWidth='';canvas.style.maxHeight='';
+    if(viewZoomArea){viewZoomArea.scrollLeft=0;viewZoomArea.scrollTop=0}
+  }
+  if(viewZoomLabelEl)viewZoomLabelEl.textContent=(viewZoomMode==='fit')?'适应窗口':(Math.round(viewZoomK*100)+'%');
+}
+// 设置视图倍数 k，以预览区坐标 (cx,cy) 为锚点保持画布内容不动；
+// k 缩到「适应窗口」比例（含更小）时直接进入 fit 模式——最小视图就是适应窗口。
+function zoomViewSet(k,cx,cy){
+  const fitK=viewZoomFitK();
+  if(!(fitK>0))return;
+  if(k<=fitK){viewZoomMode='fit';applyViewZoom();return}
+  k=Math.min(VIEW_ZOOM_MAX,k);
+  const areaRect=viewZoomArea?viewZoomArea.getBoundingClientRect():{left:0,top:0,width:0,height:0};
+  const rect=canvas.getBoundingClientRect();
+  if(rect.width<=0)return;
+  const px=(cx-(rect.left-areaRect.left))/rect.width*canvas.width; // 锚点原生像素 x
+  const py=(cy-(rect.top-areaRect.top))/rect.height*canvas.height;
+  viewZoomMode='custom';viewZoomK=k;
+  applyViewZoom();
+  const rect2=canvas.getBoundingClientRect();
+  const ox=cx-(rect2.left-areaRect.left),oy=cy-(rect2.top-areaRect.top);
+  if(viewZoomArea){viewZoomArea.scrollLeft=px*viewZoomK-ox;viewZoomArea.scrollTop=py*viewZoomK-oy}
+}
+function zoomViewStep(dir){
+  const base=viewZoomMode==='custom'?viewZoomK:viewZoomFitK();
+  const areaRect=viewZoomArea?viewZoomArea.getBoundingClientRect():{left:0,top:0,width:0,height:0};
+  zoomViewSet(base*(dir>0?1.25:1/1.25),(areaRect.width||0)/2,(areaRect.height||0)/2);
+}
+function zoomViewFit(){viewZoomMode='fit';applyViewZoom()}
+
+// ---- 拖曳 & 滚轮 ----
+let isDragging=false,dSX=0,dSY=0,dOX=0,dOY=0;
+// 贴花拖拽起始：命中选中框手柄/贴花本体则进入贴花交互，否则空白处平移（保留原变换拖拽）
+function startDecalDrag(p,h){
+  if(h.drag==='select'||h.drag==='move'){selectedDecal=h.d;decalDrag={type:'move',d:h.d,mx:p.x,my:p.y,startX:h.d.x,startY:h.d.y}}
+  else if(h.drag==='scale'){selectedDecal=h.d;decalDrag={type:'scale',d:h.d,mx:p.x,my:p.y,corner:h.corner,startScale:h.d.scale,cornerPts:decalCorners(h.d)}}
+  else if(h.drag==='stretchX'||h.drag==='stretchY'){selectedDecal=h.d;decalDrag={type:h.drag,d:h.d,mx:p.x,my:p.y,startSX:h.d.sx||1,startSY:h.d.sy||1}}
+  else if(h.drag==='rotate'){selectedDecal=h.d;decalDrag={type:'rotate',d:h.d,startRot:h.d.rotation,startAng:Math.atan2(p.y-h.d.y,p.x-h.d.x)*180/Math.PI}}
+}
+function moveDecalDrag(p){
+  const d=decalDrag.d;
+  if(decalDrag.type==='move'){d.x=decalDrag.startX+(p.x-decalDrag.mx);d.y=decalDrag.startY+(p.y-decalDrag.my)}
+  else if(decalDrag.type==='scale'){
+    const c0=decalDrag.cornerPts[decalDrag.corner];
+    const d0=Math.max(1,Math.hypot(c0.x-d.x,c0.y-d.y));
+    const d1=Math.max(1,Math.hypot(p.x-d.x,p.y-d.y));
+    d.scale=Math.max(0.05,decalDrag.startScale*(d1/d0));
+  }else if(decalDrag.type==='stretchX'){
+    // [TP] 水平拉伸：鼠标到中心在「宽轴」上的投影 → 新 sx（旋转轴对齐，中心不动）
+    const pts=decalCorners(d);
+    const ex=pts[1].x-pts[0].x,ey=pts[1].y-pts[0].y,len=Math.hypot(ex,ey)||1;
+    const baseW=d.img.width*(d.scale||1);
+    const proj=((p.x-d.x)*ex+(p.y-d.y)*ey)/len;
+    const half=Math.max(baseW*0.05,Math.abs(proj));
+    d.sx=Math.max(0.05,Math.min(10,half/(baseW/2)));
+  }else if(decalDrag.type==='stretchY'){
+    // [TP] 垂直拉伸：鼠标到中心在「高轴」上的投影 → 新 sy
+    const pts=decalCorners(d);
+    const ex=pts[2].x-pts[1].x,ey=pts[2].y-pts[1].y,len=Math.hypot(ex,ey)||1;
+    const baseH=d.img.height*(d.scale||1);
+    const proj=((p.x-d.x)*ex+(p.y-d.y)*ey)/len;
+    const half=Math.max(baseH*0.05,Math.abs(proj));
+    d.sy=Math.max(0.05,Math.min(10,half/(baseH/2)));
+  }else if(decalDrag.type==='rotate'){
+    const ang=Math.atan2(p.y-d.y,p.x-d.x)*180/Math.PI;
+    d.rotation=decalDrag.startRot+(ang-decalDrag.startAng);
+  }
+  decalVersion++;
+}
+// [TP] 变换结束标志：mouseup 时若发生过贴花拖拽或画布平移则记一次 undo
+let dragDidChange=false;
+// [TP] Alt+拖动 = 平移视图（滚动预览区，不改变画布内容与涂装变换）
+let altPan=null;
+// [TP] 触屏双指捏合缩放状态
+let pinch=null;
+canvas.addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  // [TP] Alt+拖动：平移视图（滚动容器）；与现有「空白拖动=涂装平移」错开，互不冲突
+  if(e.altKey){
+    altPan={x:e.clientX,y:e.clientY,sl:viewZoomArea?viewZoomArea.scrollLeft:0,st:viewZoomArea?viewZoomArea.scrollTop:0};
+    canvas.classList.add('dragging');e.preventDefault();return;
+  }
+  dragDidChange=false;
+  const p=canvasPoint(e);
+  const h=decals.length?hitDecalHandle(p.x,p.y):null;
+  if(h){
+    if(e.shiftKey){
+      // [TP] Shift+点击：切换多选（无论该贴花当前是否已选中——已选中贴花 hit 返回 'move'，故提前在此统一处理）
+      if(selectedDecals.has(h.d))selectedDecals.delete(h.d);else selectedDecals.add(h.d);
+      selectedDecal=selectedDecals.size?[...selectedDecals][selectedDecals.size-1]:null;
+      render();
+      canvas.classList.add('dragging');e.preventDefault();return;
+    }
+    // 普通点击：单选该贴花（清空其他多选）；move/scale/rotate 进入拖拽
+    if(!selectedDecals.has(h.d)||selectedDecals.size>1){selectedDecals=new Set([h.d]);render()}
+    selectedDecal=h.d;
+    startDecalDrag(p,h);
+    canvas.classList.add('dragging');e.preventDefault();return;
+  }
+  if(selectedDecal||selectedDecals.size){selectedDecal=null;selectedDecals=new Set();decalDrag=null;render()}
+  isDragging=true;canvas.classList.add('dragging');dSX=e.clientX;dSY=e.clientY;dOX=t().ox;dOY=t().oy;e.preventDefault()
+});
+window.addEventListener('mousemove',e=>{
+  if(altPan&&viewZoomArea){viewZoomArea.scrollLeft=altPan.sl-(e.clientX-altPan.x);viewZoomArea.scrollTop=altPan.st-(e.clientY-altPan.y);return}
+  if(decalDrag){moveDecalDrag(canvasPoint(e));dragDidChange=true;scheduleRender();return}
+  if(!isDragging)return;const sx=canvas.width/canvas.clientWidth,sy=canvas.height/canvas.clientHeight;let ef=t().fh;if(currentView==='right'&&leftRightLinked)ef=!ef;const mx=ef?-1:1,my=t().fv?-1:1;t().ox=Math.round(dOX+(e.clientX-dSX)*sx*mx);t().oy=Math.round(dOY+(e.clientY-dSY)*sy*my);t().ox=Math.max(-10000,Math.min(10000,t().ox));t().oy=Math.max(-10000,Math.min(10000,t().oy));syncMirrorTransform();scheduleSliderUI();scheduleRender();dragDidChange=true
+});
+window.addEventListener('mouseup',()=>{
+  altPan=null;
+  if(dragDidChange){pushUndo();dragDidChange=false}
+  isDragging=false;decalDrag=null;canvas.classList.remove('dragging')
+});
+canvas.addEventListener('touchstart',e=>{
+  // [TP] 双指捏合 = 视图缩放/平移（触屏导航；不与单指手势冲突）
+  if(e.touches.length===2){
+    const areaRect=viewZoomArea?viewZoomArea.getBoundingClientRect():{left:0,top:0};
+    const t1=e.touches[0],t2=e.touches[1];
+    pinch={d0:Math.max(1,Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY)),k0:(viewZoomMode==='custom'?viewZoomK:viewZoomFitK()),
+      cx:(t1.clientX+t2.clientX)/2-areaRect.left,cy:(t1.clientY+t2.clientY)/2-areaRect.top};
+    e.preventDefault();return;
+  }
+  if(e.touches.length!==1)return;
+  const t=e.touches[0],p=canvasPoint(t);
+  const h=decals.length?hitDecalHandle(p.x,p.y):null;
+  if(h){startDecalDrag(p,h);e.preventDefault();return}
+  if(selectedDecal){selectedDecal=null;decalDrag=null;render()}
+  isDragging=true;dSX=t.clientX;dSY=t.clientY;dOX=t().ox;dOY=t().oy;
+  e.preventDefault()
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+  // [TP] 双指捏合：以双指中心为锚点缩放
+  if(pinch&&e.touches.length===2){
+    const t1=e.touches[0],t2=e.touches[1];
+    const d=Math.max(1,Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY));
+    zoomViewSet(pinch.k0*d/pinch.d0,pinch.cx,pinch.cy);
+    e.preventDefault();return;
+  }
+  if(e.touches.length!==1)return;
+  const t=e.touches[0],p=canvasPoint(t);
+  if(decalDrag){moveDecalDrag(p);scheduleRender();e.preventDefault();return}
+  if(!isDragging)return;const sx=canvas.width/canvas.clientWidth,sy=canvas.height/canvas.clientHeight;let ef=t().fh;if(currentView==='right'&&leftRightLinked)ef=!ef;const mx=ef?-1:1,my=t().fv?-1:1;t().ox=Math.round(dOX+(t.clientX-dSX)*sx*mx);t().oy=Math.round(dOY+(t.clientY-dSY)*sy*my);t().ox=Math.max(-10000,Math.min(10000,t().ox));t().oy=Math.max(-10000,Math.min(10000,t().oy));syncMirrorTransform();scheduleSliderUI();scheduleRender();e.preventDefault()
+},{passive:false});
+canvas.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null;isDragging=false;decalDrag=null});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.altKey){const areaRect=viewZoomArea?viewZoomArea.getBoundingClientRect():{left:0,top:0};const base=viewZoomMode==='custom'?viewZoomK:viewZoomFitK();zoomViewSet(base*(e.deltaY>0?1/1.25:1.25),e.clientX-areaRect.left,e.clientY-areaRect.top);return}sliderUndoGuard();t().scale=Math.max(10,Math.min(400,t().scale+(e.deltaY>0?-5:5)));syncMirrorTransform();scheduleSliderUI();scheduleRender()},{passive:false});
+
+
+// ---- 认证 ----
+async function checkAuth(){try{const r=await fetch(API_BASE + "/me",{headers:{}});if(!r.ok){showLoggedOut();return}const d=await r.json();showLoggedIn(d)}catch(e){showLoggedOut()}}
+function showLoggedOut(){document.getElementById("userBar").innerHTML="<span class=\"user-info\">未登录</span>";lockUI();document.getElementById("whitelistTip").style.display="none"}
+function showLoggedIn(d){var u=d;var bar=document.getElementById("userBar");var tip=document.getElementById("whitelistTip");var adminBtns="";if(d.userLevel>=2)adminBtns="<button class=\"btn-sm\" onclick=\"goAdmin()\">管理控制台</button>";bar.innerHTML="<span class=\"user-info\">"+escHtml(d.userName||("用户"+d.userId))+(d.userLevel>=2?" 管理员":"")+"</span><div>"+adminBtns+"</div>";if(d.canUse){unlockUI();tip.style.display="none"}else{lockUI();tip.style.display="block"}}function escHtml(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function lockUI(){document.querySelectorAll("#panel select,#panel input,#panel button").forEach(function(el){if(el.closest("#userBar"))return;el.disabled=true;el.style.opacity="0.4";el.style.pointerEvents="none"});document.querySelectorAll(".view-tab").forEach(function(el){el.style.opacity="0.4";el.style.pointerEvents="none"});canvas.style.pointerEvents="none";canvas.style.opacity="0.3"}
+function unlockUI(){document.querySelectorAll("#panel select,#panel input,#panel button").forEach(function(el){el.disabled=false;el.style.opacity="";el.style.pointerEvents=""});document.querySelectorAll(".view-tab").forEach(function(el){el.style.opacity="";el.style.pointerEvents=""});canvas.style.pointerEvents="";canvas.style.opacity=""}
+function goLogin(){ tpGoLogin(); }
+function goAdmin(){window.location.href="admin.html"}
+function logout(){showLoggedOut()}
+async function init(){
+  // [PERF] 启动并行化：认证（/api/auth/me）与服务器库开关（/api/settings）与
+  // types→templates 依赖链互不依赖，并发发起省去 1~2 个串行网络往返；
+  // checkAdminOpen/checkUrlDesign/checkLocalDesign 依赖模板加载完成（applyDesignState 用），仍在其后执行。
+  const authP=checkAuth();
+  loadServerLibraryFlag();
+  await loadTypes();
+  await loadTemplates();
+  await authP;
+  syncSliderUI();updateUndoUI();
+  checkSessionRestore();checkAdminOpen();checkUrlDesign();checkLocalDesign();
+}init();
+
+</script>
+</body>
+</html>

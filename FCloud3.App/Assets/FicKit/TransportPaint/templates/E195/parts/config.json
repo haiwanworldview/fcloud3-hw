@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_E195_mskd5g0a_0_01",
+      "name": "E195",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______39.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_CF34_mskd5g0a_0_00",
+      "name": "CF34",
+      "files": {
+        "left": "engines/______38.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

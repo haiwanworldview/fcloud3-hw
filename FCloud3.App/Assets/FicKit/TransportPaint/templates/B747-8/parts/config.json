@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_B747-8_mskcimf3_0_01",
+      "name": "B747-8",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______23.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_GEnX_mskcimf3_0_00",
+      "name": "GEnX",
+      "files": {
+        "left": "engines/______22.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

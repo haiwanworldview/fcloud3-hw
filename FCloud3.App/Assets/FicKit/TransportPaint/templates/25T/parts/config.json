@@ -1,0 +1,223 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "roof": [],
+  "wings": [],
+  "tails": [],
+  "engines": [],
+  "bogie": [
+    {
+      "id": "bogie_SW220K_msv64lsw_0_015",
+      "name": "SW220K",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/SW220K.png"
+    },
+    {
+      "id": "bogie_CW200K_msv64lsx_0_016",
+      "name": "CW200K",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/CW200K.png"
+    },
+    {
+      "id": "bogie_PW220_msv64lsy_0_017",
+      "name": "PW220",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/PW220.png"
+    },
+    {
+      "id": "bogie_AM96_msv64lsz_0_018",
+      "name": "AM96",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/AM96.png"
+    },
+    {
+      "id": "bogie_CW2_msv64lt0_0_019",
+      "name": "CW2",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/CW2.png"
+    },
+    {
+      "id": "bogie_250_msv64lt1_0_020",
+      "name": "250",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/250.png"
+    },
+    {
+      "id": "bogie_120_msv64lt5_0_021",
+      "name": "120",
+      "shared": true,
+      "type": "bogie",
+      "colorable": true,
+      "side": "bogie/120.png"
+    }
+  ],
+  "top": [
+    {
+      "id": "top___1_msv64lsg_0_00",
+      "name": "车顶1",
+      "shared": true,
+      "type": "top",
+      "colorable": true,
+      "side": "top/______7.png"
+    },
+    {
+      "id": "top___2_msv64lsi_0_01",
+      "name": "车顶2",
+      "shared": true,
+      "type": "top",
+      "colorable": true,
+      "side": "top/______8.png"
+    },
+    {
+      "id": "top___3_msv64lsj_0_02",
+      "name": "车顶3",
+      "shared": true,
+      "type": "top",
+      "colorable": true,
+      "side": "top/______10.png"
+    },
+    {
+      "id": "top___4_msv64lsj_0_03",
+      "name": "车顶4",
+      "shared": true,
+      "type": "top",
+      "colorable": true,
+      "side": "top/______11_3.png"
+    }
+  ],
+  "under": [
+    {
+      "id": "under___1_msv64lsm_0_05",
+      "name": "裙板1",
+      "shared": true,
+      "type": "under",
+      "colorable": true,
+      "side": "under/______50.png"
+    },
+    {
+      "id": "under_____msv64lsn_0_07",
+      "name": "无裙板",
+      "shared": true,
+      "type": "under",
+      "colorable": true,
+      "side": "under/______48.png"
+    },
+    {
+      "id": "under___2_msv66i6n_0_0",
+      "name": "裙板2",
+      "shared": true,
+      "type": "under",
+      "colorable": true,
+      "side": "under/______46.png"
+    }
+  ],
+  "windscreen": [
+    {
+      "id": "windscreen______msv64lso_0_08",
+      "name": "橡胶风挡",
+      "shared": true,
+      "type": "windscreen",
+      "colorable": true,
+      "side": "windscreen/______27.png"
+    },
+    {
+      "id": "windscreen______msv64lsq_0_09",
+      "name": "折棚风挡",
+      "shared": true,
+      "type": "windscreen",
+      "colorable": true,
+      "side": "windscreen/______42.png"
+    },
+    {
+      "id": "windscreen_____msv64lsr_0_010",
+      "name": "铁风挡",
+      "shared": true,
+      "type": "windscreen",
+      "colorable": true,
+      "side": "windscreen/______30.png"
+    },
+    {
+      "id": "windscreen______msv64lss_0_011",
+      "name": "全包风挡",
+      "shared": true,
+      "type": "windscreen",
+      "colorable": true,
+      "side": "windscreen/______26.png"
+    }
+  ],
+  "gate": [
+    {
+      "id": "gate_____msv64lst_0_012",
+      "name": "塞拉门",
+      "shared": true,
+      "type": "gate",
+      "colorable": true,
+      "side": "gate/______55.png"
+    },
+    {
+      "id": "gate____1_msv64lsu_0_013",
+      "name": "折页门1",
+      "shared": true,
+      "type": "gate",
+      "colorable": true,
+      "side": "gate/______22.png"
+    },
+    {
+      "id": "gate____2_msv64lsv_0_014",
+      "name": "折页门2",
+      "shared": true,
+      "type": "gate",
+      "colorable": true,
+      "side": "gate/______23.png"
+    }
+  ],
+  "window": [
+    {
+      "id": "window___1_msv64lt7_0_022",
+      "name": "大窗1",
+      "shared": true,
+      "type": "window",
+      "colorable": true,
+      "side": "window/ZE.png"
+    },
+    {
+      "id": "window___2_msv64lt9_0_023",
+      "name": "小窗2",
+      "shared": true,
+      "type": "window",
+      "colorable": true,
+      "side": "window/YZ.png"
+    },
+    {
+      "id": "window___3_msv64lta_0_024",
+      "name": "小窗3",
+      "shared": true,
+      "type": "window",
+      "colorable": true,
+      "side": "window/RW.png"
+    },
+    {
+      "id": "window___4_msv64ltd_0_025",
+      "name": "大窗4",
+      "shared": true,
+      "type": "window",
+      "colorable": true,
+      "side": "window/RZBSP.png"
+    }
+  ]
+}

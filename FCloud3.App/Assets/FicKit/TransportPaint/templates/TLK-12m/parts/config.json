@@ -1,0 +1,57 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "roof": [
+    {
+      "id": "roof_______msiu952n_0_00",
+      "name": "电池+冷王",
+      "files": {
+        "left": "roof/______27.png",
+        "front": "roof/______16.png",
+        "back": "roof/______19.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    },
+    {
+      "id": "roof_______msiu952s_0_01",
+      "name": "电池+松芝",
+      "files": {
+        "left": "roof/______28.png",
+        "front": "roof/______16_1.png",
+        "back": "roof/______19_1.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    },
+    {
+      "id": "roof_____msiu952u_0_02",
+      "name": "仅空调",
+      "files": {
+        "left": "roof/______79.png",
+        "front": "roof/______44_1.png",
+        "back": "roof/______56.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    },
+    {
+      "id": "roof____msiu952v_0_03",
+      "name": "鱼池",
+      "files": {
+        "left": "roof/______30.png",
+        "front": "roof/______40.png",
+        "back": "roof/______54.png"
+      },
+      "shared": true,
+      "type": "roof",
+      "colorable": true
+    }
+  ]
+}

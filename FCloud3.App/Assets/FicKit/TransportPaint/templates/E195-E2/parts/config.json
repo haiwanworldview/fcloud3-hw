@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_E195-E2_mskd5g0e_1_11",
+      "name": "E195-E2",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______44.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_PW1900G_mskd5g0d_1_10",
+      "name": "PW1900G",
+      "files": {
+        "left": "engines/______43.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

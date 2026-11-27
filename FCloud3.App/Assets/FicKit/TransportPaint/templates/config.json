@@ -1,0 +1,677 @@
+[
+  {
+    "id": "__",
+    "name": "车厢",
+    "vehicle": "train",
+    "layerOrder": {
+      "bogie": -10,
+      "under": 3,
+      "windscreen": -4,
+      "gate": 5,
+      "window": 10
+    },
+    "variants": [
+      {
+        "id": "25T",
+        "name": "车厢",
+        "folder": "25T",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 9207,
+            "height": 1586,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "A320",
+    "name": "A320",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "A318",
+        "name": "A318",
+        "folder": "A318",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 6104,
+            "height": 2164,
+            "rev": 1
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "A319",
+        "name": "A319",
+        "folder": "A319",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 6705,
+            "height": 2164,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "A320",
+        "name": "A320",
+        "folder": "A320",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 7653,
+            "height": 2164,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "A321",
+        "name": "A321",
+        "folder": "A321",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 8033,
+            "height": 2164,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "A330",
+    "name": "A330",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "A330-200_800",
+        "name": "A330-200/800",
+        "folder": "A330-200_800",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11099,
+            "height": 2823,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      },
+      {
+        "id": "A330-300_900",
+        "name": "A330-300/900",
+        "folder": "A330-300_900",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 12002,
+            "height": 2823,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "A340",
+    "name": "A340",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "A340-300",
+        "name": "A340-300",
+        "folder": "A340-300",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11206,
+            "height": 2834,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      },
+      {
+        "id": "A340-600",
+        "name": "A340-600",
+        "folder": "A340-600",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 13286,
+            "height": 2834,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "A350",
+    "name": "A350",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "A350-1000",
+        "name": "A350-1000",
+        "folder": "A350-1000",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11551,
+            "height": 2570,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      },
+      {
+        "id": "A350-900",
+        "name": "A350-900",
+        "folder": "A350-900",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 10129,
+            "height": 2570,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "A380",
+    "name": "A380",
+    "parts": {
+      "wings": [
+        {
+          "id": "wings_A380_msk55h7y_g0",
+          "name": "A380",
+          "shared": true,
+          "type": "wings",
+          "colorable": true,
+          "side": "wings/______115.png"
+        }
+      ]
+    },
+    "vehicle": "airplane",
+    "layerOrder": {
+      "wings": 8,
+      "engines": 10
+    },
+    "variants": [
+      {
+        "id": "A380-1000",
+        "name": "A380-1000",
+        "folder": "A380-1000",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 16384,
+            "height": 4270,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "A380-700",
+        "name": "A380-700",
+        "folder": "A380-700",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 12025,
+            "height": 4270,
+            "rev": 1
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "A380-800",
+        "name": "A380-800",
+        "folder": "A380-800",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 13357,
+            "height": 4270,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "A380-900",
+        "name": "A380-900",
+        "folder": "A380-900",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 14908,
+            "height": 4270,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "An24",
+    "name": "An24",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "An24",
+        "name": "An24",
+        "folder": "An24",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 8431,
+            "height": 2735,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "B737",
+    "name": "B737-Powered by 波奇",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "B737-8",
+        "name": "B737-8",
+        "folder": "B737-8",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11519,
+            "height": 3418,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      },
+      {
+        "id": "B737-800",
+        "name": "B737-800",
+        "folder": "B737-800",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11509,
+            "height": 3360,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "B747",
+    "name": "B747",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "B747-8",
+        "name": "B747-8",
+        "folder": "B747-8",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 13945,
+            "height": 3196,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "B777",
+    "name": "B777",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "B777-300ER",
+        "name": "B777-300ER",
+        "folder": "B777-300ER",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11440,
+            "height": 2658,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "B787",
+    "name": "B787",
+    "parts": {
+      "backs": [],
+      "wings": [
+        {
+          "id": "wings_B787_mskcqgm1_g0",
+          "name": "B787",
+          "shared": true,
+          "type": "wings",
+          "colorable": true,
+          "side": "wings/______3.png"
+        }
+      ]
+    },
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "B787-10",
+        "name": "B787-10",
+        "folder": "B787-10",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 11545,
+            "height": 2696,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "B787-8",
+        "name": "B787-8",
+        "folder": "B787-8",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 9411,
+            "height": 2696,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      },
+      {
+        "id": "B787-9",
+        "name": "B787-9",
+        "folder": "B787-9",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 10654,
+            "height": 2696,
+            "maskAuto": "left/mask_auto.png"
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "DC8",
+    "name": "DC8-Powered by 波奇",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "DC8",
+        "name": "DC8",
+        "folder": "DC8",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 12493,
+            "height": 2519,
+            "rev": 1
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "E195",
+    "name": "E195",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "E195",
+        "name": "E195",
+        "folder": "E195",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 10766,
+            "height": 2633,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      },
+      {
+        "id": "E195-E2",
+        "name": "E195-E2",
+        "folder": "E195-E2",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "width": 10777,
+            "height": 2609,
+            "maskAuto": "left/mask_auto.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "HXD3C",
+    "name": "HXD3C",
+    "vehicle": "train",
+    "layerOrder": {
+      "bogie": -3,
+      "top": -2,
+      "under": -1
+    },
+    "variants": [
+      {
+        "id": "HXD3C",
+        "name": "HXD3C",
+        "folder": "HXD3C",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 16084,
+            "height": 4588,
+            "rev": 1
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "MD11",
+    "name": "MD11",
+    "vehicle": "airplane",
+    "variants": [
+      {
+        "id": "MD11",
+        "name": "MD11",
+        "folder": "MD11",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "mask": "left/mask.png",
+            "width": 10120,
+            "height": 2830
+          }
+        },
+        "articulated": false
+      }
+    ]
+  },
+  {
+    "id": "TLK",
+    "name": "腾龙",
+    "parts": {
+      "fronts": [
+        {
+          "id": "fronts_TLK-5_msix1vs3_g0",
+          "name": "TLK-5",
+          "shared": true,
+          "type": "front",
+          "colorable": true,
+          "detail": "fronts/______104.png",
+          "side": "fronts/______43.png"
+        },
+        {
+          "id": "fronts_TLK-6_msix1vs5_g1",
+          "name": "TLK-6",
+          "shared": true,
+          "type": "front",
+          "colorable": true,
+          "detail": "fronts/______105.png",
+          "side": "fronts/______42.png"
+        },
+        {
+          "id": "fronts_TLK-6_1_msj1mgsu_g0",
+          "name": "TLK-6.1",
+          "shared": true,
+          "type": "front",
+          "colorable": true,
+          "detail": "fronts/______106.png",
+          "side": "fronts/______41.png"
+        }
+      ],
+      "backs": [
+        {
+          "id": "backs_TLK-5_msiw6fh7_g3",
+          "name": "TLK-5",
+          "shared": true,
+          "type": "back",
+          "colorable": true,
+          "detail": "backs/______94_1.png",
+          "side": "backs/______69_1.png"
+        },
+        {
+          "id": "backs_TLK-6_msiw6fh8_g4",
+          "name": "TLK-6",
+          "shared": true,
+          "type": "back",
+          "colorable": true,
+          "detail": "backs/______53_1.png",
+          "side": "backs/______93_1.png"
+        }
+      ]
+    },
+    "variants": [
+      {
+        "id": "TLK-10m",
+        "name": "TLK-10m",
+        "folder": "TLK-10m",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 9349,
+            "height": 2847
+          },
+          "right": {
+            "detail": "right/detail.png",
+            "maskAuto": "right/mask_auto.png",
+            "width": 9349,
+            "height": 2847
+          },
+          "front": {
+            "detail": "front/detail.png",
+            "width": 6383,
+            "height": 6671
+          },
+          "back": {
+            "detail": "back/detail.png",
+            "width": 5295,
+            "height": 6557
+          }
+        }
+      },
+      {
+        "id": "TLK-12m",
+        "name": "TLK-12m",
+        "folder": "TLK-12m",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 10637,
+            "height": 2847
+          },
+          "right": {
+            "detail": "right/detail.png",
+            "maskAuto": "right/mask_auto.png",
+            "width": 10637,
+            "height": 2847
+          },
+          "front": {
+            "detail": "front/detail.png",
+            "width": 6383,
+            "height": 6671
+          },
+          "back": {
+            "detail": "back/detail.png",
+            "width": 5295,
+            "height": 6557
+          }
+        }
+      },
+      {
+        "id": "TLK-18m",
+        "name": "TLK-18m",
+        "folder": "TLK-18m",
+        "views": {
+          "left": {
+            "detail": "left/detail.png",
+            "maskAuto": "left/mask_auto.png",
+            "width": 15284,
+            "height": 2847
+          },
+          "right": {
+            "detail": "right/detail.png",
+            "maskAuto": "right/mask_auto.png",
+            "width": 15284,
+            "height": 2847
+          },
+          "front": {
+            "detail": "front/detail.png",
+            "maskAuto": "front/mask_auto.png",
+            "width": 6383,
+            "height": 6671
+          },
+          "back": {
+            "detail": "back/detail.png",
+            "maskAuto": "back/mask_auto.png",
+            "width": 5295,
+            "height": 6557
+          }
+        }
+      }
+    ]
+  }
+]

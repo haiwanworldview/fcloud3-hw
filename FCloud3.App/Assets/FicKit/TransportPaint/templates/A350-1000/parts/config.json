@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_A350-1000_msk4ubs7_1_11",
+      "name": "A350-1000",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______49_4.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_Trent-XWB_msk4ubs6_1_10",
+      "name": "Trent-XWB",
+      "files": {
+        "left": "engines/______48_3.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "wheels": [
+    {
+      "id": "wheels__1_msir9bg1_lib",
+      "name": "轮1",
+      "shared": true,
+      "type": "wheel",
+      "colorable": false,
+      "views": {
+        "front": "wheels/______14.png",
+        "rear": "wheels/______15.png"
+      }
+    },
+    {
+      "id": "wheels__2_msit4cil_lib",
+      "name": "轮2",
+      "shared": true,
+      "type": "wheel",
+      "colorable": false,
+      "views": {
+        "front": "wheels/______17.png",
+        "rear": "wheels/______18.png"
+      }
+    },
+    {
+      "id": "wheels__3_msjlq5r8_lib",
+      "name": "轮3",
+      "shared": true,
+      "type": "wheel",
+      "colorable": false,
+      "views": {
+        "front": "wheels/______4.png",
+        "rear": "wheels/______18_1.png"
+      }
+    }
+  ],
+  "mirrors": [
+    {
+      "id": "mirrors____1_msit5p6t_lib",
+      "name": "后视镜1",
+      "shared": true,
+      "type": "mirror",
+      "colorable": true,
+      "views": {
+        "left": "mirrors/______10.png",
+        "right": "mirrors/______8.png",
+        "front": {
+          "left": "mirrors/______49.png",
+          "right": "mirrors/______50.png"
+        }
+      }
+    },
+    {
+      "id": "mirrors____2_msit66wb_lib",
+      "name": "后视镜2",
+      "shared": true,
+      "type": "mirror",
+      "colorable": false,
+      "views": {
+        "left": "mirrors/______12.png",
+        "right": "mirrors/______7.png",
+        "front": {
+          "left": "mirrors/______48.png",
+          "right": "mirrors/______51.png"
+        }
+      }
+    },
+    {
+      "id": "mirrors____3_msit6wuz_lib",
+      "name": "后视镜3",
+      "shared": true,
+      "type": "mirror",
+      "colorable": false,
+      "views": {
+        "left": "mirrors/______11.png",
+        "right": "mirrors/______5.png",
+        "front": {
+          "left": "mirrors/______47.png",
+          "right": "mirrors/______52.png"
+        }
+      }
+    }
+  ],
+  "doors": [
+    {
+      "id": "doors__1_msir5wo2_lib",
+      "name": "门1",
+      "file": "doors/______16_1.png",
+      "shared": true,
+      "type": "door",
+      "colorable": false
+    },
+    {
+      "id": "doors__2_msit4nnu_lib",
+      "name": "门2",
+      "file": "doors/______21.png",
+      "shared": true,
+      "type": "door",
+      "colorable": false
+    },
+    {
+      "id": "doors__3_msiukpsv_lib",
+      "name": "门3",
+      "file": "doors/______60_1.png",
+      "shared": true,
+      "type": "door",
+      "colorable": false
+    }
+  ]
+}

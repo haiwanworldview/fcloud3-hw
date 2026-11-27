@@ -1,0 +1,19 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "engines": [
+    {
+      "id": "engines_GEnX_mskcqgmc_0_00",
+      "name": "GEnX",
+      "files": {
+        "left": "engines/______4.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

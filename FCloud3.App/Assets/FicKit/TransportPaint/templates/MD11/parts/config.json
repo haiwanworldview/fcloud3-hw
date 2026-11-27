@@ -1,0 +1,31 @@
+{
+  "fronts": [],
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "roof": [],
+  "wings": [
+    {
+      "id": "wings_MD11_msubs4lm_0_0",
+      "name": "MD11",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "file": "wings/66_1.png"
+    }
+  ],
+  "tails": [],
+  "engines": [
+    {
+      "id": "engines_PW4460_msubur1r_0_0",
+      "name": "PW4460",
+      "shared": true,
+      "type": "engines",
+      "colorable": true,
+      "file": "engines/55_2.png",
+      "side": "engines/55_3.png",
+      "detail": "engines/55_4.png"
+    }
+  ]
+}

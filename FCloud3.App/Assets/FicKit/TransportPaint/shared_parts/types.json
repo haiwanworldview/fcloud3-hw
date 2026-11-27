@@ -1,0 +1,134 @@
+{
+  "categories": [
+    {
+      "id": "bus",
+      "name": "公交",
+      "types": [
+        {
+          "id": "wheels",
+          "name": "车轮",
+          "color": "#FF0000",
+          "colorable": false,
+          "kind": "wheel",
+          "layer": 1
+        },
+        {
+          "id": "fronts",
+          "name": "车头",
+          "color": "#FF00FF",
+          "colorable": true,
+          "kind": "front",
+          "layer": 2
+        },
+        {
+          "id": "backs",
+          "name": "车尾",
+          "color": "#00FFFF",
+          "colorable": true,
+          "kind": "back",
+          "layer": 3
+        },
+        {
+          "id": "doors",
+          "name": "车门",
+          "color": "#800080",
+          "colorable": false,
+          "kind": "door",
+          "layer": 4
+        },
+        {
+          "id": "mirrors",
+          "name": "后视镜",
+          "color": "#0000FF",
+          "colorable": true,
+          "kind": "mirror",
+          "layer": 5
+        },
+        {
+          "id": "roof",
+          "name": "车顶设备",
+          "color": "#FFFF00",
+          "colorable": true,
+          "kind": "roof",
+          "layer": 6
+        }
+      ]
+    },
+    {
+      "id": "airplane",
+      "name": "飞机",
+      "types": [
+        {
+          "id": "wings",
+          "name": "机翼",
+          "color": "#FF00FF",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 2
+        },
+        {
+          "id": "engines",
+          "name": "发动机",
+          "color": "#FFFF00",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "name": "火车",
+      "types": [
+        {
+          "id": "bogie",
+          "name": "转向架",
+          "color": "#FFFF00",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        },
+        {
+          "id": "top",
+          "name": "车顶",
+          "color": "#00B0F0",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        },
+        {
+          "id": "under",
+          "name": "车底",
+          "color": "#00B050",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        },
+        {
+          "id": "windscreen",
+          "name": "风挡",
+          "color": "#FF8800",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        },
+        {
+          "id": "gate",
+          "name": "车门",
+          "color": "#00FFFF",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        },
+        {
+          "id": "window",
+          "name": "窗",
+          "color": "#0000FF",
+          "colorable": true,
+          "kind": "shared",
+          "layer": 6
+        }
+      ]
+    }
+  ]
+}

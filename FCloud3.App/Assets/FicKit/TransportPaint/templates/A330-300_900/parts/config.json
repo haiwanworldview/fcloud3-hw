@@ -1,0 +1,46 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_A330-300_msk4693d_1_12",
+      "name": "A330-300",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______65_1.png"
+    },
+    {
+      "id": "wings_A330-900_msk4693e_1_13",
+      "name": "A330-900",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______64_1.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_Trent700_msk4693b_1_10",
+      "name": "Trent700",
+      "files": {
+        "left": "engines/______57_4.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    },
+    {
+      "id": "engines_Trent7000_msk4693c_1_11",
+      "name": "Trent7000",
+      "files": {
+        "left": "engines/______56_7.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}

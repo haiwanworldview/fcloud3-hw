@@ -1,0 +1,28 @@
+{
+  "backs": [],
+  "doors": [],
+  "wheels": [],
+  "mirrors": [],
+  "wings": [
+    {
+      "id": "wings_B777-300ER_mskclt5l_0_01",
+      "name": "B777-300ER",
+      "shared": true,
+      "type": "wings",
+      "colorable": true,
+      "side": "wings/______17.png"
+    }
+  ],
+  "engines": [
+    {
+      "id": "engines_GE90_mskclt5a_0_00",
+      "name": "GE90",
+      "files": {
+        "left": "engines/______16_4.png"
+      },
+      "shared": true,
+      "type": "engines",
+      "colorable": true
+    }
+  ]
+}
