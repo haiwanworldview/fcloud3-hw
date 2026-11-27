@@ -140,6 +140,14 @@ async function bindEmail(){
     }
 }
 
+function logout(){
+    httpClient.clearToken()
+    identityInfoProvider.clearCache()
+    notifCountStore.enforceRefresh()
+    pop.value.show('已经成功退出登录','success')
+    router.push({name:'login'})
+}
+
 const deactivating = ref<boolean>(false)
 async function deactivateAccount(){
     if(deactivating.value) return
@@ -384,6 +392,11 @@ onMounted(async()=>{
             <div v-if="memberApplying" class="memberApplying">申请已提交，等待超管审核</div>
             <button v-else :disabled="applyingMember" @click="applyMember">{{ applyingMember ? '提交中…' : '申请成为会员' }}</button>
         </div>
+        <h1>退出登录</h1>
+        <div class="section logoutSection">
+            <p class="logoutHint">退出当前账号并返回登录页。退出不会影响你的词条、设置或已绑定邮箱。</p>
+            <button class="logoutBtn" @click="logout">退出登录</button>
+        </div>
         <h1 class="dangerTitle">注销账户</h1>
         <div class="section dangerSection">
             <p class="dangerHint">注销后将无法再登录，用户ID会被保留且不会被其他人占用；你的全部词条将自动隐藏，拥有者显示为“该用户已注销”。此操作不可恢复。</p>
@@ -394,6 +407,16 @@ onMounted(async()=>{
 </template>
 
 <style scoped lang="scss">
+.logoutHint{
+    color: #64748b;
+    margin: 0 0 12px;
+    line-height: 1.7;
+}
+.logoutBtn{
+    background-color: #f8fafc;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+}
 .currentAvatar{
     display: flex;
     justify-content: center;
