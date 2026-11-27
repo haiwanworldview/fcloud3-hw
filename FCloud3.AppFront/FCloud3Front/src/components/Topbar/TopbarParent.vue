@@ -3,7 +3,6 @@ import { onMounted, ref, useTemplateRef } from 'vue'
 import { getTopbarModel } from './topbarModel';
 import itemsImg from '@/assets/items.svg';
 import { TopbarModel } from './topbarModel';
-import TopbarBodyHorizontal from './TopbarBodyHorizontal.vue';
 import TopbarBodyVertical from './TopbarBodyVertical.vue';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
@@ -38,9 +37,6 @@ function toggleFold(){
                 Haiwan VSG
             </div>
         </div>
-    </div>
-    <div v-if="topbarModel" class="topbarHori">
-        <TopbarBodyHorizontal :data="topbarModel"></TopbarBodyHorizontal>
     </div>
     <div class="right">
         <template v-if="isLoginValid && iden">
@@ -253,22 +249,6 @@ function toggleFold(){
             height: 22px;
             object-fit: contain;
         }
-    }
-}
-
-.topbarHori{
-    display: none;
-    margin-left: 140px;
-}
-@media screen and (min-width: 600px){
-    .foldBtn{
-        display: none;
-    }
-    .topbarHori{
-        display: block;
-    }
-    .topbarVert{
-        display: none;
     }
 }
 
