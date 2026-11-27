@@ -117,9 +117,6 @@ onMounted(async()=>{
     await loadAnnouncement();
 })
 
-const searchCategories = [
-    { label: '词条', value: 'wiki' },
-]
 </script>
 
 <template>
@@ -144,7 +141,7 @@ const searchCategories = [
                             {{ guideInfo.welcome }}
                         </div>
                         <div class="searchBlock">
-                            <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'" :categories="searchCategories"></Search>
+                            <Search :source="api.etc.quickSearch.wikiItem" @done="(_v,_i,u)=>jumpToViewWiki(u)" :placeholder="'搜索站内词条'"></Search>
                         </div>
                         <div class="heroActions">
                             <button @click="onCreateWikiClick" class="createBtn">{{ createBtnText }}</button>
