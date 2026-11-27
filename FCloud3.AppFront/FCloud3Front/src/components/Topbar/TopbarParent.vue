@@ -140,23 +140,24 @@ function toggleFold(){
     align-items: center;
     .noticeBtn{
         display: inline-block;
-        padding: 13px 34px;
+        padding: 7px 18px;
         background: rgba(28,63,109,0.72);
-        border: 2px solid rgba(90,130,220,0.65);
-        border-radius: 20px;
-        font-size: 15px;
+        border: 1px solid rgba(90,130,220,0.65);
+        border-radius: 13px;
+        font-size: 14px;
+        line-height: 1.35;
         color: #ffffff;
-        text-shadow: 0 1px 3px rgba(0,0,0,0.25);
+        text-shadow: 0 1px 2px rgba(0,0,0,0.2);
         text-decoration: none;
-        font-weight: 700;
+        font-weight: 600;
         white-space: nowrap;
         transition: 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
-        box-shadow: 0 5px 16px rgba(35,60,120,0.4);
+        box-shadow: 0 3px 10px rgba(35,60,120,0.3);
         backdrop-filter: blur(6px);
         &:hover{
             background: rgba(42,88,148,0.85);
-            transform: translateY(-3px) scale(1.04);
-            box-shadow: 0 8px 26px rgba(70,110,210,0.65);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 5px 16px rgba(70,110,210,0.5);
             border-color: rgba(120,160,255,0.8);
         }
     }
