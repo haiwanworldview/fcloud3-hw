@@ -87,6 +87,7 @@ onUnmounted(()=>{
                 <button class="ok">进入使用</button></a>
             <a href="https://gitee.com/hw-r/fcloud3-hw/blob/hw/terraflight-local-webcrawler.zip" target="_blank">代码(爬取)</a>
         </div>
+        <div class="note terraflightNote">Terraflight 项目的独立网站已经停止更新，并已整合进入本网站保持更新。欢迎<RouterLink class="terraflightInlineLink" to="/Terraflight">点我</RouterLink>使用站内最新版 Terraflight。</div>
     </div>
     <div class="toolItem">
         <h2>开放地图编辑器CGoMap</h2>
@@ -192,6 +193,9 @@ onUnmounted(()=>{
     .note{
         font-size: 14px;
         color: plum
+    }
+    .terraflightInlineLink{
+        text-decoration: underline;
     }
 }
 </style>
