@@ -726,6 +726,17 @@ namespace FCloud3.Services.Identities
                 errmsg = "找不到指定用户";
                 return false;
             }
+            var operatingUserId = _operatingUserIdProvider.Get();
+            if (u.Id == operatingUserId && u.Type >= UserType.StationMaster && targetType != UserType.StationMaster)
+            {
+                errmsg = "站长不能更改自己的等级，只能保持站长";
+                return false;
+            }
+            if (IsStationMasterName(u.Name) && targetType != UserType.StationMaster)
+            {
+                errmsg = "用户名为 admin 的账号只能保持站长等级";
+                return false;
+            }
             if (targetType == UserType.StationMaster && operatingUserType < UserType.StationMaster)
             {
                 errmsg = "只有站长可以将成员设为站长";

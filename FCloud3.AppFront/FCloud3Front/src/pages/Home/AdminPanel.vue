@@ -147,7 +147,9 @@ const fileRes = ref<AdminFileDetail|null>(null);
 const userNewName = ref('');
 const userNewPwd = ref('');
 const userNewType = ref(1);
-const canEditUserType = computed(()=> isStationMaster.value || (userRes.value?.Type ?? 0) < UserType.StationMaster)
+const editingOwnStationMasterType = computed(()=> isStationMaster.value && userRes.value?.Id === idenStore.iden.Id)
+const canEditUserType = computed(()=> (isStationMaster.value || (userRes.value?.Type ?? 0) < UserType.StationMaster)
+    && !editingOwnStationMasterType.value)
 const wikiNewTitle = ref('');
 const wikiNewUrl = ref('');
 const wikiRemindContent = ref('');
@@ -705,7 +707,7 @@ onUnmounted(()=>{
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改等级</span>
-                            <span class="adminOpsStatus">站长等级只能由站长调整</span>
+                            <span class="adminOpsStatus">{{ editingOwnStationMasterType ? '站长不能更改自己的等级' : '站长等级只能由站长调整' }}</span>
                         </div>
                     </template>
                 </div>

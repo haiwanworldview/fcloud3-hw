@@ -16,7 +16,9 @@ const selectedType = ref<UserType>(props.user.TypeEnum);
 const isSuperAdmin = computed(()=> (iden.value.Type ?? 0) >= UserType.SuperAdmin)
 const isStationMaster = computed(()=> (iden.value.Type ?? 0) >= UserType.StationMaster)
 const targetIsStationMaster = computed(()=> props.user.TypeEnum >= UserType.StationMaster)
+const isSelf = computed(()=> props.user.Id === iden.value.Id)
 const canChangeType = computed(()=> iden.value.Type >= UserType.Admin && !props.user.Deleted
+    && !(isStationMaster.value && isSelf.value)
     && (isStationMaster.value || !targetIsStationMaster.value))
 async function setType(){
     const resp = await api.identites.user.setUserType(props.user.Id, selectedType.value);
@@ -61,6 +63,7 @@ const emits = defineEmits<{
             </select>
             <button @click="setType">确定</button>
         </div>
+        <div v-else-if="isStationMaster && isSelf && !user.Deleted" class="deactivatedTip">站长不能更改自己的等级</div>
         <div v-else-if="targetIsStationMaster && !user.Deleted" class="deactivatedTip">站长等级只能由站长调整</div>
         <div v-if="isSuperAdmin && !user.Deleted && !targetIsStationMaster">
             <input v-model="resetPwdTo" placeholder="新密码" type="password" autocomplete="new-password"/><br/>
