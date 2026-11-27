@@ -51,6 +51,7 @@ namespace FCloud3.Services.Identities
         [GeneratedRegex("^[a-zA-Z]\\w{5,17}$")]
         private static partial Regex PwdRegex();
         private const string PasswordRuleText = "密码以字母开头，长度在6~18之间，只能包含字母、数字和下划线";
+        private const string StationMasterPasswordLockedText = "站长的密码已锁定，不能更改";
 
         public UserComModel? GetById(int id, bool includeEmail = false)
         {
@@ -408,6 +409,11 @@ namespace FCloud3.Services.Identities
             if (!BasicInfoCheck(name, pwd, desc, out errmsg, allowEmptyPwd:true))
                 return false;
             User? u = _repo.GetById(id) ?? throw new Exception("找不到指定ID的用户");
+            if (!string.IsNullOrEmpty(pwd) && u.Type >= UserType.StationMaster)
+            {
+                errmsg = StationMasterPasswordLockedText;
+                return false;
+            }
             if (!string.IsNullOrEmpty(pwd) && !VerifyPwd(id, verifyPwd, out errmsg))
                 return false;
 
@@ -518,6 +524,8 @@ namespace FCloud3.Services.Identities
             var u = FindUserForEmailReset(userName, normalized);
             if (u is null)
                 return (false, "用户名与绑定邮箱不匹配，或该账号未绑定邮箱");
+            if (u.Type >= UserType.StationMaster)
+                return (false, StationMasterPasswordLockedText);
             if (!_emailSenderService.IsConfigured())
                 return (false, "邮件服务尚未配置，请联系管理员");
 
@@ -550,6 +558,11 @@ namespace FCloud3.Services.Identities
             if (u is null)
             {
                 errmsg = "用户名与绑定邮箱不匹配，或该账号未绑定邮箱";
+                return false;
+            }
+            if (u.Type >= UserType.StationMaster)
+            {
+                errmsg = StationMasterPasswordLockedText;
                 return false;
             }
             if (!_passwordResetCodeService.ValidateAndConsume(u.Id, normalized, code, out errmsg))
@@ -607,8 +620,13 @@ namespace FCloud3.Services.Identities
                 errmsg = "密码不能为空";
                 return false;
             }
-            var encrypted = _userPwdEncryption.Run(pwd);
             var u = _repo.GetByIdEnsure(id);
+            if (u.Type >= UserType.StationMaster)
+            {
+                errmsg = StationMasterPasswordLockedText;
+                return false;
+            }
+            var encrypted = _userPwdEncryption.Run(pwd);
             u.PwdEncrypted = encrypted;
             var s = _repo.TryUpdate(u, out errmsg);
             if (s)
@@ -706,11 +724,6 @@ namespace FCloud3.Services.Identities
             if(u is null)
             {
                 errmsg = "找不到指定用户";
-                return false;
-            }
-            if (IsStationMasterName(u.Name) && targetType != UserType.StationMaster)
-            {
-                errmsg = "用户名为 admin 的账号固定为站长等级，不能调整";
                 return false;
             }
             if (targetType == UserType.StationMaster && operatingUserType < UserType.StationMaster)

@@ -62,10 +62,11 @@ const emits = defineEmits<{
             <button @click="setType">确定</button>
         </div>
         <div v-else-if="targetIsStationMaster && !user.Deleted" class="deactivatedTip">站长等级只能由站长调整</div>
-        <div v-if="isSuperAdmin && !user.Deleted">
+        <div v-if="isSuperAdmin && !user.Deleted && !targetIsStationMaster">
             <input v-model="resetPwdTo" placeholder="新密码" type="password" autocomplete="new-password"/><br/>
             <button @click="resetPwd">确认重置密码</button>
         </div>
+        <div v-else-if="isSuperAdmin && targetIsStationMaster" class="deactivatedTip">站长的密码已锁定，不能更改</div>
         <div>
             私聊功能暂未开发，若有需要请在其任意作品评论区留下qq号等联系方式
         </div>
