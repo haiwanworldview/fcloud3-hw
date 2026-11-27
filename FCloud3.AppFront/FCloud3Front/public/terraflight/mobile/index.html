@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#08131d">
+  <title>TERRAFLIGHT · 触屏飞行</title>
+  <link rel="stylesheet" href="../styles.css?v=tf20261122c">
+</head>
+<body class="touch-mode">
+  <div id="app">
+    <canvas id="world" aria-label="3D 飞行模拟场景"></canvas>
+    <div class="vignette"></div>
+    <div id="flash"></div>
+
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.6 20.4 20 12 16.2 3.6 20 12 2.6Z"/></svg>
+      </div>
+      <div class="brand-copy">
+        <div class="brand-title">TERRAFLIGHT</div>
+        <div class="brand-sub">TOUCH FLIGHT · 触屏版</div>
+        <a class="brand-link" href="../desktop/">键盘版 →</a>
+      </div>
+    </header>
+
+    <div class="compass-wrap" id="compassWrap">
+      <div class="compass-track" id="compassTrack"></div>
+      <div class="compass-notch"></div>
+      <div class="compass-readout"><span id="headingVal">000</span><i>°</i></div>
+    </div>
+
+    <div class="phase-hint" id="phaseHint"></div>
+
+    <div class="hud">
+      <section class="tape speed-tape">
+        <div class="tape-title">空速 <span>IAS</span></div>
+        <div class="tape-readout"><b id="speedVal">0</b><em>kts</em></div>
+        <div class="tape-sub" id="speedSub">0 km/h</div>
+        <div class="tape-bar"><i id="speedBar"></i></div>
+        <div class="tape-scale"><span>0</span><span>160</span></div>
+      </section>
+
+      <section class="tape alt-tape">
+        <div class="tape-title">高度 <span>ALT</span></div>
+        <div class="tape-readout"><b id="altVal">0</b><em>ft</em></div>
+        <div class="tape-sub" id="altSub">0 m</div>
+        <div class="tape-bar"><i id="altBar"></i></div>
+        <div class="tape-scale dual"><span id="aglVal">AGL 0 ft</span><em id="aglM">0 m</em></div>
+        <div class="tape-scale dual"><span id="vsVal">VS +0.0 kts</span><em id="vsMs">+0.0 m/s</em></div>
+      </section>
+
+      <div class="attitude" aria-hidden="true">
+        <div class="attitude-clip">
+          <div class="horizon" id="horizon">
+            <div class="h-line left"></div>
+            <div class="h-line right"></div>
+            <div class="pitch-mark p10 up"><span>10</span><i></i><span>10</span></div>
+            <div class="pitch-mark p20 up"><span>20</span><i></i><span>20</span></div>
+            <div class="pitch-mark p30 up"><span>30</span><i></i><span>30</span></div>
+            <div class="pitch-mark p40 up"><span>40</span><i></i><span>40</span></div>
+            <div class="pitch-mark p50 up"><span>50</span><i></i><span>50</span></div>
+            <div class="pitch-mark p60 up"><span>60</span><i></i><span>60</span></div>
+            <div class="pitch-mark p70 up"><span>70</span><i></i><span>70</span></div>
+            <div class="pitch-mark p80 up"><span>80</span><i></i><span>80</span></div>
+            <div class="pitch-mark p90 up"><span>90</span><i></i><span>90</span></div>
+            <div class="pitch-mark p10 down"><span>10</span><i></i><span>10</span></div>
+            <div class="pitch-mark p20 down"><span>20</span><i></i><span>20</span></div>
+            <div class="pitch-mark p30 down"><span>30</span><i></i><span>30</span></div>
+            <div class="pitch-mark p40 down"><span>40</span><i></i><span>40</span></div>
+            <div class="pitch-mark p50 down"><span>50</span><i></i><span>50</span></div>
+            <div class="pitch-mark p60 down"><span>60</span><i></i><span>60</span></div>
+            <div class="pitch-mark p70 down"><span>70</span><i></i><span>70</span></div>
+            <div class="pitch-mark p80 down"><span>80</span><i></i><span>80</span></div>
+            <div class="pitch-mark p90 down"><span>90</span><i></i><span>90</span></div>
+          </div>
+        </div>
+        <div class="reticle">
+          <i class="ret-wing left"></i>
+          <i class="ret-dot"></i>
+          <i class="ret-wing right"></i>
+        </div>
+        <div class="warn" id="warn">PULL UP</div>
+      </div>
+
+      <div class="mini-panel">
+        <div class="mini-head"><span>地形雷达</span><span id="miniDims">18 × 18</span></div>
+        <div class="mini-canvas-wrap">
+          <canvas id="minimap" width="360" height="360"></canvas>
+          <span class="mini-n">N</span>
+        </div>
+      </div>
+
+      <div class="controls-hint" id="hint">
+        <span><kbd>S</kbd> 爬升 · <kbd>W</kbd> 下降</span>
+        <span><kbd>A</kbd><kbd>D</kbd> 滚转</span>
+        <span><kbd>Q</kbd><kbd>E</kbd> 偏航</span>
+        <span><kbd>Shift</kbd><kbd>Ctrl</kbd> 油门</span>
+        <span class="drag-hint"><kbd>拖动画面</kbd> 环绕视角</span>
+      </div>
+
+      <div class="bottom-bar">
+        <div class="throttle">
+          <span>THR</span>
+          <div class="throttle-track"><i id="throttleBar"></i></div>
+          <b id="throttleVal">65%</b>
+        </div>
+        <div class="bar-divider"></div>
+        <div class="status-item"><span>视角</span><b id="camMode">追尾</b></div>
+        <div class="status-item"><span>地速</span><b id="gsVal">0</b><em class="unit">kts</em></div>
+        <div class="bar-divider"></div>
+        <div class="status-item gear-item"><span>起落架</span><b id="gearVal" class="gear-val down">DOWN</b></div>
+      </div>
+    </div>
+
+    <div class="panel-scrim" id="panelScrim"></div>
+
+    <aside class="editor-panel" id="editorPanel" aria-label="地形编辑器">
+      <div class="editor-head">
+        <div>
+          <div class="eyebrow">TERRAIN COMPOSER</div>
+          <h2>地形编辑器</h2>
+        </div>
+        <button class="close-btn" id="editorClose" aria-label="关闭地形编辑器">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="editor-scroll">
+        <p class="editor-desc">每行一组括号，<b>每个数字代表这一格的高度</b>。例如 <code>(1,2,2)</code> 生成三格地形：1 格、2 格、2 格高。多行即为多行网格。输入 <code>R</code> 可把某格标为跑道（高度自动与相邻格齐平），例如 <code>(1,R,R,R,1)</code> 是一段三格跑道；输入 <code>W</code> 可标为水域（河流/湖泊），水面比相邻陆地低一格，例如 <code>(3,W,W,3)</code>。</p>
+
+        <div class="syntax-line">
+          <span class="syntax-pill">高度范围 0–24 格</span>
+          <span class="syntax-pill">1 格 = 26 m</span>
+          <span class="syntax-pill">最大 32 × 32</span>
+          <span class="syntax-pill runway">R = 跑道</span>
+          <span class="syntax-pill water">W = 水域</span>
+        </div>
+
+        <div class="field-label">
+          <span>高度图</span>
+          <span class="field-meta" id="fieldMeta">18 × 18 格</span>
+        </div>
+        <textarea id="terrainInput" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="地形高度图"></textarea>
+
+        <div class="editor-msg" id="editorMsg"></div>
+
+        <button class="apply-btn" id="applyBtn">
+          <span>应用地形</span>
+          <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+        </button>
+
+        <div class="preset-label">快速地形</div>
+        <div class="presets" id="presets">
+          <button data-preset="airfield">机场跑道</button>
+          <button data-preset="river">蜿蜒河谷</button>
+          <button data-preset="hills">起伏丘陵</button>
+          <button data-preset="canyon">蜿蜒峡谷</button>
+          <button data-preset="islands">群岛链</button>
+          <button data-preset="alpine">高山台地</button>
+          <button data-preset="steps">阶梯地形</button>
+          <button data-preset="flat">空旷平原</button>
+        </div>
+
+        <div class="editor-legend">
+          <div class="legend-scale"></div>
+          <div class="legend-labels"><span>低地</span><span>丘陵</span><span>山脊</span><span>雪线</span></div>
+        </div>
+
+        <div class="editor-foot">
+          <span>格宽 220 m</span>
+          <span id="maxHeightMeta">最高 10 格</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="intro overlay" id="intro">
+      <div class="intro-grid" aria-hidden="true"></div>
+      <div class="intro-card">
+        <div class="eyebrow"><span class="live-dot"></span>WEB FLIGHT EXPERIMENT / 01 · 触屏版</div>
+        <h1>TERRA<span>FLIGHT</span></h1>
+        <p class="intro-lead">在你自己画出的天空之下飞行。用几组高度数字，即时生成一片可以爬升、俯冲、穿越的立体地形。</p>
+
+        <div class="syntax-demo">
+          <code>(1,2,2)</code>
+          <div class="blocks" aria-hidden="true">
+            <i style="--h:1"></i>
+            <i style="--h:2"></i>
+            <i style="--h:2"></i>
+          </div>
+          <span>1 格高 · 2 格高 · 2 格高</span>
+        </div>
+
+        <button class="start-btn" id="startBtn">
+          <span>开始飞行</span>
+          <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+        </button>
+
+        <div class="intro-keys touch">
+          <span>左侧 <b>拖动</b> 抬头 / 滚转</span>
+          <span>右侧 <b>油门杆</b> 上下推动 · <b>刹车 / 反推</b> 按钮</span>
+          <span>点按 <b>按钮</b> 完成动作</span>
+          <span><b>R</b> 跑道 · <b>W</b> 水域 · 起飞后收放起落架</span>
+        </div>
+        <div class="intro-note">建议横屏使用 · 支持触屏与鼠标</div>
+      </div>
+      <div class="intro-meta">
+        <span>WORLD SEED <b>TF-2601</b></span>
+        <span>GRID <b>20 × 20</b></span>
+        <span>STATUS <b class="ok">READY</b></span>
+      </div>
+    </div>
+
+    <div class="crash overlay hidden" id="crashOverlay">
+      <div class="crash-card">
+        <div class="eyebrow danger">TERRAIN CONTACT</div>
+        <h2>坠毁</h2>
+        <p id="crashReason">你与地形发生了接触。调整高度图，或者换一条航线再试一次。</p>
+        <div class="crash-actions">
+          <button class="start-btn compact" id="crashReset">
+            <span>重新起飞</span>
+            <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+          </button>
+          <button class="ghost-btn" id="crashEdit">修改地形</button>
+        </div>
+        <div class="intro-note">点按“重新起飞”回到跑道</div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="pause-badge hidden" id="pauseBadge">
+      <span class="pause-dot"></span>已暂停 <i>点按继续</i>
+    </div>
+
+    <div id="touchUi"></div>
+  </div>
+
+  <script type="module" src="../app.js?v=tf20261122c"></script>
+</body>
+</html>

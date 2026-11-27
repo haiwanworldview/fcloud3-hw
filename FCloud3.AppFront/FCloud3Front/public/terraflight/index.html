@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#08131d">
+  <title>TERRAFLIGHT · 地形飞行模拟器</title>
+  <link rel="stylesheet" href="styles.css?v=tf20261122c">
+  <style>
+    :root {
+      --ink: #eaf6ff;
+      --muted: #89a3b7;
+      --dim: #5e778b;
+      --cyan: #8deaff;
+      --cyan-strong: #4fd4f7;
+      --amber: #ffd28a;
+      --line: rgba(168, 220, 255, 0.16);
+      --mono: "SFMono-Regular", "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, monospace;
+      --display: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --body: "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    html, body { margin: 0; height: 100%; background: #08131d; color: var(--ink); font-family: var(--body); overflow: hidden; }
+    .entry {
+      position: fixed; inset: 0; display: grid; place-items: center; padding: 24px;
+      background:
+        radial-gradient(ellipse at 50% 18%, rgba(79, 212, 247, 0.10), transparent 55%),
+        radial-gradient(ellipse at 50% 120%, rgba(79, 212, 247, 0.06), transparent 60%),
+        linear-gradient(180deg, #0a1822 0%, #08131d 55%, #050d13 100%);
+    }
+    .entry::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(141, 234, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(141, 234, 255, 0.05) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at center, #000 35%, transparent 78%);
+      -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 78%);
+    }
+    .entry-card {
+      position: relative; z-index: 2; width: min(680px, 100%);
+      text-align: center;
+    }
+    .entry-mark {
+      width: 56px; height: 56px; margin: 0 auto 16px; display: grid; place-items: center;
+      border: 1px solid rgba(141, 234, 255, 0.32); border-radius: 16px;
+      background: linear-gradient(145deg, rgba(83, 201, 239, 0.22), rgba(8, 19, 29, 0.45));
+      box-shadow: 0 0 28px rgba(79, 212, 247, 0.16), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    .entry-mark svg { width: 30px; height: 30px; fill: none; stroke: var(--cyan); stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(141,234,255,0.5)); }
+    .entry-title { font-family: var(--display); font-size: clamp(34px, 7vw, 52px); font-weight: 700; letter-spacing: 0.22em; margin: 0; text-shadow: 0 0 22px rgba(79,212,247,0.25); }
+    .entry-title span { color: var(--cyan); }
+    .entry-sub { margin: 8px 0 0; font-family: var(--mono); font-size: 10px; letter-spacing: 0.34em; color: var(--muted); }
+    .entry-lead { margin: 22px auto 0; max-width: 460px; font-size: 13px; line-height: 1.7; color: #a9c3d4; }
+
+    .entry-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-top: 30px; }
+    .entry-choice {
+      display: block; text-decoration: none; color: inherit;
+      padding: 22px 18px; border-radius: 16px; text-align: left;
+      border: 1px solid var(--line);
+      background: linear-gradient(160deg, rgba(14, 30, 44, 0.6), rgba(5, 13, 20, 0.55));
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 34px rgba(0,0,0,0.25);
+      transition: transform .2s ease, border-color .2s ease, background .2s ease;
+    }
+    .entry-choice:hover { transform: translateY(-2px); border-color: rgba(141,234,255,0.5); background: linear-gradient(160deg, rgba(22, 48, 66, 0.78), rgba(7, 19, 28, 0.72)); }
+    .entry-choice .ico { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid rgba(141,234,255,0.28); color: var(--cyan); background: rgba(79,212,247,0.1); }
+    .entry-choice .ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .entry-choice h3 { margin: 14px 0 4px; font-family: var(--display); font-size: 16px; letter-spacing: 0.08em; color: #eaf6ff; }
+    .entry-choice p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+    .entry-choice .tag { display: inline-block; margin-top: 10px; font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.16em; color: var(--cyan); }
+    .entry-choice.recommended { border-color: rgba(141,234,255,0.48); box-shadow: 0 0 0 1px rgba(141,234,255,0.18), 0 14px 38px rgba(0,0,0,0.3); }
+    .entry-choice.recommended .tag::before { content: "推荐 · "; }
+    .entry-choice.sandbox { border-color: rgba(255, 210, 138, 0.38); }
+    .entry-choice.sandbox:hover { border-color: rgba(255, 210, 138, 0.6); background: linear-gradient(160deg, rgba(48, 36, 18, 0.78), rgba(18, 12, 6, 0.72)); }
+    .entry-choice.sandbox .ico { color: var(--amber); border-color: rgba(255,210,138,0.32); background: rgba(255,210,138,0.1); }
+    .entry-choice.sandbox .tag { color: var(--amber); }
+
+    .entry-auto { margin-top: 22px; min-height: 22px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; color: var(--muted); }
+    .entry-auto.hidden { visibility: hidden; }
+    .entry-auto a { color: var(--cyan); text-decoration: none; border-bottom: 1px dashed rgba(141,234,255,0.5); cursor: pointer; }
+    .entry-foot { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.03em; color: rgba(137,163,183,0.7); pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.55); z-index: 2; }
+    @media (max-width: 520px) {
+      .entry-choices { grid-template-columns: 1fr; }
+      .entry { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="entry">
+    <div class="entry-card">
+      <div class="entry-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.6 20.4 20 12 16.2 3.6 20 12 2.6Z"/></svg>
+      </div>
+      <h1 class="entry-title">TERRA<span>FLIGHT</span></h1>
+      <div class="entry-sub">TERRAIN FLIGHT SIMULATOR</div>
+      <p class="entry-lead">在你自己画出的天空之下飞行。用几组高度数字，即时生成一片可以爬升、俯冲、穿越的立体地形。</p>
+
+      <div class="entry-choices">
+        <a class="entry-choice" id="choiceDesktop" href="desktop/">
+          <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+          <h3>桌面版</h3>
+          <p>键盘 / 鼠标操控，完整 HUD 与地形编辑器，适合大屏。</p>
+          <span class="tag">/desktop</span>
+        </a>
+        <a class="entry-choice" id="choiceMobile" href="mobile/">
+          <span class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></span>
+          <h3>触屏版</h3>
+          <p>屏幕操纵杆与油门，为手机 / 平板触控优化。</p>
+          <span class="tag">/mobile</span>
+        </a>
+        <a class="entry-choice sandbox" href="test/">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.5L5.2 18.5A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.6-2.5L14 9.5V3M7.5 15h9"/></svg></span>
+          <h3>测试沙盒</h3>
+          <p>独立测试环境，改动不会影响正式版，可自由试验。</p>
+          <span class="tag">/test · 沙盒</span>
+        </a>
+      </div>
+
+      <div class="entry-auto" id="autoMsg"></div>
+    </div>
+    <div class="entry-foot">海岏架空设计团队设计 · chip127©2026 保留所有权利</div>
+  </div>
+
+  <script>
+    (function () {
+      var msg = document.getElementById('autoMsg');
+      var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      var touch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+      var narrow = window.innerWidth < 760;
+      var isTouch = coarse || (touch && narrow);
+      var target = isTouch ? 'mobile/' : 'desktop/';
+      var recommended = document.getElementById(isTouch ? 'choiceMobile' : 'choiceDesktop');
+      if (recommended) recommended.classList.add('recommended');
+
+      var seconds = 3, timer = null, cancelled = false;
+      function render() {
+        var label = isTouch ? '触屏版' : '桌面版';
+        msg.innerHTML = '检测到' + (isTouch ? '触屏设备' : '桌面设备') + '，<b>' + seconds + '</b> 秒后进入' + label + '　<a id="cancelAuto">取消</a>';
+      }
+      function tick() {
+        seconds--;
+        if (seconds <= 0) { window.location.href = target; return; }
+        render();
+      }
+      render();
+      timer = setInterval(tick, 1000);
+      msg.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'cancelAuto') {
+          clearInterval(timer); cancelled = true;
+          msg.textContent = '已取消自动跳转，请手动选择版本。';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

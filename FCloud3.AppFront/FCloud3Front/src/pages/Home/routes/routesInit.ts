@@ -5,6 +5,7 @@ import About from "../About.vue";
 import GrammarHelp from "../GrammarHelp.vue";
 import Help from "../Help.vue";
 import Tools from "../Tools.vue";
+import Terraflight from "../Terraflight.vue";
 import rules from "../rules.vue";
 import AdminPanel from "../AdminPanel.vue";
 
@@ -36,6 +37,10 @@ const routes = [
     {
         path:"/Tools",
         component:Tools
+    },
+    {
+        path:"/Terraflight",
+        component:Terraflight
     },
     {
         path:"/rules",

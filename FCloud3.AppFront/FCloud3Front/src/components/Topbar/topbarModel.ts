@@ -112,6 +112,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/Tools"
                     },
                     {
+                        Title: "地形飞行",
+                        Link: "/Terraflight"
+                    },
+                    {
                         Title: "线路绘图",
                         Link: "http://aarc.hwr.jowei19.com/"
                     },
