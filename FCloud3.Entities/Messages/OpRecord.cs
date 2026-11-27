@@ -48,6 +48,8 @@ namespace FCloud3.Entities.Messages
         FileItem = 31,
         UserGroup = 40,
         User = 41,
-        SiteAnnouncement = 50
+        SiteAnnouncement = 50,
+        InviteCode = 60,
+        InviteCodeUse = 61
     }
 }

@@ -5,6 +5,7 @@ using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
 using FCloud3.Repos.Files;
 using FCloud3.Services.Etc;
+using System.Text.RegularExpressions;
 
 namespace FCloud3.Services.Identities
 {
@@ -74,8 +75,16 @@ namespace FCloud3.Services.Identities
             OpRecordTargetType.UserGroup => "用户组",
             OpRecordTargetType.User => "用户",
             OpRecordTargetType.SiteAnnouncement => "全屏公告",
+            OpRecordTargetType.InviteCode => "邀请码",
+            OpRecordTargetType.InviteCodeUse => "邀请码注册",
             _ => "对象"
         };
+
+        private static string InviteCodeTarget(string content)
+        {
+            var match = Regex.Match(content, @"邀请码\s+([A-Z0-9_-]{4,32})", RegexOptions.IgnoreCase);
+            return match.Success ? $"邀请码 {match.Groups[1].Value.ToUpperInvariant()}" : "邀请码";
+        }
 
         public List<LogItem> List(DateTime day)
         {
@@ -89,6 +98,7 @@ namespace FCloud3.Services.Identities
                 .ToList();
             foreach (var op in ops)
             {
+                string content = op.Content ?? "";
                 string target = op.TargetType switch
                 {
                     OpRecordTargetType.WikiItem => WikiTitle(op.ObjA),
@@ -100,9 +110,10 @@ namespace FCloud3.Services.Identities
                     OpRecordTargetType.TextSection => $"文本段ID:{op.ObjA}",
                     OpRecordTargetType.FreeTable => $"自由表格ID:{op.ObjA}",
                     OpRecordTargetType.SiteAnnouncement => "全屏公告",
+                    OpRecordTargetType.InviteCode => InviteCodeTarget(content),
+                    OpRecordTargetType.InviteCodeUse => $"用户：{UserName(op.ObjB)}（用户ID:{op.ObjB}）",
                     _ => $"对象ID:{op.ObjA}"
                 };
-                string content = op.Content ?? "";
                 bool isEmailBind = op.TargetType == OpRecordTargetType.User
                     && content.Contains("绑定邮箱");
                 bool isEmailChange = op.TargetType == OpRecordTargetType.User
@@ -112,15 +123,23 @@ namespace FCloud3.Services.Identities
                     && content.Contains("已经使用[")
                     && content.Contains("]重置密码");
                 bool isAnnouncement = op.TargetType == OpRecordTargetType.SiteAnnouncement;
+                bool isInviteCode = op.TargetType == OpRecordTargetType.InviteCode;
+                bool isInviteCodeUse = op.TargetType == OpRecordTargetType.InviteCodeUse;
                 string logCategory = isAnnouncement ? "announcement"
-                    : (isPasswordReset ? "passwordreset" : (isEmailLog ? "email" : "operation"));
+                    : (isInviteCode || isInviteCodeUse ? "invitecode"
+                    : (isPasswordReset ? "passwordreset" : (isEmailLog ? "email" : "operation")));
                 string logCategoryText = isAnnouncement ? "公告"
-                    : (isPasswordReset ? "密码重置" : (isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType)));
+                    : (isInviteCode || isInviteCodeUse ? "邀请码"
+                    : (isPasswordReset ? "密码重置" : (isEmailLog ? "邮箱绑定" : TargetTypeText(op.TargetType))));
                 string logAction = isAnnouncement
                     ? (op.OpType == OpRecordOpType.Remove ? "清除公告" : "保存公告")
-                    : (isPasswordReset
-                        ? "自助重置密码"
-                        : (isEmailLog ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱") : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}"));
+                    : (isInviteCodeUse ? "使用邀请码注册"
+                    : (isInviteCode
+                        ? (op.OpType == OpRecordOpType.Create ? "添加邀请码"
+                            : (op.OpType == OpRecordOpType.Remove ? "删除邀请码" : "更改邀请码"))
+                        : (isPasswordReset
+                            ? "自助重置密码"
+                            : (isEmailLog ? (isEmailChange ? "更换绑定邮箱" : "绑定邮箱") : $"{OpTypeText(op.OpType)}{TargetTypeText(op.TargetType)}"))));
                 items.Add(new LogItem
                 {
                     Time = op.Created.ToString("HH:mm:ss"),
@@ -185,6 +204,8 @@ namespace FCloud3.Services.Identities
                 .ToList();
             foreach (var u in newUsers)
             {
+                var inviteUse = ops.FirstOrDefault(x =>
+                    x.TargetType == OpRecordTargetType.InviteCodeUse && x.ObjB == u.Id);
                 items.Add(new LogItem
                 {
                     Time = u.Created.ToString("HH:mm:ss"),
@@ -195,7 +216,9 @@ namespace FCloud3.Services.Identities
                     CategoryText = "账号",
                     Action = "注册账号",
                     Target = $"{u.Name}（用户ID:{u.Id}）",
-                    Detail = $"等级：{UserTypes.Readable(u.Type)}" + (u.Deleted ? "，已注销" : "")
+                    Detail = $"等级：{UserTypes.Readable(u.Type)}"
+                        + (inviteUse is null ? "" : $"；凭{InviteCodeTarget(inviteUse.Content)}注册")
+                        + (u.Deleted ? "，已注销" : "")
                 });
             }
 

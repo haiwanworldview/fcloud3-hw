@@ -297,18 +297,23 @@ namespace FCloud3.Services.Identities
             pwd ??= "";
             if (!BasicInfoCheck(name, pwd, null, out errmsg))
                 return false;
-            if (!InviteCodeService.Check(inviteCode, out bool hasInvite, out errmsg))
+            if (!InviteCodeService.Check(inviteCode, out var usedInvite, out errmsg))
                 return false;
 
             User u = new()
             {
                 Name = name,
                 PwdEncrypted = _userPwdEncryption.Run(pwd),
-                Type = hasInvite ? UserType.Member : UserType.Tourist
+                Type = usedInvite is not null ? UserType.Member : UserType.Tourist
             };
             var id = _repo.TryAddAndGetId(u, out errmsg);
             if (id > 0)
             {
+                if (usedInvite is not null)
+                {
+                    _opRecordRepo.Record(OpRecordOpType.Create, OpRecordTargetType.InviteCodeUse, 0, id,
+                        $"使用邀请码 {usedInvite.Code} 注册，等级自动转为会员");
+                }
                 return true;
             }
             return false;

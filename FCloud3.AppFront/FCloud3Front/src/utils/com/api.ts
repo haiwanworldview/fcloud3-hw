@@ -1434,6 +1434,16 @@ export class Api{
                 )
                 return resp.success
             },
+            update: async(id:number, code:string, expireDate:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/InviteCode/Update",
+                    "postForm",
+                    {id, code, expireDate},
+                    "邀请码已更改",
+                    true
+                )
+                return resp.success
+            },
         },
         issue:{
             list: async()=>{

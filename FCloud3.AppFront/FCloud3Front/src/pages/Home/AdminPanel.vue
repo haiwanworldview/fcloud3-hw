@@ -72,15 +72,30 @@ const invitePermanent = ref(true)
 const inviteExpireDate = ref('')
 const inviteLoading = ref(false)
 const inviteAdding = ref(false)
+const editingInviteId = ref<number|null>(null)
 const todayDate = new Date().toLocaleDateString('sv-SE')
 
 function inviteExpireText(item:InviteCodeItem){
     return item.ExpireDate ? `至 ${item.ExpireDate}` : '永久有效'
 }
+function resetInviteForm(){
+    editingInviteId.value = null
+    newInviteCode.value = ''
+    inviteExpireDate.value = ''
+    invitePermanent.value = true
+}
+function editInviteCode(item:InviteCodeItem){
+    editingInviteId.value = item.Id
+    newInviteCode.value = item.Code
+    invitePermanent.value = !item.ExpireDate
+    inviteExpireDate.value = item.ExpireDate ?? ''
+}
 async function loadInviteCodes(){
     inviteLoading.value = true
     inviteCodes.value = await api.etc.inviteCode.list() ?? []
     inviteLoading.value = false
+    if(editingInviteId.value !== null && !inviteCodes.value.some(x=>x.Id===editingInviteId.value))
+        resetInviteForm()
 }
 async function addInviteCode(){
     const code = newInviteCode.value.trim()
@@ -97,20 +112,26 @@ async function addInviteCode(){
         return
     }
     inviteAdding.value = true
-    const ok = await api.etc.inviteCode.create(code, invitePermanent.value ? '' : inviteExpireDate.value)
+    const expireDate = invitePermanent.value ? '' : inviteExpireDate.value
+    const ok = editingInviteId.value === null
+        ? await api.etc.inviteCode.create(code, expireDate)
+        : await api.etc.inviteCode.update(editingInviteId.value, code, expireDate)
     inviteAdding.value = false
     if(ok){
-        newInviteCode.value = ''
-        inviteExpireDate.value = ''
-        invitePermanent.value = true
+        resetInviteForm()
         await loadInviteCodes()
+        await loadDailyLogs()
     }
 }
 async function deleteInviteCode(item:InviteCodeItem){
     if(!window.confirm(`确定删除邀请码“${item.Code}”吗？`))
         return
-    if(await api.etc.inviteCode.remove(item.Id))
+    if(await api.etc.inviteCode.remove(item.Id)){
+        if(editingInviteId.value === item.Id)
+            resetInviteForm()
         await loadInviteCodes()
+        await loadDailyLogs()
+    }
 }
 
 /** ID 查询 */
@@ -195,6 +216,7 @@ const dailyLogTabs = computed(()=>{
         {key:'operation', label:'操作记录', count:count('operation')},
         {key:'comment', label:'评论与举报', count:count('comment')},
         {key:'user', label:'账号', count:count('user')},
+        {key:'invitecode', label:'邀请码', count:count('invitecode')},
         {key:'email', label:'邮箱绑定', count:count('email')},
         {key:'passwordreset', label:'密码重置', count:count('passwordreset')},
         {key:'announcement', label:'公告', count:count('announcement')},
@@ -552,18 +574,22 @@ onUnmounted(()=>{
                 </div>
                 <div class="btns">
                     <button class="saveBtn" :disabled="inviteAdding" @click="addInviteCode">
-                        {{ inviteAdding ? '添加中…' : '添加邀请码' }}
+                        {{ inviteAdding ? '保存中…' : (editingInviteId === null ? '添加邀请码' : '保存修改') }}
                     </button>
+                    <button v-if="editingInviteId !== null" class="clearBtn" :disabled="inviteAdding" @click="resetInviteForm">取消修改</button>
                 </div>
                 <table v-if="inviteCodes.length" class="inviteTable">
                     <thead><tr><th>邀请码</th><th>有效期</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
                     <tbody>
-                        <tr v-for="item in inviteCodes" :key="item.Id">
+                        <tr v-for="item in inviteCodes" :key="item.Id" :class="{inviteEditing: editingInviteId===item.Id}">
                             <td class="inviteCodeText">{{ item.Code }}</td>
                             <td>{{ inviteExpireText(item) }}</td>
                             <td :class="item.Active ? 'inviteActive' : 'inviteExpired'">{{ item.Active ? '有效' : '已过期' }}</td>
                             <td>{{ item.Created }}</td>
-                            <td><button class="minor" @click="deleteInviteCode(item)">删除</button></td>
+                            <td class="inviteActions">
+                                <button class="minor" @click="editInviteCode(item)">更改</button>
+                                <button class="minor" @click="deleteInviteCode(item)">删除</button>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -729,7 +755,7 @@ onUnmounted(()=>{
                     <button class="collapseBtn" @click="dailyLogCollapsed=!dailyLogCollapsed">{{ dailyLogCollapsed ? '展开' : '收起' }}</button>
                 </div>
                 <div v-show="!dailyLogCollapsed">
-                <p class="hint">默认查看当天，可切换任意日期。汇总写入类操作：词条与文件操作记录、评论和举报、账号注册、邮箱绑定、自助重置密码、公告保存与清除、素材上传修改、用户组操作，以及全部退出登录、限制/取消限制登录等安全操作。</p>
+                <p class="hint">默认查看当天，可切换任意日期。汇总写入类操作：词条与文件操作记录、评论和举报、账号注册、邀请码添加/更改/删除与邀请码注册、邮箱绑定、自助重置密码、公告保存与清除、素材上传修改、用户组操作，以及全部退出登录、限制/取消限制登录等安全操作。</p>
                 <div class="dailyLogToolbar">
                     <input type="date" v-model="dailyLogDate" @change="changeDailyLogDate"/>
                     <button @click="goToday">今天</button>
@@ -1065,6 +1091,18 @@ h2{
 }
 .inviteExpired{
     color: #b91c1c;
+}
+.inviteEditing{
+    background-color: #eff6ff;
+}
+.inviteActions{
+    white-space: nowrap;
+    button{
+        margin-right: 6px;
+    }
+    button:last-child{
+        margin-right: 0;
+    }
 }
 .resultTable{
     width: 100%;

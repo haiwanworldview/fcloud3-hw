@@ -60,33 +60,22 @@ namespace FCloud3.Services.Etc
             }
         }
 
-        public static bool Create(string? code, string? expireDate, int uid, out string? errmsg)
+        public static Entry? Find(int id)
         {
-            string normalized = (code ?? "").Trim().ToUpperInvariant();
-            if (!CodeRegex.IsMatch(normalized))
+            lock (FileLock)
             {
-                errmsg = "邀请码应为4~32位字母、数字、下划线或短横线";
+                var entry = ReadStore().Codes.FirstOrDefault(x => x.Id == id);
+                return entry is null ? null : Clone(entry);
+            }
+        }
+
+        public static bool Create(string? code, string? expireDate, int uid, out Entry? created, out string? errmsg)
+        {
+            created = null;
+            if (!TryNormalizeCode(code, out string normalized, out errmsg))
                 return false;
-            }
-            string? normalizedDate = null;
-            if (!string.IsNullOrWhiteSpace(expireDate))
-            {
-                try
-                {
-                    var date = DateTime.ParseExact(expireDate.Trim(), "yyyy-MM-dd", null);
-                    if (date < DateTime.Today)
-                    {
-                        errmsg = "有效期不能早于今天";
-                        return false;
-                    }
-                    normalizedDate = date.ToString("yyyy-MM-dd");
-                }
-                catch
-                {
-                    errmsg = "有效期格式不正确";
-                    return false;
-                }
-            }
+            if (!TryNormalizeDate(expireDate, out string? normalizedDate, out errmsg))
+                return false;
 
             lock (FileLock)
             {
@@ -96,31 +85,69 @@ namespace FCloud3.Services.Etc
                     errmsg = "该邀请码已存在";
                     return false;
                 }
-                store.Codes.Add(new Entry
+                var entry = new Entry
                 {
                     Id = store.NextId++,
                     Code = normalized,
                     ExpireDate = normalizedDate,
                     CreatedBy = uid,
                     Created = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
-                });
+                };
+                store.Codes.Add(entry);
                 WriteStore(store);
+                created = Clone(entry);
             }
             errmsg = null;
             return true;
         }
 
-        public static bool Delete(int id, out string? errmsg)
+        public static bool Update(int id, string? code, string? expireDate, out Entry? before, out Entry? after, out string? errmsg)
         {
+            before = null;
+            after = null;
+            if (!TryNormalizeCode(code, out string normalized, out errmsg))
+                return false;
+            if (!TryNormalizeDate(expireDate, out string? normalizedDate, out errmsg))
+                return false;
+
             lock (FileLock)
             {
                 var store = ReadStore();
-                int removed = store.Codes.RemoveAll(x => x.Id == id);
-                if (removed == 0)
+                var entry = store.Codes.FirstOrDefault(x => x.Id == id);
+                if (entry is null)
                 {
                     errmsg = "找不到该邀请码";
                     return false;
                 }
+                if (store.Codes.Any(x => x.Id != id && string.Equals(x.Code, normalized, StringComparison.OrdinalIgnoreCase)))
+                {
+                    errmsg = "该邀请码已存在";
+                    return false;
+                }
+                before = Clone(entry);
+                entry.Code = normalized;
+                entry.ExpireDate = normalizedDate;
+                WriteStore(store);
+                after = Clone(entry);
+            }
+            errmsg = null;
+            return true;
+        }
+
+        public static bool Delete(int id, out Entry? removed, out string? errmsg)
+        {
+            removed = null;
+            lock (FileLock)
+            {
+                var store = ReadStore();
+                var entry = store.Codes.FirstOrDefault(x => x.Id == id);
+                if (entry is null)
+                {
+                    errmsg = "找不到该邀请码";
+                    return false;
+                }
+                removed = Clone(entry);
+                store.Codes.Remove(entry);
                 WriteStore(store);
             }
             errmsg = null;
@@ -128,11 +155,11 @@ namespace FCloud3.Services.Etc
         }
 
         /// <summary>
-        /// 校验邀请码当前是否有效；为空视为未填写，返回 true 但 valid=false。
+        /// 校验邀请码当前是否有效；为空视为未填写，返回 true 但 used=null。
         /// </summary>
-        public static bool Check(string? code, out bool valid, out string? errmsg)
+        public static bool Check(string? code, out Entry? used, out string? errmsg)
         {
-            valid = false;
+            used = null;
             errmsg = null;
             string normalized = (code ?? "").Trim().ToUpperInvariant();
             if (normalized.Length == 0)
@@ -161,10 +188,56 @@ namespace FCloud3.Services.Etc
                         return false;
                     }
                 }
-                valid = true;
+                used = Clone(entry);
                 return true;
             }
         }
+
+        private static bool TryNormalizeCode(string? code, out string normalized, out string? errmsg)
+        {
+            normalized = (code ?? "").Trim().ToUpperInvariant();
+            if (!CodeRegex.IsMatch(normalized))
+            {
+                errmsg = "邀请码应为4~32位字母、数字、下划线或短横线";
+                return false;
+            }
+            errmsg = null;
+            return true;
+        }
+
+        private static bool TryNormalizeDate(string? expireDate, out string? normalizedDate, out string? errmsg)
+        {
+            normalizedDate = null;
+            if (!string.IsNullOrWhiteSpace(expireDate))
+            {
+                try
+                {
+                    var date = DateTime.ParseExact(expireDate.Trim(), "yyyy-MM-dd", null);
+                    if (date < DateTime.Today)
+                    {
+                        errmsg = "有效期不能早于今天";
+                        return false;
+                    }
+                    normalizedDate = date.ToString("yyyy-MM-dd");
+                }
+                catch
+                {
+                    errmsg = "有效期格式不正确";
+                    return false;
+                }
+            }
+            errmsg = null;
+            return true;
+        }
+
+        private static Entry Clone(Entry x) => new()
+        {
+            Id = x.Id,
+            Code = x.Code,
+            ExpireDate = x.ExpireDate,
+            CreatedBy = x.CreatedBy,
+            Created = x.Created
+        };
 
         private static Store ReadStore()
         {
