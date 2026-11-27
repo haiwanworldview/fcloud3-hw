@@ -94,8 +94,9 @@ let swl: SwipeListener|undefined
 $topbar-body-vert-width: 200px;
 .notifExists{
     position: absolute;
-    top: 12px;
-    left: 50px;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
     background-color: #ef4444;
     height: 8px;
     width: 8px;
