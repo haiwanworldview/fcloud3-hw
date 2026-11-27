@@ -1,4 +1,5 @@
 using FCloud3.Repos;
+using FCloud3.Repos.Identities;
 using FCloud3.App.Services;
 using FCloud3.App.Services.Logging;
 using FCloud3.Services;
@@ -41,6 +42,21 @@ try
     builder.SetupFicKitTransportPaint();
 
     var app = builder.Build();
+
+    // 保证本站有且只有 admin 一个站长
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            var count = scope.ServiceProvider.GetRequiredService<UserRepo>().EnforceUniqueAdminStationMaster();
+            if (count > 0)
+                Log.Information("已校正 {Count} 个账号，确保只有 admin 是站长", count);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "校正唯一站长失败（数据库可能尚未初始化）");
+        }
+    }
 
     //词条访问设置文件所在的基础目录（与 Data 目录同级）
     FCloud3.Services.Etc.WikiAccessSettingService.BaseDir = app.Environment.ContentRootPath;

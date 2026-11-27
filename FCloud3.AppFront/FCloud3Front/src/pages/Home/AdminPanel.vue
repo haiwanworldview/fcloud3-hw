@@ -692,7 +692,7 @@ onUnmounted(()=>{
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改密码</span>
-                            <span class="adminOpsStatus">站长的密码已锁定，不能更改</span>
+                            <span class="adminOpsStatus">站长的密码只能由站长本人更改</span>
                         </div>
                         <div class="adminOpsRow" v-if="canEditUserType">
                             <span class="adminOpsLabel">更改等级</span>
@@ -701,13 +701,12 @@ onUnmounted(()=>{
                                 <option value="1">会员</option>
                                 <option value="8">管理</option>
                                 <option value="9">超管</option>
-                                <option v-if="isStationMaster" value="10">站长</option>
                             </select>
                             <button :disabled="adminActing" @click="changeUserType">保存等级</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改等级</span>
-                            <span class="adminOpsStatus">{{ editingOwnStationMasterType ? '站长不能更改自己的等级' : '站长等级只能由站长调整' }}</span>
+                            <span class="adminOpsStatus">{{ editingOwnStationMasterType ? '站长不能更改自己的等级' : '站长等级固定为 admin，不能调整' }}</span>
                         </div>
                     </template>
                 </div>

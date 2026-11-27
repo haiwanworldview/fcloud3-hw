@@ -306,17 +306,13 @@ onMounted(async()=>{
                         <input v-model="user.Name" @input="editedNameOrPwd=true"/>
                     </td>
                 </tr>
-                <tr v-if="myType < UserType.StationMaster">
+                <tr>
                     <td>密码</td>
                     <td>
                         <input v-model="user.Pwd" @input="editedNameOrPwd=true" type="password" autocomplete="new-password"/>
                     </td>
                 </tr>
-                <tr v-else>
-                    <td>密码</td>
-                    <td class="passwordLocked">站长的密码已锁定，不能更改</td>
-                </tr>
-                <tr v-if="user.Pwd && myType < UserType.StationMaster">
+                <tr v-if="user.Pwd">
                     <td>再次<br/>输入</td>
                     <td>
                         <input v-model="pwdRepeat" type="password" autocomplete="new-password"/>
@@ -411,10 +407,6 @@ onMounted(async()=>{
 </template>
 
 <style scoped lang="scss">
-.passwordLocked{
-    color: #dc2626;
-    font-size: 13px;
-}
 .logoutHint{
     color: #64748b;
     margin: 0 0 12px;

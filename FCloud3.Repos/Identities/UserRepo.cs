@@ -51,6 +51,30 @@ namespace FCloud3.Repos.Identities
             return true;
         }
 
+        /// <summary>
+        /// 本站有且只能有 admin 一个站长：admin 固定为站长，其他站长降为超管
+        /// </summary>
+        public int EnforceUniqueAdminStationMaster()
+        {
+            var changed = 0;
+            var users = Existing.AsEnumerable().Where(x =>
+                x.Type == UserType.StationMaster
+                || (x.Name?.Trim().Equals("admin", StringComparison.OrdinalIgnoreCase) == true
+                    && x.Type != UserType.StationMaster)).ToList();
+            foreach (var u in users)
+            {
+                bool isAdminName = u.Name?.Trim().Equals("admin", StringComparison.OrdinalIgnoreCase) == true;
+                var target = isAdminName ? UserType.StationMaster : UserType.SuperAdmin;
+                if (u.Type != target)
+                {
+                    u.Type = target;
+                    base.Update(u);
+                    changed++;
+                }
+            }
+            return changed;
+        }
+
         public void SetLastUpdateToNow()
         {
             int uid = _userIdProvider.Get();
