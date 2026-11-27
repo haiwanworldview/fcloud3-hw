@@ -124,3 +124,12 @@ export interface DailyLogItem{
     Target:string
     Detail:string
 }
+
+
+export interface InviteCodeItem {
+    Id: number
+    Code: string
+    ExpireDate: string | null
+    Created: string
+    Active: boolean
+}

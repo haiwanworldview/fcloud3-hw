@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem } from '@/models/etc/adminPanel';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
@@ -63,6 +63,54 @@ async function clearAnnouncement(){
         content.value = '';
         link.value = '';
     }
+}
+
+/** 注册邀请码 */
+const inviteCodes = ref<InviteCodeItem[]>([])
+const newInviteCode = ref('')
+const invitePermanent = ref(true)
+const inviteExpireDate = ref('')
+const inviteLoading = ref(false)
+const inviteAdding = ref(false)
+const todayDate = new Date().toLocaleDateString('sv-SE')
+
+function inviteExpireText(item:InviteCodeItem){
+    return item.ExpireDate ? `至 ${item.ExpireDate}` : '永久有效'
+}
+async function loadInviteCodes(){
+    inviteLoading.value = true
+    inviteCodes.value = await api.etc.inviteCode.list() ?? []
+    inviteLoading.value = false
+}
+async function addInviteCode(){
+    const code = newInviteCode.value.trim()
+    if(!/^[A-Za-z0-9_-]{4,32}$/.test(code)){
+        pop.value?.show('邀请码应为4~32位字母、数字、下划线或短横线','warning')
+        return
+    }
+    if(!invitePermanent.value && !inviteExpireDate.value){
+        pop.value?.show('请选择有效期，或勾选永久有效','warning')
+        return
+    }
+    if(!invitePermanent.value && inviteExpireDate.value < todayDate){
+        pop.value?.show('有效期不能早于今天','warning')
+        return
+    }
+    inviteAdding.value = true
+    const ok = await api.etc.inviteCode.create(code, invitePermanent.value ? '' : inviteExpireDate.value)
+    inviteAdding.value = false
+    if(ok){
+        newInviteCode.value = ''
+        inviteExpireDate.value = ''
+        invitePermanent.value = true
+        await loadInviteCodes()
+    }
+}
+async function deleteInviteCode(item:InviteCodeItem){
+    if(!window.confirm(`确定删除邀请码“${item.Code}”吗？`))
+        return
+    if(await api.etc.inviteCode.remove(item.Id))
+        await loadInviteCodes()
 }
 
 /** ID 查询 */
@@ -438,6 +486,7 @@ onMounted(()=>{
 watch(isAdmin, (v)=>{
     if(v){
         loadSavedAnnouncement();
+        loadInviteCodes();
         loadIssues();
         loadRestrictions();
         loadDailyLogs();
@@ -482,6 +531,43 @@ onUnmounted(()=>{
                     <button class="saveBtn" :disabled="savingAnn" @click="saveAnnouncement">{{ savingAnn ? '保存中…' : '保存通知' }}</button>
                     <button class="clearBtn" @click="clearAnnouncement">清除当前通知</button>
                 </div>
+            </div>
+
+            <div class="card">
+                <h2>设置邀请码</h2>
+                <p class="hint">使用有效邀请码注册的用户将自动转为会员。此提示仅在管理端显示。</p>
+                <div class="formRow">
+                    <label>邀请码</label>
+                    <input v-model="newInviteCode" maxlength="32" placeholder="4~32位字母、数字、下划线或短横线"/>
+                </div>
+                <div class="formRow">
+                    <label>有效期</label>
+                    <div class="inviteExpireRow">
+                        <label class="permanentCheck">
+                            <input type="checkbox" v-model="invitePermanent"/>
+                            永久有效
+                        </label>
+                        <input v-if="!invitePermanent" type="date" v-model="inviteExpireDate" :min="todayDate"/>
+                    </div>
+                </div>
+                <div class="btns">
+                    <button class="saveBtn" :disabled="inviteAdding" @click="addInviteCode">
+                        {{ inviteAdding ? '添加中…' : '添加邀请码' }}
+                    </button>
+                </div>
+                <table v-if="inviteCodes.length" class="inviteTable">
+                    <thead><tr><th>邀请码</th><th>有效期</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+                    <tbody>
+                        <tr v-for="item in inviteCodes" :key="item.Id">
+                            <td class="inviteCodeText">{{ item.Code }}</td>
+                            <td>{{ inviteExpireText(item) }}</td>
+                            <td :class="item.Active ? 'inviteActive' : 'inviteExpired'">{{ item.Active ? '有效' : '已过期' }}</td>
+                            <td>{{ item.Created }}</td>
+                            <td><button class="minor" @click="deleteInviteCode(item)">删除</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p v-else class="hint">{{ inviteLoading ? '加载中…' : '尚未设置邀请码' }}</p>
             </div>
 
             <div class="card">
@@ -932,6 +1018,53 @@ h2{
     color: #666;
     font-size: 13px;
     min-width: 100px;
+}
+.inviteExpireRow{
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 1;
+}
+.permanentCheck{
+    width: auto !important;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #475569;
+    white-space: nowrap;
+}
+.permanentCheck input{
+    width: auto;
+}
+.inviteTable{
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 14px;
+    background: white;
+    th, td{
+        border: 1px solid #e5e7eb;
+        padding: 8px 10px;
+        font-size: 14px;
+        text-align: left;
+        word-break: break-all;
+    }
+    th{
+        background-color: #f8fafc;
+        color: #475569;
+        font-weight: 600;
+    }
+}
+.inviteCodeText{
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #1d4ed8;
+}
+.inviteActive{
+    color: #15803d;
+    font-weight: 600;
+}
+.inviteExpired{
+    color: #b91c1c;
 }
 .resultTable{
     width: 100%;

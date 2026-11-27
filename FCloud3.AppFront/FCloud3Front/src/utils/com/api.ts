@@ -30,7 +30,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -88,11 +88,11 @@ export class Api{
             },
         },
         user:{
-            create: async(name:string, pwd:string)=>{
+            create: async(name:string, pwd:string, inviteCode?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/Create",
                     "postForm",
-                    {name, pwd},
+                    {name, pwd, inviteCode},
                     "已成功注册",
                     true
                 )
@@ -1402,6 +1402,34 @@ export class Api{
                     "postForm",
                     {},
                     "已清除当前通知",
+                    true
+                )
+                return resp.success
+            },
+        },
+        inviteCode:{
+            list: async()=>{
+                const resp = await this.httpClient.request("/api/InviteCode/List", "get")
+                if(resp.success){
+                    return resp.data as InviteCodeItem[]
+                }
+            },
+            create: async(code:string, expireDate:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/InviteCode/Create",
+                    "postForm",
+                    {code, expireDate},
+                    "邀请码已添加",
+                    true
+                )
+                return resp.success
+            },
+            remove: async(id:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/InviteCode/Delete",
+                    "postForm",
+                    {id},
+                    "邀请码已删除",
                     true
                 )
                 return resp.success

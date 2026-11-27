@@ -6,6 +6,7 @@ using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Messages;
+using FCloud3.Services.Etc;
 using FCloud3.Services.Files.Storage.Abstractions;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
@@ -291,16 +292,19 @@ namespace FCloud3.Services.Identities
             return true;
         }
 
-        public bool TryCreate(string? name, string? pwd, out string? errmsg)
+        public bool TryCreate(string? name, string? pwd, string? inviteCode, out string? errmsg)
         {
             pwd ??= "";
             if (!BasicInfoCheck(name, pwd, null, out errmsg))
+                return false;
+            if (!InviteCodeService.Check(inviteCode, out bool hasInvite, out errmsg))
                 return false;
 
             User u = new()
             {
                 Name = name,
-                PwdEncrypted = _userPwdEncryption.Run(pwd)
+                PwdEncrypted = _userPwdEncryption.Run(pwd),
+                Type = hasInvite ? UserType.Member : UserType.Tourist
             };
             var id = _repo.TryAddAndGetId(u, out errmsg);
             if (id > 0)

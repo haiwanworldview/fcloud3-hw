@@ -45,6 +45,7 @@ try
     //词条访问设置文件所在的基础目录（与 Data 目录同级）
     FCloud3.Services.Etc.WikiAccessSettingService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.SiteAnnouncementService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Etc.InviteCodeService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.GlobalLogoutService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.LoginRestrictionService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.SecurityActionLogService.BaseDir = app.Environment.ContentRootPath;

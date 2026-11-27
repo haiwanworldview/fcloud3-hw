@@ -26,7 +26,7 @@ namespace FCloud3.App.Controllers.Identities
 
         private const int registerRestrictSecs = 30;
         private static DateTime lastCreateRequest = DateTime.Now.AddSeconds(-registerRestrictSecs*2);
-        public IActionResult Create(string? name,string? pwd)
+        public IActionResult Create(string? name, string? pwd, string? inviteCode)
         {
             var lastCreatePassed = (int)(DateTime.Now - lastCreateRequest).TotalSeconds;
             if (lastCreatePassed < registerRestrictSecs)
@@ -34,7 +34,7 @@ namespace FCloud3.App.Controllers.Identities
                 int wait = registerRestrictSecs - lastCreatePassed;
                 return this.ApiFailedResp($"【限流】请等待{wait}秒后重试");
             }
-            if (!_userService.TryCreate(name, pwd, out string? errmsg))
+            if (!_userService.TryCreate(name, pwd, inviteCode, out string? errmsg))
             {
                 return this.ApiFailedResp(errmsg);
             }

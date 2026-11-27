@@ -13,6 +13,7 @@ const { jumpToLogin } = useIdentityRoutesJump();
 const userName = ref<string>("");
 const password = ref<string>("");
 const passwordRepeat = ref<string>("");
+const inviteCode = ref<string>("");
 
 async function register(){
     if(!userName.value){
@@ -27,7 +28,7 @@ async function register(){
         pop.value.show("前后两次输入密码不一致", "failed");
         return;
     }
-    const res = await api.identites.user.create(userName.value, password.value)
+    const res = await api.identites.user.create(userName.value, password.value, inviteCode.value.trim() || undefined)
     if(res){
         jumpToLogin(false)
     }
@@ -64,6 +65,12 @@ onUnmounted(()=>{recoverTitle()})
                 </td>
             </tr>
             <tr>
+                <td>邀请码</td>
+                <td>
+                    <input v-model="inviteCode" maxlength="32" placeholder="选填"/>
+                </td>
+            </tr>
+            <tr>
                 <td>再次输入密码</td>
                 <td>
                     <input v-model="passwordRepeat" type="password" autocomplete="new-password"/>
@@ -85,7 +92,7 @@ onUnmounted(()=>{recoverTitle()})
                 首次使用？注册前请先查看<RouterLink :to="'/Help'" target="_blank">平台使用帮助</RouterLink>
             </Notice>
             <Notice :type="'warn'" :max-width="'300px'">
-                为了确保内容合规与团队安全，新注册的账号为“游客”等级，无权限进行实质性编辑等操作。
+                为了确保内容合规与团队安全，未获得会员身份的新账号无权限进行实质性编辑等操作。
                 编辑内容需要申请“正式成员（会员）”身份。<br/><br/>
                 {{ applyWay }}
             </Notice>
