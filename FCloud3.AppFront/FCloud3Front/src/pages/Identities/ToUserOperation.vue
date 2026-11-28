@@ -104,15 +104,17 @@ select{
 }
 .chatBtn{
     padding: 8px 18px;
-    border: 1px solid #bfdbfe;
+    border: 1px solid #2563eb;
     border-radius: 8px;
-    background: #eff6ff;
-    color: #2563eb;
+    background: #2563eb;
+    color: #fff;
     font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
 }
 .chatBtn:hover{
-    border-color: #93c5fd;
-    background: #dbeafe;
+    border-color: #1d4ed8;
+    background: #1d4ed8;
 }
 </style>
