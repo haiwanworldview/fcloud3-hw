@@ -254,6 +254,7 @@ watch(
 
 onMounted(() => {
     setTitleTo('私聊');
+    document.body.classList.add('chatPageOpen');
     window.setTimeout(() => {
         authChecked.value = true;
     }, 600);
@@ -268,6 +269,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    document.body.classList.remove('chatPageOpen');
     if (conversationTimer)
         window.clearInterval(conversationTimer);
     if (activeTimer)
@@ -281,7 +283,7 @@ onUnmounted(() => {
         <div class="pageHead">
             <div>
                 <h1>私聊</h1>
-                <div class="subtitle">登录后可与其他成员一对一交流</div>
+                <div class="subtitle">{{ loggedIn ? '与团队成员一对一交流' : '登录后可与其他成员一对一交流' }}</div>
             </div>
             <RouterLink class="userListLink" to="/UserList">查看用户列表</RouterLink>
         </div>
@@ -691,6 +693,9 @@ h1 {
     margin-top: 3px;
     color: #94a3b8;
     font-size: 11px;
+}
+:global(body.chatPageOpen .pageBackBtn) {
+    display: none;
 }
 .composer {
     padding: 10px 14px 12px;
