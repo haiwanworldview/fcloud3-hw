@@ -38,8 +38,7 @@ namespace FCloud3.App.Controllers.Sys
                 var userState = userInfo.Id > 0
                     ? $"已登录：{((string.IsNullOrWhiteSpace(userInfo.Name)) ? $"用户ID:{userInfo.Id}" : userInfo.Name)}（用户ID:{userInfo.Id}）"
                     : "未登录";
-                if (!string.IsNullOrWhiteSpace(result.challengeType))
-                    HumanVerificationFailureLogService.Record(ip, operation, userState, result.challengeType);
+                HumanVerificationFailureLogService.Record(ip, operation, userState, result.challengeType);
                 return this.ApiFailedResp(result.errmsg);
             }
             return this.ApiResp(new

@@ -225,14 +225,17 @@ namespace FCloud3.App.Services.Verification
                 if (state.BlockedUntilUtc is { } blockedUntil && blockedUntil > now)
                     return HumanVerificationResult.Fail("验证失败次数过多，请稍后再试", new HumanVerificationStatus { required = true, remainingSeconds = 0 });
 
-                if (string.IsNullOrWhiteSpace(token)
-                    || !_challenges.TryGetValue(token, out var record)
-                    || record.Ip != ip
-                    || record.ExpiresUtc <= now)
+                ChallengeRecord? record = null;
+                var hasChallenge = !string.IsNullOrWhiteSpace(token) && _challenges.TryGetValue(token, out record);
+                if (!hasChallenge || record!.Ip != ip || record.ExpiresUtc <= now)
                 {
-                    if (!string.IsNullOrWhiteSpace(token))
-                        _challenges.Remove(token);
-                    return HumanVerificationResult.Fail("验证题目已失效，请重新验证", new HumanVerificationStatus { required = true, remainingSeconds = 0 });
+                    if (hasChallenge)
+                        _challenges.Remove(token!);
+                    var invalidResult = HumanVerificationResult.Fail("验证题目已失效，请重新验证",
+                        new HumanVerificationStatus { required = true, remainingSeconds = 0 });
+                    if (hasChallenge)
+                        invalidResult.challengeType = record!.Type;
+                    return invalidResult;
                 }
 
                 var passed = record.Type switch
