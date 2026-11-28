@@ -1438,12 +1438,39 @@ export class Api{
                 if(resp.success)
                     return resp.data as GroupChatHistory
             },
-            send: async(groupId:number, content:string)=>{
+            send: async(groupId:number, content:string, quoteType = 0, quoteTargetId = 0)=>{
                 const resp = await this.httpClient.request(
-                    "/api/GroupChat/Send", "postRaw", {groupId, content}
+                    "/api/GroupChat/Send", "postRaw",
+                    {groupId, content, quoteType, quoteTargetId}
                 )
                 if(resp.success)
                     return resp.data as GroupChatMessage
+            },
+            sendAttachment: async(
+                groupId:number,
+                file:File,
+                content:string,
+                quoteType = 0,
+                quoteTargetId = 0
+            )=>{
+                const form = new FormData()
+                form.append("groupId", String(groupId))
+                form.append("content", content)
+                form.append("quoteType", String(quoteType))
+                form.append("quoteTargetId", String(quoteTargetId))
+                form.append("file", file, file.name)
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/SendAttachment", "postForm", form
+                )
+                if(resp.success)
+                    return resp.data as GroupChatMessage
+            },
+            downloadAttachment: async(messageId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Attachment", "download", {messageId}
+                )
+                if(resp.success)
+                    return resp.data as Blob
             }
         },
         opRecord:{

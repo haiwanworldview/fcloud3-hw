@@ -742,6 +742,59 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("GroupMessages");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Messages.GroupMessageExtra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte>("AttachmentType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ByteCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(96)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GroupMessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MimeType")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("QuoteTargetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte>("QuoteType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StorePathName")
+                        .HasMaxLength(96)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupMessageId")
+                        .IsUnique();
+
+                    b.ToTable("GroupMessageExtras");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Messages.Message", b =>
                 {
                     b.Property<int>("Id")

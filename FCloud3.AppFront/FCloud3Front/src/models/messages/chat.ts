@@ -52,5 +52,6 @@ export const ChatQuoteType = {
     File: 1,
     Material: 2,
     Wiki: 3,
-    ChatMessage: 4
+    ChatMessage: 4,
+    GroupMessage: 5
 } as const

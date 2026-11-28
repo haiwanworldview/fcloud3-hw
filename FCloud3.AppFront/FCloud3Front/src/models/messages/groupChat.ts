@@ -1,3 +1,5 @@
+import { ChatQuote } from './chat'
+
 export interface GroupChatGroupItem {
     GroupId: number
     Name: string
@@ -29,6 +31,15 @@ export interface GroupChatMessage {
     Time: string
     Mentions: GroupChatMention[]
     FromMe: boolean
+    Attachment?: GroupChatAttachment | null
+    Quote?: ChatQuote | null
+}
+
+export interface GroupChatAttachment {
+    Type: number
+    DisplayName: string
+    ByteCount: number
+    MimeType: string
 }
 
 export interface GroupChatMention {

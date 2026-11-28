@@ -1,22 +1,54 @@
-﻿using FCloud3.Entities.Identities;
+﻿using FCloud3.Entities.Files;
+using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
+using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Wiki;
+using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.RegularExpressions;
 
 namespace FCloud3.Services.Messages
 {
     public class GroupChatService(
         GroupMessageRepo groupMessageRepo,
+        GroupMessageExtraRepo groupMessageExtraRepo,
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
         UserRepo userRepo,
+        FileItemRepo fileItemRepo,
+        MaterialRepo materialRepo,
+        WikiItemRepo wikiItemRepo,
+        IStorage storage,
         NotificationService notificationService,
         IOperatingUserIdProvider operatingUserIdProvider)
     {
         public const int MaxContentLength = 512;
         public const int PageSize = 40;
         public const int MaxMentions = 20;
+        public const int MaxImageBytes = 20 * 1024 * 1024;
+        public const int MaxFileBytes = 200 * 1024 * 1024;
+
+        private static readonly HashSet<string> imageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"
+        };
+
+        private static readonly Dictionary<string, string> mimeTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".png"] = "image/png",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".gif"] = "image/gif",
+            [".webp"] = "image/webp",
+            [".bmp"] = "image/bmp",
+            [".pdf"] = "application/pdf",
+            [".txt"] = "text/plain",
+            [".zip"] = "application/zip",
+            [".mp3"] = "audio/mpeg",
+            [".mp4"] = "video/mp4"
+        };
 
         public List<GroupChatGroupItem> Groups()
         {
@@ -41,11 +73,14 @@ namespace FCloud3.Services.Messages
             foreach (var group in groups)
             {
                 var last = groupMessageRepo.LastOfGroup(group.Id);
+                var lastExtra = last is null
+                    ? null
+                    : groupMessageExtraRepo.GetByMessageId(last.Id);
                 items.Add(new GroupChatGroupItem(
                     group.Id,
                     group.Name ?? "",
                     userToGroupRepo.GetMembers(group.Id).Count,
-                    Preview(last?.Content),
+                    Preview(last?.Content, lastExtra),
                     last?.Created.ToString("yyyy-MM-dd HH:mm") ?? ""));
             }
             return items
@@ -71,8 +106,7 @@ namespace FCloud3.Services.Messages
                 errmsg = "用户组不存在";
                 return false;
             }
-            var relation = userToGroupRepo.GetRelation(groupId, currentUserId);
-            if (relation is null || !relation.Type.IsFormalMember())
+            if (!IsFormalMember(groupId, currentUserId))
             {
                 errmsg = "只有组内正式成员才能查看和发送组内群发";
                 return false;
@@ -100,9 +134,10 @@ namespace FCloud3.Services.Messages
                 hasMore = query.Count() > messages.Count;
             }
 
+            var extras = groupMessageExtraRepo.GetByMessageIds(messages.Select(x => x.Id));
             var members = Members(groupId, group.OwnerUserId);
             var items = messages
-                .Select(x => BuildMessageItem(x, currentUserId, members))
+                .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id)))
                 .ToList();
             result = new GroupChatHistoryResult(
                 group.Id, group.Name ?? "", group.OwnerUserId, members, items, hasMore);
@@ -110,55 +145,213 @@ namespace FCloud3.Services.Messages
         }
 
         public bool TrySend(int groupId, string? content,
+            ChatQuoteType quoteType, int quoteTargetId,
             out GroupChatMessageItem? result, out string? errmsg)
         {
             result = null;
             errmsg = null;
             int currentUserId = operatingUserIdProvider.Get();
-            if (groupId <= 0)
-            {
-                errmsg = "请选择用户组";
-                return false;
-            }
-            var group = userGroupRepo.GetById(groupId);
+            var group = ValidateGroupAndMember(groupId, currentUserId, out errmsg);
             if (group is null)
-            {
-                errmsg = "用户组不存在";
                 return false;
-            }
-            var relation = userToGroupRepo.GetRelation(groupId, currentUserId);
-            if (relation is null || !relation.Type.IsFormalMember())
-            {
-                errmsg = "只有组内正式成员才能发送组内群发";
-                return false;
-            }
-            content = content?.Trim();
-            if (string.IsNullOrWhiteSpace(content))
-            {
-                errmsg = "消息内容不能为空";
-                return false;
-            }
-            if (content.Length > MaxContentLength)
+
+            string text = content?.Trim() ?? "";
+            if (text.Length > MaxContentLength)
             {
                 errmsg = $"消息内容不能超过{MaxContentLength}个字符";
                 return false;
             }
+            if (!ValidateQuote(quoteType, quoteTargetId, groupId, out errmsg))
+                return false;
+            if (text.Length == 0 && quoteType == ChatQuoteType.None)
+            {
+                errmsg = "消息内容不能为空";
+                return false;
+            }
 
             var members = Members(groupId, group.OwnerUserId);
-            var mentionedIds = FindMentions(content, members, currentUserId);
+            var mentionedIds = FindMentions(text, members, currentUserId);
             var message = new GroupMessage()
             {
                 GroupId = groupId,
-                Content = content,
+                Content = text,
                 MentionedUserIds = mentionedIds.Count == 0
                     ? null
                     : string.Join(",", mentionedIds)
             };
             int messageId = groupMessageRepo.Add(message);
-            result = BuildMessageItem(message, currentUserId, members);
+            GroupMessageExtra? extra = null;
+            if (quoteType != ChatQuoteType.None)
+            {
+                extra = new GroupMessageExtra
+                {
+                    GroupMessageId = messageId,
+                    AttachmentType = ChatAttachmentType.None,
+                    QuoteType = quoteType,
+                    QuoteTargetId = quoteTargetId
+                };
+                groupMessageExtraRepo.Add(extra);
+            }
+            result = BuildMessageItem(message, currentUserId, members, extra);
             if (mentionedIds.Count > 0)
                 notificationService.GroupMention(groupId, messageId, mentionedIds);
             return true;
+        }
+
+        public bool TrySendAttachment(
+            int groupId,
+            string? content,
+            string? displayName,
+            long byteCount,
+            Stream stream,
+            ChatQuoteType quoteType,
+            int quoteTargetId,
+            out GroupChatMessageItem? result,
+            out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            var group = ValidateGroupAndMember(groupId, currentUserId, out errmsg);
+            if (group is null)
+                return false;
+
+            string text = content?.Trim() ?? "";
+            if (text.Length > MaxContentLength)
+            {
+                errmsg = $"消息内容不能超过{MaxContentLength}个字符";
+                return false;
+            }
+            if (!ValidateQuote(quoteType, quoteTargetId, groupId, out errmsg))
+                return false;
+
+            string safeName = SafeFileName(displayName);
+            string extension = Path.GetExtension(safeName);
+            if (string.IsNullOrWhiteSpace(extension))
+            {
+                errmsg = "请勿上传没有扩展名的文件";
+                return false;
+            }
+            bool isImage = imageExtensions.Contains(extension);
+            int limit = isImage ? MaxImageBytes : MaxFileBytes;
+            if (byteCount <= 0)
+            {
+                errmsg = "文件为空，无法发送";
+                return false;
+            }
+            if (byteCount > limit || byteCount > int.MaxValue)
+            {
+                errmsg = isImage
+                    ? $"图片不能超过{MaxImageBytes / 1024 / 1024}MB"
+                    : $"文件不能超过{MaxFileBytes / 1024 / 1024}MB";
+                return false;
+            }
+
+            string storePathName = $"groupchat/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
+            if (!storage.Save(stream, storePathName, out errmsg))
+                return false;
+
+            var message = new GroupMessage()
+            {
+                GroupId = groupId,
+                Content = text,
+                MentionedUserIds = MentionIds(text, groupId, group.OwnerUserId, currentUserId)
+            };
+            int messageId = groupMessageRepo.Add(message);
+            var extra = new GroupMessageExtra
+            {
+                GroupMessageId = messageId,
+                AttachmentType = isImage ? ChatAttachmentType.Image : ChatAttachmentType.File,
+                StorePathName = storePathName,
+                DisplayName = safeName,
+                ByteCount = (int)byteCount,
+                MimeType = MimeTypeOf(extension),
+                QuoteType = quoteType,
+                QuoteTargetId = quoteTargetId
+            };
+            try
+            {
+                groupMessageExtraRepo.Add(extra);
+            }
+            catch
+            {
+                storage.Delete(storePathName, out _);
+                throw;
+            }
+            var members = Members(groupId, group.OwnerUserId);
+            var mentionedIds = ParseMentionIds(message.MentionedUserIds);
+            result = BuildMessageItem(message, currentUserId, members, extra);
+            if (mentionedIds.Count > 0)
+                notificationService.GroupMention(groupId, messageId, mentionedIds);
+            return true;
+        }
+
+        public bool TryReadAttachment(int groupMessageId,
+            out GroupChatAttachmentReadResult? result, out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            var message = groupMessageRepo.GetById(groupMessageId);
+            if (message is null || !IsFormalMember(message.GroupId, currentUserId))
+            {
+                errmsg = "找不到该附件，或无权下载";
+                return false;
+            }
+            var extra = groupMessageExtraRepo.GetByMessageId(groupMessageId);
+            if (extra is null || extra.AttachmentType == ChatAttachmentType.None
+                || string.IsNullOrWhiteSpace(extra.StorePathName))
+            {
+                errmsg = "这条消息没有附件";
+                return false;
+            }
+            var stream = storage.Read(extra.StorePathName);
+            if (stream is null)
+            {
+                errmsg = "文件已丢失";
+                return false;
+            }
+            result = new GroupChatAttachmentReadResult(
+                stream,
+                extra.DisplayName ?? "附件",
+                extra.MimeType ?? "application/octet-stream");
+            return true;
+        }
+
+        private UserGroup? ValidateGroupAndMember(int groupId, int currentUserId, out string? errmsg)
+        {
+            errmsg = null;
+            if (groupId <= 0)
+            {
+                errmsg = "请选择用户组";
+                return null;
+            }
+            var group = userGroupRepo.GetById(groupId);
+            if (group is null)
+            {
+                errmsg = "用户组不存在";
+                return null;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能发送组内群发";
+                return null;
+            }
+            return group;
+        }
+
+        private bool IsFormalMember(int groupId, int userId)
+        {
+            var relation = userToGroupRepo.GetRelation(groupId, userId);
+            return relation is not null && relation.Type.IsFormalMember();
+        }
+
+        private string? MentionIds(string content, int groupId, int ownerId, int senderId)
+        {
+            if (string.IsNullOrWhiteSpace(content))
+                return null;
+            var mentioned = FindMentions(content, Members(groupId, ownerId), senderId);
+            return mentioned.Count == 0 ? null : string.Join(",", mentioned);
         }
 
         private List<GroupChatMemberItem> Members(int groupId, int ownerId)
@@ -185,7 +378,7 @@ namespace FCloud3.Services.Messages
         }
 
         private GroupChatMessageItem BuildMessageItem(GroupMessage message, int currentUserId,
-            List<GroupChatMemberItem> members)
+            List<GroupChatMemberItem> members, GroupMessageExtra? extra)
         {
             var sender = members.FirstOrDefault(x => x.Id == message.CreatorUserId);
             var senderName = sender?.Name ?? SenderFallbackName(message.CreatorUserId);
@@ -198,6 +391,18 @@ namespace FCloud3.Services.Messages
                         member?.Name ?? SenderFallbackName(id));
                 })
                 .ToList();
+            GroupChatAttachmentView? attachment = null;
+            if (extra is not null && extra.AttachmentType != ChatAttachmentType.None)
+            {
+                attachment = new GroupChatAttachmentView(
+                    extra.AttachmentType,
+                    extra.DisplayName ?? "附件",
+                    extra.ByteCount,
+                    extra.MimeType ?? "application/octet-stream");
+            }
+            var quote = extra is not null && extra.QuoteType != ChatQuoteType.None
+                ? BuildQuoteView(extra.QuoteType, extra.QuoteTargetId, message.GroupId, currentUserId)
+                : null;
             return new GroupChatMessageItem(
                 message.Id,
                 message.CreatorUserId,
@@ -205,7 +410,133 @@ namespace FCloud3.Services.Messages
                 message.Content ?? "",
                 message.Created.ToString("yyyy-MM-dd HH:mm"),
                 mentions,
-                message.CreatorUserId == currentUserId);
+                message.CreatorUserId == currentUserId,
+                attachment,
+                quote);
+        }
+
+        private GroupChatQuoteView BuildQuoteView(ChatQuoteType type, int targetId,
+            int groupId, int currentUserId)
+        {
+            string typeText = type switch
+            {
+                ChatQuoteType.File => "文件",
+                ChatQuoteType.Material => "素材",
+                ChatQuoteType.Wiki => "词条",
+                ChatQuoteType.GroupMessage => "群发消息",
+                _ => "引用"
+            };
+
+            if (type == ChatQuoteType.File)
+            {
+                FileItem? file = fileItemRepo.GetById(targetId);
+                if (file is null)
+                    return GroupChatQuoteView.Deleted(type, typeText, targetId);
+                return new GroupChatQuoteView(type, typeText, targetId, file.DisplayName ?? "未命名文件")
+                {
+                    Subtitle = FormatSize(file.ByteCount),
+                    Url = $"/viewFileItem/{file.Id}"
+                };
+            }
+            if (type == ChatQuoteType.Material)
+            {
+                Material? material = materialRepo.GetById(targetId);
+                if (material is null)
+                    return GroupChatQuoteView.Deleted(type, typeText, targetId);
+                return new GroupChatQuoteView(type, typeText, targetId, material.Name ?? "未命名素材")
+                {
+                    Subtitle = material.Desc,
+                    Url = "/materials"
+                };
+            }
+            if (type == ChatQuoteType.Wiki)
+            {
+                WikiItem? wiki = wikiItemRepo.GetById(targetId);
+                if (wiki is null)
+                    return GroupChatQuoteView.Deleted(type, typeText, targetId);
+                string? pathName = wiki.UrlPathName;
+                return new GroupChatQuoteView(type, typeText, targetId, wiki.Title ?? "未命名词条")
+                {
+                    Subtitle = pathName is null ? null : $"/w/{pathName}",
+                    Url = pathName is null ? null : $"/w/{pathName}"
+                };
+            }
+            if (type == ChatQuoteType.GroupMessage)
+            {
+                GroupMessage? target = groupMessageRepo.GetById(targetId);
+                if (target is null || target.GroupId != groupId)
+                    return GroupChatQuoteView.Deleted(type, typeText, targetId);
+                var targetExtra = groupMessageExtraRepo.GetByMessageId(targetId);
+                return new GroupChatQuoteView(
+                    type,
+                    typeText,
+                    targetId,
+                    target.CreatorUserId == currentUserId ? "我" : SenderFallbackName(target.CreatorUserId))
+                {
+                    Subtitle = target.Created.ToString("yyyy-MM-dd HH:mm"),
+                    Preview = Preview(target.Content, targetExtra)
+                };
+            }
+            return GroupChatQuoteView.Deleted(type, typeText, targetId);
+        }
+
+        private bool ValidateQuote(ChatQuoteType quoteType, int quoteTargetId,
+            int groupId, out string? errmsg)
+        {
+            errmsg = null;
+            if (quoteType == ChatQuoteType.None)
+            {
+                if (quoteTargetId != 0)
+                {
+                    errmsg = "引用参数不正确";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteTargetId <= 0)
+            {
+                errmsg = "请选择要引用的内容";
+                return false;
+            }
+            if (quoteType == ChatQuoteType.File)
+            {
+                if (fileItemRepo.GetById(quoteTargetId) is null)
+                {
+                    errmsg = "找不到要引用的文件";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteType == ChatQuoteType.Material)
+            {
+                if (materialRepo.GetById(quoteTargetId) is null)
+                {
+                    errmsg = "找不到要引用的素材";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteType == ChatQuoteType.Wiki)
+            {
+                if (wikiItemRepo.GetById(quoteTargetId) is null)
+                {
+                    errmsg = "找不到要引用的词条";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteType == ChatQuoteType.GroupMessage)
+            {
+                var target = groupMessageRepo.GetById(quoteTargetId);
+                if (target is null || target.GroupId != groupId)
+                {
+                    errmsg = "只能引用当前用户组内的群发消息";
+                    return false;
+                }
+                return true;
+            }
+            errmsg = "不支持的引用类型";
+            return false;
         }
 
         private string SenderFallbackName(int userId)
@@ -249,12 +580,47 @@ namespace FCloud3.Services.Messages
             return result;
         }
 
-        private static string Preview(string? content)
+        private static string Preview(string? content, GroupMessageExtra? extra)
         {
-            if (string.IsNullOrWhiteSpace(content))
-                return "";
-            var oneLine = content.Replace('\r', ' ').Replace('\n', ' ').Trim();
-            return oneLine.Length > 40 ? oneLine[..40] + "..." : oneLine;
+            var oneLine = (content ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (oneLine.Length > 0)
+                return oneLine.Length > 40 ? oneLine[..40] + "..." : oneLine;
+            if (extra?.AttachmentType == ChatAttachmentType.Image)
+                return "[图片]";
+            if (extra?.AttachmentType == ChatAttachmentType.File)
+                return $"[文件] {extra.DisplayName}";
+            if (extra is not null && extra.QuoteType != ChatQuoteType.None)
+                return "[引用]";
+            return "";
+        }
+
+        private static string SafeFileName(string? displayName)
+        {
+            string name = Path.GetFileName((displayName ?? "").Trim());
+            if (string.IsNullOrWhiteSpace(name))
+                return "附件";
+            const int maxNameLength = ChatMessageExtra.displayNameMaxLength;
+            if (name.Length <= maxNameLength)
+                return name;
+            string extension = Path.GetExtension(name);
+            int keep = Math.Max(1, maxNameLength - extension.Length);
+            return name[..keep] + extension;
+        }
+
+        private static string MimeTypeOf(string extension)
+        {
+            return mimeTypes.TryGetValue(extension, out string? mime)
+                ? mime
+                : "application/octet-stream";
+        }
+
+        private static string FormatSize(int bytes)
+        {
+            if (bytes < 1024)
+                return $"{bytes} B";
+            if (bytes < 1024 * 1024)
+                return $"{bytes / 1024.0:0.#} KB";
+            return $"{bytes / 1024.0 / 1024.0:0.#} MB";
         }
     }
 
@@ -289,7 +655,8 @@ namespace FCloud3.Services.Messages
 
     public class GroupChatMessageItem(
         int id, int senderId, string senderName, string content, string time,
-        List<GroupChatMentionItem> mentions, bool fromMe)
+        List<GroupChatMentionItem> mentions, bool fromMe,
+        GroupChatAttachmentView? attachment, GroupChatQuoteView? quote)
     {
         public int Id { get; set; } = id;
         public int SenderId { get; set; } = senderId;
@@ -298,11 +665,50 @@ namespace FCloud3.Services.Messages
         public string Time { get; set; } = time;
         public List<GroupChatMentionItem> Mentions { get; set; } = mentions;
         public bool FromMe { get; set; } = fromMe;
+        public GroupChatAttachmentView? Attachment { get; set; } = attachment;
+        public GroupChatQuoteView? Quote { get; set; } = quote;
     }
 
     public class GroupChatMentionItem(int userId, string name)
     {
         public int UserId { get; set; } = userId;
         public string Name { get; set; } = name;
+    }
+
+    public class GroupChatAttachmentView(
+        ChatAttachmentType type, string displayName, int byteCount, string mimeType)
+    {
+        public ChatAttachmentType Type { get; set; } = type;
+        public string DisplayName { get; set; } = displayName;
+        public int ByteCount { get; set; } = byteCount;
+        public string MimeType { get; set; } = mimeType;
+    }
+
+    public class GroupChatQuoteView(
+        ChatQuoteType type, string typeText, int targetId, string title)
+    {
+        public ChatQuoteType Type { get; set; } = type;
+        public string TypeText { get; set; } = typeText;
+        public int TargetId { get; set; } = targetId;
+        public string Title { get; set; } = title;
+        public string? Subtitle { get; set; }
+        public string? Url { get; set; }
+        public string? Preview { get; set; }
+        public bool Available { get; set; } = true;
+
+        public static GroupChatQuoteView Deleted(ChatQuoteType type, string typeText, int targetId)
+        {
+            return new GroupChatQuoteView(type, typeText, targetId, "引用内容已删除")
+            {
+                Available = false
+            };
+        }
+    }
+
+    public class GroupChatAttachmentReadResult(Stream stream, string downloadName, string mimeType)
+    {
+        public Stream Stream { get; set; } = stream;
+        public string DownloadName { get; set; } = downloadName;
+        public string MimeType { get; set; } = mimeType;
     }
 }

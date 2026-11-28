@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import jsfd from 'js-file-download';
 import { injectApi } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
@@ -11,6 +12,8 @@ import {
     GroupChatMember,
     GroupChatMessage
 } from '@/models/messages/groupChat';
+import { ChatAttachmentType, ChatQuoteType } from '@/models/messages/chat';
+import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
 
 const props = defineProps<{
     groupId?: string
@@ -19,6 +22,18 @@ const props = defineProps<{
 const api = injectApi();
 const idenStore = useIdentityInfoStore();
 const { jumpToLogin } = useIdentityRoutesJump();
+
+interface SelectedQuote {
+    Type: number
+    TargetId: number
+    Title: string
+    TypeText: string
+    Subtitle?: string
+    Preview?: string
+}
+
+type QuoteSearchType = 'file' | 'material' | 'wiki';
+const quoteSearchTypes: QuoteSearchType[] = ['file', 'material', 'wiki'];
 
 const groupId = computed(() => {
     const parsed = Number.parseInt(String(props.groupId ?? ''), 10);
@@ -36,21 +51,37 @@ const historyError = ref('');
 const loadingOlder = ref(false);
 const loadingNew = ref(false);
 const sending = ref(false);
+const uploading = ref(false);
 const draft = ref('');
 const errorText = ref('');
 const authChecked = ref(false);
 const mentionOpen = ref(false);
 const mentionFilter = ref('');
 
+const selectedQuote = ref<SelectedQuote | null>(null);
+const quotePanelOpen = ref(false);
+const quoteSearchType = ref<QuoteSearchType>('file');
+const quoteKeyword = ref('');
+const quoteResults = ref<QuickSearchResultItem[]>([]);
+const quoteSearching = ref(false);
+const quoteSearched = ref(false);
+const quoteSearchError = ref('');
+
+const imageUrls = ref<Record<number, string>>({});
+const imageLoading = ref<Record<number, boolean>>({});
+const imageErrors = ref<Record<number, boolean>>({});
+const highlightedMessageId = ref(0);
+
 const messagesEl = ref<HTMLElement>();
 const composerEl = ref<HTMLTextAreaElement>();
+const fileInputEl = ref<HTMLInputElement>();
 
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
 const isThread = computed(() => groupId.value > 0);
 const canSend = computed(() =>
-    !sending.value && groupId.value > 0
-    && draft.value.trim().length > 0
-    && draft.value.length <= 512);
+    !sending.value && !uploading.value && groupId.value > 0
+    && draft.value.length <= 512
+    && (draft.value.trim().length > 0 || selectedQuote.value !== null));
 const title = computed(() => history.value?.GroupName || '用户组群发');
 const memberCount = computed(() => history.value?.Members.length ?? 0);
 const mentionCandidates = computed(() => {
@@ -61,6 +92,7 @@ const mentionCandidates = computed(() => {
 });
 
 let pollTimer: number | undefined;
+let highlightTimer: number | undefined;
 
 function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -96,6 +128,101 @@ function messageParts(message: GroupChatMessage): MessagePart[] {
     return parts.length > 0 ? parts : [{ text: message.Content, mention: false }];
 }
 
+function formatSize(bytes: number): string {
+    if (!bytes || bytes < 0)
+        return '0 B';
+    if (bytes < 1024)
+        return `${bytes} B`;
+    if (bytes < 1024 * 1024)
+        return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function attachmentLabel(m: GroupChatMessage): string {
+    if (!m.Attachment)
+        return '';
+    if (m.Attachment.Type === ChatAttachmentType.Image)
+        return '[图片]';
+    return `[文件] ${m.Attachment.DisplayName}`;
+}
+
+function messagePreview(m: GroupChatMessage): string {
+    const text = (m.Content || '').replace(/\s+/g, ' ').trim();
+    if (text)
+        return text.length > 60 ? text.slice(0, 60) + '...' : text;
+    const attachment = attachmentLabel(m);
+    if (attachment)
+        return attachment;
+    if (m.Quote)
+        return '[引用]';
+    return '暂无内容';
+}
+
+function isImage(m: GroupChatMessage): boolean {
+    return m.Attachment?.Type === ChatAttachmentType.Image;
+}
+
+function isFile(m: GroupChatMessage): boolean {
+    return m.Attachment?.Type === ChatAttachmentType.File;
+}
+
+function imageUrl(messageId: number): string {
+    return imageUrls.value[messageId] || '';
+}
+
+function imageIsLoading(messageId: number): boolean {
+    return !!imageLoading.value[messageId];
+}
+
+function imageHasError(messageId: number): boolean {
+    return !!imageErrors.value[messageId];
+}
+
+function clearImageUrls() {
+    for (const url of Object.values(imageUrls.value)) {
+        URL.revokeObjectURL(url);
+    }
+    imageUrls.value = {};
+    imageLoading.value = {};
+    imageErrors.value = {};
+}
+
+async function loadAttachmentImage(m: GroupChatMessage) {
+    if (!isImage(m) || imageUrls.value[m.Id] || imageLoading.value[m.Id] || imageErrors.value[m.Id])
+        return;
+    imageLoading.value[m.Id] = true;
+    const blob = await api.messages.groupChat.downloadAttachment(m.Id);
+    imageLoading.value[m.Id] = false;
+    if (blob) {
+        imageUrls.value[m.Id] = URL.createObjectURL(blob);
+    } else {
+        imageErrors.value[m.Id] = true;
+    }
+}
+
+function queueImageLoads(list: GroupChatMessage[]) {
+    for (const m of list) {
+        if (isImage(m))
+            void loadAttachmentImage(m);
+    }
+}
+
+async function downloadAttachment(m: GroupChatMessage) {
+    if (!m.Attachment)
+        return;
+    const blob = await api.messages.groupChat.downloadAttachment(m.Id);
+    if (blob)
+        jsfd(blob, m.Attachment.DisplayName);
+}
+
+function quoteTypeText(type: QuoteSearchType): string {
+    if (type === 'file')
+        return '文件';
+    if (type === 'material')
+        return '素材';
+    return '词条';
+}
+
 function isNearBottom() {
     const el = messagesEl.value;
     if (!el)
@@ -120,6 +247,15 @@ async function loadGroups() {
     groupsLoaded.value = true;
 }
 
+function resetQuoteState() {
+    selectedQuote.value = null;
+    quotePanelOpen.value = false;
+    quoteKeyword.value = '';
+    quoteResults.value = [];
+    quoteSearched.value = false;
+    quoteSearchError.value = '';
+}
+
 async function loadGroup(initial = true) {
     if (!loggedIn.value || groupId.value <= 0)
         return;
@@ -128,6 +264,9 @@ async function loadGroup(initial = true) {
         messages.value = [];
         historyLoaded.value = false;
         historyError.value = '';
+        clearImageUrls();
+        resetQuoteState();
+        mentionOpen.value = false;
     }
     const res = await api.messages.groupChat.messages(groupId.value);
     if (!res) {
@@ -142,6 +281,7 @@ async function loadGroup(initial = true) {
     messages.value = res.Items;
     historyLoaded.value = true;
     historyError.value = '';
+    queueImageLoads(res.Items);
     await scrollBottom(true);
 }
 
@@ -159,6 +299,7 @@ async function refreshNew() {
     const shouldScroll = isNearBottom();
     history.value = res;
     messages.value.push(...res.Items);
+    queueImageLoads(res.Items);
     if (shouldScroll)
         await scrollBottom(true);
 }
@@ -177,6 +318,7 @@ async function loadOlder() {
         return;
     history.value = res;
     messages.value.unshift(...res.Items);
+    queueImageLoads(res.Items);
     await nextTick();
     if (el)
         el.scrollTop = oldTop + (el.scrollHeight - oldHeight);
@@ -188,7 +330,13 @@ async function send() {
     errorText.value = '';
     sending.value = true;
     const content = draft.value.trim();
-    const res = await api.messages.groupChat.send(groupId.value, content);
+    const quote = selectedQuote.value;
+    const res = await api.messages.groupChat.send(
+        groupId.value,
+        content,
+        quote?.Type ?? ChatQuoteType.None,
+        quote?.TargetId ?? 0
+    );
     sending.value = false;
     if (!res) {
         errorText.value = '发送失败，请稍后再试。';
@@ -196,12 +344,48 @@ async function send() {
     }
     messages.value.push(res);
     draft.value = '';
+    selectedQuote.value = null;
+    quotePanelOpen.value = false;
+    mentionOpen.value = false;
+    await scrollBottom(true);
+}
+
+function chooseFile() {
+    fileInputEl.value?.click();
+}
+
+async function sendAttachment(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || groupId.value <= 0)
+        return;
+    errorText.value = '';
+    const quote = selectedQuote.value;
+    uploading.value = true;
+    const res = await api.messages.groupChat.sendAttachment(
+        groupId.value,
+        file,
+        draft.value.trim(),
+        quote?.Type ?? ChatQuoteType.None,
+        quote?.TargetId ?? 0
+    );
+    uploading.value = false;
+    if (!res) {
+        errorText.value = '发送失败，请检查文件大小或稍后再试。';
+        return;
+    }
+    messages.value.push(res);
+    queueImageLoads([res]);
+    draft.value = '';
+    selectedQuote.value = null;
+    quotePanelOpen.value = false;
     mentionOpen.value = false;
     await scrollBottom(true);
 }
 
 function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         send();
     }
@@ -215,6 +399,7 @@ function onComposerInput() {
     if (pos > 0 && draft.value[pos - 1] === '@') {
         mentionFilter.value = '';
         mentionOpen.value = true;
+        quotePanelOpen.value = false;
     }
 }
 
@@ -236,6 +421,118 @@ async function insertMention(member: GroupChatMember) {
 function toggleMention() {
     mentionOpen.value = !mentionOpen.value;
     mentionFilter.value = '';
+    if (mentionOpen.value)
+        quotePanelOpen.value = false;
+}
+
+function toggleQuotePanel() {
+    quotePanelOpen.value = !quotePanelOpen.value;
+    quoteSearchError.value = '';
+    if (quotePanelOpen.value) {
+        mentionOpen.value = false;
+        nextTick(() => composerEl.value?.blur());
+    }
+}
+
+function clearSelectedQuote() {
+    selectedQuote.value = null;
+}
+
+function selectQuoteSearchType(type: QuoteSearchType) {
+    quoteSearchType.value = type;
+    quoteResults.value = [];
+    quoteSearched.value = false;
+    quoteSearchError.value = '';
+}
+
+async function searchQuote() {
+    const keyword = quoteKeyword.value.trim();
+    if (!keyword) {
+        quoteSearchError.value = '请输入名称后再搜索';
+        quoteResults.value = [];
+        quoteSearched.value = false;
+        return;
+    }
+    quoteSearchError.value = '';
+    quoteSearching.value = true;
+    quoteSearched.value = false;
+    let res;
+    if (quoteSearchType.value === 'file')
+        res = await api.etc.quickSearch.fileItem(keyword);
+    else if (quoteSearchType.value === 'material')
+        res = await api.etc.quickSearch.material(keyword);
+    else
+        res = await api.etc.quickSearch.wikiItem(keyword, 0);
+    quoteSearching.value = false;
+    quoteSearched.value = true;
+    if (!res) {
+        quoteSearchError.value = '搜索失败，请稍后再试';
+        quoteResults.value = [];
+        return;
+    }
+    quoteResults.value = res.Items;
+}
+
+function onQuoteKeywordKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.isComposing)
+        return;
+    event.preventDefault();
+    searchQuote();
+}
+
+function chooseQuoteItem(item: QuickSearchResultItem) {
+    const type = quoteSearchType.value;
+    selectedQuote.value = {
+        Type: type === 'file'
+            ? ChatQuoteType.File
+            : type === 'material' ? ChatQuoteType.Material : ChatQuoteType.Wiki,
+        TargetId: item.Id,
+        Title: item.Name,
+        TypeText: quoteTypeText(type),
+        Subtitle: `ID:${item.Id}`
+    };
+    quotePanelOpen.value = false;
+    quoteKeyword.value = '';
+    quoteResults.value = [];
+    quoteSearched.value = false;
+    composerEl.value?.focus();
+}
+
+function selectMessageQuote(m: GroupChatMessage) {
+    selectedQuote.value = {
+        Type: ChatQuoteType.GroupMessage,
+        TargetId: m.Id,
+        Title: m.FromMe ? '我' : m.SenderName,
+        TypeText: '群发消息',
+        Preview: messagePreview(m)
+    };
+    quotePanelOpen.value = false;
+    mentionOpen.value = false;
+    composerEl.value?.focus();
+}
+
+function openQuote(q: NonNullable<GroupChatMessage['Quote']>) {
+    if (!q.Available)
+        return;
+    if (q.Type === ChatQuoteType.GroupMessage) {
+        scrollToQuotedMessage(q.TargetId);
+        return;
+    }
+    if (q.Url)
+        window.open(q.Url, '_blank');
+}
+
+function scrollToQuotedMessage(messageId: number) {
+    const el = document.getElementById(`group-message-${messageId}`);
+    if (!el)
+        return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    highlightedMessageId.value = messageId;
+    if (highlightTimer)
+        window.clearTimeout(highlightTimer);
+    highlightTimer = window.setTimeout(() => {
+        highlightedMessageId.value = 0;
+    }, 1800);
 }
 
 async function refreshView() {
@@ -286,6 +583,9 @@ onUnmounted(() => {
     document.body.classList.remove('chatPageOpen');
     if (pollTimer)
         window.clearInterval(pollTimer);
+    if (highlightTimer)
+        window.clearTimeout(highlightTimer);
+    clearImageUrls();
     recoverTitle();
 });
 </script>
@@ -304,7 +604,7 @@ onUnmounted(() => {
             <div class="pageHead">
                 <div>
                     <h1>用户组群发</h1>
-                    <div class="subtitle">向所在用户组的全部成员发送消息，输入 @ 可提及成员</div>
+                    <div class="subtitle">向所在用户组的全部成员发送消息，支持图片文件与内容引用，输入 @ 可提及成员</div>
                 </div>
                 <RouterLink class="userListLink" to="/UserGroup">我的用户组</RouterLink>
             </div>
@@ -362,21 +662,55 @@ onUnmounted(() => {
                     </div>
                     <div
                         v-for="m in messages"
+                        :id="`group-message-${m.Id}`"
                         :key="m.Id"
                         class="messageRow"
-                        :class="{ mine: m.FromMe }"
+                        :class="{ mine: m.FromMe, quotedHighlight: highlightedMessageId === m.Id }"
                     >
                         <div class="messageAvatar" :title="m.SenderName">{{ m.SenderName.slice(0, 1) }}</div>
                         <div class="messageMain">
                             <div class="messageMeta">
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
                                 <span class="messageTime">{{ m.Time }}</span>
+                                <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
                             </div>
-                            <div class="bubble">
-                                <template v-for="(p, i) in messageParts(m)" :key="i">
-                                    <span v-if="p.mention" class="mention">{{ p.text }}</span>
-                                    <span v-else>{{ p.text }}</span>
-                                </template>
+                            <div class="bubble" :class="{ attachmentBubble: !!m.Attachment }">
+                                <button
+                                    v-if="m.Quote"
+                                    class="quoteCard"
+                                    :class="{ deleted: !m.Quote.Available }"
+                                    :disabled="!m.Quote.Available"
+                                    @click="openQuote(m.Quote)"
+                                >
+                                    <span class="quoteType">{{ m.Quote.TypeText }}</span>
+                                    <span class="quoteMain">
+                                        <strong>{{ m.Quote.Title }}</strong>
+                                        <span v-if="m.Quote.Preview" class="quotePreview">{{ m.Quote.Preview }}</span>
+                                        <span v-else-if="m.Quote.Subtitle" class="quotePreview">{{ m.Quote.Subtitle }}</span>
+                                    </span>
+                                </button>
+
+                                <div v-if="isImage(m)" class="imageBody">
+                                    <div v-if="imageIsLoading(m.Id)" class="imageLoading">图片加载中…</div>
+                                    <div v-else-if="imageHasError(m.Id)" class="imageLoading">图片加载失败</div>
+                                    <img v-else :src="imageUrl(m.Id)" :alt="m.Attachment?.DisplayName" @click="downloadAttachment(m)">
+                                    <button class="imageDownload" @click.stop="downloadAttachment(m)">下载原图</button>
+                                </div>
+                                <div v-else-if="isFile(m)" class="fileCard">
+                                    <span class="fileIcon">📄</span>
+                                    <span class="fileMeta">
+                                        <strong>{{ m.Attachment?.DisplayName }}</strong>
+                                        <span>{{ formatSize(m.Attachment?.ByteCount ?? 0) }} · 组内附件</span>
+                                    </span>
+                                    <button class="fileDownload" @click.stop="downloadAttachment(m)">下载</button>
+                                </div>
+
+                                <div v-if="m.Content" class="textBody">
+                                    <template v-for="(p, i) in messageParts(m)" :key="i">
+                                        <span v-if="p.mention" class="mention">{{ p.text }}</span>
+                                        <span v-else>{{ p.text }}</span>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -404,8 +738,59 @@ onUnmounted(() => {
                         </div>
                     </div>
 
+                    <div v-if="quotePanelOpen" class="quotePanel">
+                        <div class="quoteTabs">
+                            <button
+                                v-for="t in quoteSearchTypes"
+                                :key="t"
+                                :class="{ active: quoteSearchType === t }"
+                                @click="selectQuoteSearchType(t)"
+                            >{{ quoteTypeText(t) }}</button>
+                        </div>
+                        <div class="quoteSearchRow">
+                            <input
+                                v-model="quoteKeyword"
+                                :placeholder="`搜索要引用的${quoteTypeText(quoteSearchType)}名称`"
+                                @keydown="onQuoteKeywordKeydown"
+                            >
+                            <button :disabled="quoteSearching" @click="searchQuote">
+                                {{ quoteSearching ? '搜索中…' : '搜索' }}
+                            </button>
+                        </div>
+                        <div v-if="quoteSearchError" class="quoteSearchHint error">{{ quoteSearchError }}</div>
+                        <div v-else-if="quoteSearching" class="quoteSearchHint">正在搜索…</div>
+                        <div v-else-if="quoteSearched && quoteResults.length === 0" class="quoteSearchHint">没有找到可引用的内容</div>
+                        <div v-else-if="!quoteSearched" class="quoteSearchHint">输入名称搜索，或在消息下方点“引用”引用群发消息</div>
+                        <div v-if="quoteResults.length > 0" class="quoteResults">
+                            <button
+                                v-for="item in quoteResults"
+                                :key="item.Id"
+                                class="quoteResult"
+                                @click="chooseQuoteItem(item)"
+                            >
+                                <span class="quoteResultName">{{ item.Name }}</span>
+                                <span class="quoteResultMeta">ID:{{ item.Id }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="selectedQuote" class="selectedQuote">
+                        <span class="selectedQuoteType">{{ selectedQuote.TypeText }}</span>
+                        <span class="selectedQuoteTitle">{{ selectedQuote.Title }}</span>
+                        <span v-if="selectedQuote.Preview" class="selectedQuotePreview">{{ selectedQuote.Preview }}</span>
+                        <span v-else-if="selectedQuote.Subtitle" class="selectedQuotePreview">{{ selectedQuote.Subtitle }}</span>
+                        <button class="clearQuote" title="取消引用" @click="clearSelectedQuote">×</button>
+                    </div>
+
                     <div class="composerTools">
-                        <button class="mentionBtn" :class="{ active: mentionOpen }" @click="toggleMention">@ 提及成员</button>
+                        <div class="toolBtns">
+                            <button class="toolBtn" :class="{ active: mentionOpen }" @click="toggleMention">@ 提及成员</button>
+                            <button class="toolBtn" :class="{ active: quotePanelOpen }" @click="toggleQuotePanel">引用文件 / 素材 / 词条</button>
+                            <button class="toolBtn" :disabled="uploading" @click="chooseFile">
+                                {{ uploading ? '发送中…' : '发送图片 / 文件' }}
+                            </button>
+                            <input ref="fileInputEl" class="hiddenFileInput" type="file" @change="sendAttachment" />
+                        </div>
                         <span class="composerHint">Enter 发送，Shift + Enter 换行</span>
                     </div>
                     <div class="composerRow">
@@ -414,7 +799,7 @@ onUnmounted(() => {
                             v-model="draft"
                             maxlength="512"
                             rows="2"
-                            placeholder="输入群发内容，输入 @ 可提及成员…"
+                            placeholder="输入群发内容，可附带图片文件或引用内容，输入 @ 可提及成员…"
                             @input="onComposerInput"
                             @keydown="onKeydown"
                         ></textarea>
@@ -868,6 +1253,352 @@ textarea:focus {
     text-align: center;
     color: #94a3b8;
     font-size: 12px;
+}
+
+.bubble.attachmentBubble {
+    width: fit-content;
+    max-width: 100%;
+}
+.quotedHighlight .bubble {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .22);
+    transition: box-shadow .2s;
+}
+.quoteCard {
+    display: flex;
+    width: fit-content;
+    min-width: 230px;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 8px;
+    align-items: flex-start;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border: none;
+    border-left: 3px solid #93c5fd;
+    border-radius: 6px;
+    background: #eef4ff;
+    color: #334155;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+.quoteCard.deleted {
+    cursor: default;
+    opacity: .6;
+}
+.quoteType {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(37, 99, 235, .12);
+    color: #2563eb;
+    font-size: 11px;
+}
+.quoteMain {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+.quoteMain strong {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.quotePreview {
+    overflow: hidden;
+    color: #64748b;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.textBody {
+    white-space: pre-wrap;
+}
+.imageBody {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.imageBody img {
+    display: block;
+    max-width: 100%;
+    max-height: 280px;
+    border-radius: 8px;
+    object-fit: contain;
+    cursor: zoom-in;
+}
+.imageLoading {
+    display: flex;
+    width: 210px;
+    height: 110px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: #eef2f7;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.mine .imageLoading {
+    background: #e5f7ec;
+}
+.imageDownload {
+    align-self: flex-start;
+    padding: 2px 0;
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+}
+.fileCard {
+    display: flex;
+    width: fit-content;
+    min-width: 260px;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+}
+.mine .fileCard {
+    background: #e5f7ec;
+}
+.fileIcon {
+    flex: 0 0 auto;
+    font-size: 23px;
+    line-height: 1;
+}
+.fileMeta {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+.fileMeta strong {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fileMeta span {
+    color: #64748b;
+    font-size: 11px;
+}
+.fileDownload {
+    flex: 0 0 auto;
+    padding: 3px 9px;
+    border: 1px solid #bfdbfe;
+    border-radius: 5px;
+    background: #fff;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+}
+.quoteAction {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: .75;
+}
+.quoteAction:hover {
+    color: #2563eb;
+    opacity: 1;
+}
+.selectedQuote {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 7px;
+    padding: 6px 8px;
+    border-left: 3px solid #60a5fa;
+    border-radius: 5px;
+    background: #f1f5ff;
+    font-size: 12px;
+}
+.selectedQuoteType {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #dbeafe;
+    color: #2563eb;
+    font-size: 11px;
+}
+.selectedQuoteTitle {
+    overflow: hidden;
+    max-width: 40%;
+    color: #334155;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.selectedQuotePreview {
+    overflow: hidden;
+    flex: 1;
+    color: #64748b;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.clearQuote {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.clearQuote:hover {
+    background: #e2e8f0;
+}
+.toolBtns {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.toolBtn {
+    padding: 3px 9px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+}
+.toolBtn:hover,
+.toolBtn.active {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+.toolBtn:disabled {
+    cursor: default;
+    opacity: .65;
+}
+.hiddenFileInput {
+    display: none;
+}
+.quotePanel {
+    position: absolute;
+    left: 14px;
+    bottom: calc(100% - 6px);
+    width: min(430px, calc(100% - 28px));
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
+    z-index: 21;
+}
+.quoteTabs {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 8px;
+}
+.quoteTabs button {
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 12px;
+    cursor: pointer;
+}
+.quoteTabs button.active {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+.quoteSearchRow {
+    display: flex;
+    gap: 6px;
+}
+.quoteSearchRow input {
+    min-width: 0;
+    flex: 1;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 13px;
+    outline: none;
+}
+.quoteSearchRow input:focus {
+    border-color: #60a5fa;
+}
+.quoteSearchRow button {
+    flex: 0 0 auto;
+    padding: 0 12px;
+    border: none;
+    border-radius: 5px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+}
+.quoteSearchRow button:disabled {
+    background: #cbd5e1;
+    cursor: default;
+}
+.quoteSearchHint {
+    padding: 9px 2px 3px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.quoteSearchHint.error {
+    color: #b91c1c;
+}
+.quoteResults {
+    display: flex;
+    max-height: 190px;
+    flex-direction: column;
+    margin-top: 6px;
+    overflow-y: auto;
+}
+.quoteResult {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 8px;
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.quoteResult:hover {
+    background: #f8fafc;
+}
+.quoteResultName {
+    overflow: hidden;
+    flex: 1;
+    color: #334155;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.quoteResultMeta {
+    flex: 0 0 auto;
+    color: #94a3b8;
+    font-size: 11px;
 }
 @media (max-width: 720px) {
     .groupChatPage {

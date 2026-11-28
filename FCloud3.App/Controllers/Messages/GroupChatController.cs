@@ -1,4 +1,5 @@
 ﻿using FCloud3.App.Services.Filters;
+using FCloud3.Entities.Messages;
 using FCloud3.Services.Messages;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -31,15 +32,58 @@ namespace FCloud3.App.Controllers.Messages
         public IActionResult Send([FromBody] GroupChatSendRequest req)
         {
             if (!_groupChatService.TrySend(req.GroupId, req.Content,
+                req.QuoteType, req.QuoteTargetId,
                 out GroupChatMessageItem? result, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp(result);
+        }
+
+        [UserTypeRestricted]
+        [UserActiveOperation]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 12)]
+        public IActionResult SendAttachment([FromForm] GroupChatAttachmentSendRequest req)
+        {
+            if (req.File is null)
+                return this.ApiFailedResp("请选择要发送的图片或文件");
+            using var stream = req.File.OpenReadStream();
+            if (!_groupChatService.TrySendAttachment(
+                req.GroupId,
+                req.Content,
+                req.File.FileName,
+                req.File.Length,
+                stream,
+                req.QuoteType,
+                req.QuoteTargetId,
+                out GroupChatMessageItem? result,
+                out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(result);
+        }
+
+        [UserTypeRestricted]
+        public IActionResult Attachment(int messageId)
+        {
+            if (!_groupChatService.TryReadAttachment(messageId,
+                out GroupChatAttachmentReadResult? result, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return File(result!.Stream, result.MimeType, result.DownloadName);
         }
 
         public class GroupChatSendRequest
         {
             public int GroupId { get; set; }
             public string? Content { get; set; }
+            public ChatQuoteType QuoteType { get; set; }
+            public int QuoteTargetId { get; set; }
+        }
+
+        public class GroupChatAttachmentSendRequest
+        {
+            public int GroupId { get; set; }
+            public string? Content { get; set; }
+            public ChatQuoteType QuoteType { get; set; }
+            public int QuoteTargetId { get; set; }
+            public IFormFile? File { get; set; }
         }
     }
 }
