@@ -1,17 +1,49 @@
+﻿using FCloud3.Entities.Files;
 using FCloud3.Entities.Messages;
+using FCloud3.Entities.Wiki;
+using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Wiki;
+using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.Json.Serialization;
 
 namespace FCloud3.Services.Messages
 {
     public class ChatService(
         ChatMessageRepo messageRepo,
+        ChatMessageExtraRepo extraRepo,
         UserRepo userRepo,
+        FileItemRepo fileItemRepo,
+        MaterialRepo materialRepo,
+        WikiItemRepo wikiItemRepo,
+        IStorage storage,
         IOperatingUserIdProvider operatingUserIdProvider)
     {
         public const int MaxContentLength = 512;
         public const int PageSize = 40;
+        public const int MaxImageBytes = 20 * 1024 * 1024;
+        public const int MaxFileBytes = 200 * 1024 * 1024;
+
+        private static readonly HashSet<string> imageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"
+        };
+
+        private static readonly Dictionary<string, string> mimeTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".png"] = "image/png",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".gif"] = "image/gif",
+            [".webp"] = "image/webp",
+            [".bmp"] = "image/bmp",
+            [".pdf"] = "application/pdf",
+            [".txt"] = "text/plain",
+            [".zip"] = "application/zip",
+            [".mp3"] = "audio/mpeg",
+            [".mp4"] = "video/mp4"
+        };
 
         public List<ChatConversationItem> Conversations()
         {
@@ -34,6 +66,8 @@ namespace FCloud3.Services.Messages
                 })
                 .ToList();
 
+            var extras = extraRepo.GetByMessageIds(recentMessages.Select(x => x.Id));
+
             var conversations = recentMessages
                 .GroupBy(x => x.CreatorUserId == currentUserId ? x.ReceiverId : x.CreatorUserId)
                 .Where(x => x.Key > 0)
@@ -46,7 +80,7 @@ namespace FCloud3.Services.Messages
                     return new ChatConversationItem(
                         x.Key,
                         "",
-                        Preview(last.Content),
+                        Preview(last.Content, extras.GetValueOrDefault(last.Id)),
                         last.Created,
                         unread);
                 })
@@ -121,48 +155,40 @@ namespace FCloud3.Services.Messages
                 hasMore = query.Count() > messages.Count;
             }
 
-            var items = messages.Select(x => new ChatMessageItem(
-                x.Id,
-                x.CreatorUserId == currentUserId,
-                x.Content ?? "",
-                x.Created,
-                x.Read)).ToList();
+            var extras = extraRepo.GetByMessageIds(messages.Select(x => x.Id));
+            var items = messages
+                .Select(x => BuildMessageItem(x, currentUserId, extras.GetValueOrDefault(x.Id)))
+                .ToList();
 
             result = new ChatHistoryResult(peerUserId, peer.Name ?? $"用户{peerUserId}", items, hasMore);
             return true;
         }
 
-        public bool TrySend(int receiverId, string? content, out ChatMessageItem? result, out string? errmsg)
+        public bool TrySend(
+            int receiverId,
+            string? content,
+            ChatQuoteType quoteType,
+            int quoteTargetId,
+            out ChatMessageItem? result,
+            out string? errmsg)
         {
             result = null;
             errmsg = null;
             int currentUserId = operatingUserIdProvider.Get();
-            if (receiverId <= 0)
-            {
-                errmsg = "请选择聊天对象";
+            if (!ValidateReceiver(receiverId, currentUserId, out errmsg))
                 return false;
-            }
-            if (receiverId == currentUserId)
-            {
-                errmsg = "不能和自己私聊";
-                return false;
-            }
-            var receiver = userRepo.GetById(receiverId);
-            if (receiver is null)
-            {
-                errmsg = "找不到该用户，或该账户已注销";
-                return false;
-            }
 
             string text = content?.Trim() ?? "";
-            if (text.Length == 0)
-            {
-                errmsg = "不能发送空消息";
-                return false;
-            }
             if (text.Length > MaxContentLength)
             {
                 errmsg = $"单条消息不能超过{MaxContentLength}个字";
+                return false;
+            }
+            if (!ValidateQuote(quoteType, quoteTargetId, currentUserId, receiverId, out errmsg))
+                return false;
+            if (text.Length == 0 && quoteType == ChatQuoteType.None)
+            {
+                errmsg = "不能发送空消息";
                 return false;
             }
 
@@ -174,7 +200,135 @@ namespace FCloud3.Services.Messages
                 Read = false
             };
             int id = messageRepo.Add(message);
-            result = new ChatMessageItem(id, true, text, message.Created, false);
+            ChatMessageExtra? extra = null;
+            if (quoteType != ChatQuoteType.None)
+            {
+                extra = new ChatMessageExtra
+                {
+                    MessageId = id,
+                    AttachmentType = ChatAttachmentType.None,
+                    QuoteType = quoteType,
+                    QuoteTargetId = quoteTargetId
+                };
+                extraRepo.Add(extra);
+            }
+            result = BuildMessageItem(message, currentUserId, extra);
+            return true;
+        }
+
+        public bool TrySendAttachment(
+            int receiverId,
+            string? content,
+            string? displayName,
+            long byteCount,
+            Stream stream,
+            ChatQuoteType quoteType,
+            int quoteTargetId,
+            out ChatMessageItem? result,
+            out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (!ValidateReceiver(receiverId, currentUserId, out errmsg))
+                return false;
+
+            string text = content?.Trim() ?? "";
+            if (text.Length > MaxContentLength)
+            {
+                errmsg = $"单条消息不能超过{MaxContentLength}个字";
+                return false;
+            }
+            if (!ValidateQuote(quoteType, quoteTargetId, currentUserId, receiverId, out errmsg))
+                return false;
+
+            string safeName = SafeFileName(displayName);
+            string extension = Path.GetExtension(safeName);
+            if (string.IsNullOrWhiteSpace(extension))
+            {
+                errmsg = "请勿上传没有扩展名的文件";
+                return false;
+            }
+            bool isImage = imageExtensions.Contains(extension);
+            int limit = isImage ? MaxImageBytes : MaxFileBytes;
+            if (byteCount <= 0)
+            {
+                errmsg = "文件为空，无法发送";
+                return false;
+            }
+            if (byteCount > limit || byteCount > int.MaxValue)
+            {
+                errmsg = isImage
+                    ? $"图片不能超过{MaxImageBytes / 1024 / 1024}MB"
+                    : $"文件不能超过{MaxFileBytes / 1024 / 1024}MB";
+                return false;
+            }
+
+            string storePathName = $"chat/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
+            if (!storage.Save(stream, storePathName, out errmsg))
+                return false;
+
+            var message = new Message
+            {
+                ReceiverId = receiverId,
+                Content = text,
+                ContentType = isImage ? MessageContentType.Image : MessageContentType.File,
+                Read = false
+            };
+            int id = messageRepo.Add(message);
+            var extra = new ChatMessageExtra
+            {
+                MessageId = id,
+                AttachmentType = isImage ? ChatAttachmentType.Image : ChatAttachmentType.File,
+                StorePathName = storePathName,
+                DisplayName = safeName,
+                ByteCount = (int)byteCount,
+                MimeType = MimeTypeOf(extension),
+                QuoteType = quoteType,
+                QuoteTargetId = quoteTargetId
+            };
+            try
+            {
+                extraRepo.Add(extra);
+            }
+            catch
+            {
+                storage.Delete(storePathName, out _);
+                throw;
+            }
+            result = BuildMessageItem(message, currentUserId, extra);
+            return true;
+        }
+
+        public bool TryReadAttachment(int messageId, out ChatAttachmentReadResult? result, out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            var message = messageRepo.GetById(messageId);
+            if (message is null
+                || (message.CreatorUserId != currentUserId && message.ReceiverId != currentUserId))
+            {
+                errmsg = "找不到该附件，或无权下载";
+                return false;
+            }
+            var extra = extraRepo.GetByMessageId(messageId);
+            if (extra is null || extra.AttachmentType == ChatAttachmentType.None
+                || string.IsNullOrWhiteSpace(extra.StorePathName))
+            {
+                errmsg = "这条消息没有附件";
+                return false;
+            }
+            var stream = storage.Read(extra.StorePathName);
+            if (stream is null)
+            {
+                errmsg = "文件已丢失";
+                return false;
+            }
+            result = new ChatAttachmentReadResult(
+                stream,
+                extra.DisplayName ?? "附件",
+                extra.MimeType ?? "application/octet-stream");
             return true;
         }
 
@@ -198,13 +352,228 @@ namespace FCloud3.Services.Messages
         public int UnreadCount()
             => messageRepo.UnreadForCurrentUser.Count();
 
-        private static string Preview(string? content)
+        private bool ValidateReceiver(int receiverId, int currentUserId, out string? errmsg)
+        {
+            errmsg = null;
+            if (receiverId <= 0)
+            {
+                errmsg = "请选择聊天对象";
+                return false;
+            }
+            if (receiverId == currentUserId)
+            {
+                errmsg = "不能和自己私聊";
+                return false;
+            }
+            if (userRepo.GetById(receiverId) is null)
+            {
+                errmsg = "找不到该用户，或该账户已注销";
+                return false;
+            }
+            return true;
+        }
+
+        private bool ValidateQuote(
+            ChatQuoteType quoteType,
+            int quoteTargetId,
+            int currentUserId,
+            int peerUserId,
+            out string? errmsg)
+        {
+            errmsg = null;
+            if (quoteType == ChatQuoteType.None)
+            {
+                if (quoteTargetId != 0)
+                {
+                    errmsg = "引用参数不正确";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteTargetId <= 0)
+            {
+                errmsg = "请选择要引用的内容";
+                return false;
+            }
+            if (quoteType == ChatQuoteType.File)
+            {
+                if (fileItemRepo.GetById(quoteTargetId) is null)
+                {
+                    errmsg = "找不到要引用的文件";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteType == ChatQuoteType.Material)
+            {
+                if (materialRepo.GetById(quoteTargetId) is null)
+                {
+                    errmsg = "找不到要引用的素材";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteType == ChatQuoteType.Wiki)
+            {
+                if (wikiItemRepo.GetById(quoteTargetId) is null)
+                {
+                    errmsg = "找不到要引用的词条";
+                    return false;
+                }
+                return true;
+            }
+            if (quoteType == ChatQuoteType.ChatMessage)
+            {
+                var target = messageRepo.GetById(quoteTargetId);
+                bool inConversation = target is not null
+                    && ((target.CreatorUserId == currentUserId && target.ReceiverId == peerUserId)
+                        || (target.CreatorUserId == peerUserId && target.ReceiverId == currentUserId));
+                if (!inConversation)
+                {
+                    errmsg = "只能引用当前会话中的消息";
+                    return false;
+                }
+                return true;
+            }
+            errmsg = "不支持的引用类型";
+            return false;
+        }
+
+        private ChatMessageItem BuildMessageItem(Message message, int currentUserId, ChatMessageExtra? extra)
+        {
+            ChatAttachmentView? attachment = null;
+            if (extra is not null && extra.AttachmentType != ChatAttachmentType.None)
+            {
+                attachment = new ChatAttachmentView(
+                    extra.AttachmentType,
+                    extra.DisplayName ?? "附件",
+                    extra.ByteCount,
+                    extra.MimeType ?? "application/octet-stream");
+            }
+            ChatQuoteView? quote = null;
+            if (extra is not null && extra.QuoteType != ChatQuoteType.None)
+                quote = BuildQuoteView(extra.QuoteType, extra.QuoteTargetId, currentUserId);
+
+            return new ChatMessageItem(
+                message.Id,
+                message.CreatorUserId == currentUserId,
+                message.Content ?? "",
+                message.Created,
+                message.Read)
+            {
+                Attachment = attachment,
+                Quote = quote
+            };
+        }
+
+        private ChatQuoteView BuildQuoteView(ChatQuoteType type, int targetId, int currentUserId)
+        {
+            string typeText = type switch
+            {
+                ChatQuoteType.File => "文件",
+                ChatQuoteType.Material => "素材",
+                ChatQuoteType.Wiki => "词条",
+                ChatQuoteType.ChatMessage => "聊天消息",
+                _ => "引用"
+            };
+
+            if (type == ChatQuoteType.File)
+            {
+                FileItem? file = fileItemRepo.GetById(targetId);
+                if (file is null)
+                    return ChatQuoteView.Deleted(type, typeText, targetId);
+                return new ChatQuoteView(type, typeText, targetId, file.DisplayName ?? "未命名文件")
+                {
+                    Subtitle = FormatSize(file.ByteCount),
+                    Url = $"/viewFileItem/{file.Id}"
+                };
+            }
+            if (type == ChatQuoteType.Material)
+            {
+                Material? material = materialRepo.GetById(targetId);
+                if (material is null)
+                    return ChatQuoteView.Deleted(type, typeText, targetId);
+                return new ChatQuoteView(type, typeText, targetId, material.Name ?? "未命名素材")
+                {
+                    Subtitle = material.Desc,
+                    Url = "/materials"
+                };
+            }
+            if (type == ChatQuoteType.Wiki)
+            {
+                WikiItem? wiki = wikiItemRepo.GetById(targetId);
+                if (wiki is null)
+                    return ChatQuoteView.Deleted(type, typeText, targetId);
+                string? pathName = wiki.UrlPathName;
+                return new ChatQuoteView(type, typeText, targetId, wiki.Title ?? "未命名词条")
+                {
+                    Subtitle = pathName is null ? null : $"/w/{pathName}",
+                    Url = pathName is null ? null : $"/w/{pathName}"
+                };
+            }
+            if (type == ChatQuoteType.ChatMessage)
+            {
+                Message? target = messageRepo.GetById(targetId);
+                if (target is null)
+                    return ChatQuoteView.Deleted(type, typeText, targetId);
+                var targetExtra = extraRepo.GetByMessageId(targetId);
+                return new ChatQuoteView(
+                    type,
+                    typeText,
+                    targetId,
+                    target.CreatorUserId == currentUserId ? "我" : "对方")
+                {
+                    Subtitle = target.Created.ToString("yyyy-MM-dd HH:mm"),
+                    Preview = Preview(target.Content, targetExtra)
+                };
+            }
+            return ChatQuoteView.Deleted(type, typeText, targetId);
+        }
+
+        private static string Preview(string? content, ChatMessageExtra? extra)
         {
             string text = (content ?? "")
                 .Replace("\r", " ")
                 .Replace("\n", " ")
                 .Trim();
-            return text.Length > 60 ? text[..60] + "..." : text;
+            if (text.Length > 0)
+                return text.Length > 60 ? text[..60] + "..." : text;
+            if (extra?.AttachmentType == ChatAttachmentType.Image)
+                return "[图片]";
+            if (extra?.AttachmentType == ChatAttachmentType.File)
+                return $"[文件] {extra.DisplayName}";
+            if (extra is not null && extra.QuoteType != ChatQuoteType.None)
+                return "[引用]";
+            return "暂无消息";
+        }
+
+        private static string SafeFileName(string? displayName)
+        {
+            string name = Path.GetFileName((displayName ?? "").Trim());
+            if (string.IsNullOrWhiteSpace(name))
+                return "附件";
+            const int maxNameLength = ChatMessageExtra.displayNameMaxLength;
+            if (name.Length <= maxNameLength)
+                return name;
+            string extension = Path.GetExtension(name);
+            int keep = Math.Max(1, maxNameLength - extension.Length);
+            return name[..keep] + extension;
+        }
+
+        private static string MimeTypeOf(string extension)
+        {
+            return mimeTypes.TryGetValue(extension, out string? mime)
+                ? mime
+                : "application/octet-stream";
+        }
+
+        private static string FormatSize(int bytes)
+        {
+            if (bytes < 1024)
+                return $"{bytes} B";
+            if (bytes < 1024 * 1024)
+                return $"{bytes / 1024.0:0.#} KB";
+            return $"{bytes / 1024.0 / 1024.0:0.#} MB";
         }
 
         public class ChatConversationItem(
@@ -247,6 +616,51 @@ namespace FCloud3.Services.Messages
             public string Content { get; set; } = content;
             public string Time { get; set; } = timeValue.ToString("yyyy-MM-dd HH:mm");
             public bool Read { get; set; } = read;
+            public ChatAttachmentView? Attachment { get; set; }
+            public ChatQuoteView? Quote { get; set; }
+        }
+
+        public class ChatAttachmentView(
+            ChatAttachmentType type,
+            string displayName,
+            int byteCount,
+            string mimeType)
+        {
+            public ChatAttachmentType Type { get; set; } = type;
+            public string DisplayName { get; set; } = displayName;
+            public int ByteCount { get; set; } = byteCount;
+            public string MimeType { get; set; } = mimeType;
+        }
+
+        public class ChatQuoteView(
+            ChatQuoteType type,
+            string typeText,
+            int targetId,
+            string title)
+        {
+            public ChatQuoteType Type { get; set; } = type;
+            public string TypeText { get; set; } = typeText;
+            public int TargetId { get; set; } = targetId;
+            public string Title { get; set; } = title;
+            public string? Subtitle { get; set; }
+            public string? Url { get; set; }
+            public string? Preview { get; set; }
+            public bool Available { get; set; } = true;
+
+            public static ChatQuoteView Deleted(ChatQuoteType type, string typeText, int targetId)
+            {
+                return new ChatQuoteView(type, typeText, targetId, "引用内容已删除")
+                {
+                    Available = false
+                };
+            }
+        }
+
+        public class ChatAttachmentReadResult(Stream stream, string downloadName, string mimeType)
+        {
+            public Stream Stream { get; set; } = stream;
+            public string DownloadName { get; set; } = downloadName;
+            public string MimeType { get; set; } = mimeType;
         }
     }
 }

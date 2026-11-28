@@ -22,6 +22,8 @@ namespace FCloud3.Entities.Messages
     }
     public enum MessageContentType:byte
     {
-        Text = 0
+        Text = 0,
+        Image = 1,
+        File = 2
     }
 }

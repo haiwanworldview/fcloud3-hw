@@ -1,17 +1,36 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import jsfd from 'js-file-download';
 import { injectApi } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
-import { ChatConversation, ChatMessage } from '@/models/messages/chat';
+import {
+    ChatAttachmentType,
+    ChatConversation,
+    ChatMessage,
+    ChatQuoteType
+} from '@/models/messages/chat';
+import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
 
 const api = injectApi();
 const route = useRoute();
 const router = useRouter();
 const idenStore = useIdentityInfoStore();
 const { jumpToLogin } = useIdentityRoutesJump();
+
+interface SelectedQuote {
+    Type: number
+    TargetId: number
+    Title: string
+    TypeText: string
+    Subtitle?: string
+    Preview?: string
+}
+
+type QuoteSearchType = 'file' | 'material' | 'wiki';
+const quoteSearchTypes: QuoteSearchType[] = ['file', 'material', 'wiki'];
 
 const conversations = ref<ChatConversation[]>([]);
 const activeUserId = ref(0);
@@ -23,6 +42,7 @@ const historyLoaded = ref(false);
 const loadingHistory = ref(false);
 const loadingOlder = ref(false);
 const sending = ref(false);
+const uploading = ref(false);
 const draft = ref('');
 const startId = ref('');
 const starting = ref(false);
@@ -30,14 +50,31 @@ const errorText = ref('');
 const authChecked = ref(false);
 const messagesEl = ref<HTMLElement>();
 const composerEl = ref<HTMLTextAreaElement>();
+const fileInputEl = ref<HTMLInputElement>();
+
+const selectedQuote = ref<SelectedQuote | null>(null);
+const quotePanelOpen = ref(false);
+const quoteSearchType = ref<QuoteSearchType>('file');
+const quoteKeyword = ref('');
+const quoteResults = ref<QuickSearchResultItem[]>([]);
+const quoteSearching = ref(false);
+const quoteSearched = ref(false);
+const quoteSearchError = ref('');
+
+const imageUrls = ref<Record<number, string>>({});
+const imageLoading = ref<Record<number, boolean>>({});
+const imageErrors = ref<Record<number, boolean>>({});
+const highlightedMessageId = ref(0);
 
 const loggedIn = computed(() => idenStore.iden.Id > 0);
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
 const canSend = computed(() =>
-    !sending.value && activeUserId.value > 0 && draft.value.trim().length > 0 && draft.value.length <= 512);
+    !sending.value && activeUserId.value > 0 && draft.value.length <= 512
+    && (draft.value.trim().length > 0 || selectedQuote.value !== null));
 
 let conversationTimer: number | undefined;
 let activeTimer: number | undefined;
+let highlightTimer: number | undefined;
 let loadToken = 0;
 
 function parseUserId(raw: unknown): number {
@@ -72,6 +109,89 @@ async function scrollToBottom(force = false) {
     messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
 }
 
+function formatSize(bytes: number): string {
+    if (!bytes || bytes < 0)
+        return '0 B';
+    if (bytes < 1024)
+        return `${bytes} B`;
+    if (bytes < 1024 * 1024)
+        return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function attachmentLabel(m: ChatMessage): string {
+    if (!m.Attachment)
+        return '';
+    if (m.Attachment.Type === ChatAttachmentType.Image)
+        return '[图片]';
+    return `[文件] ${m.Attachment.DisplayName}`;
+}
+
+function messagePreview(m: ChatMessage): string {
+    const text = (m.Content || '').replace(/\s+/g, ' ').trim();
+    if (text)
+        return text.length > 60 ? text.slice(0, 60) + '...' : text;
+    const attachment = attachmentLabel(m);
+    if (attachment)
+        return attachment;
+    if (m.Quote)
+        return '[引用]';
+    return '暂无消息';
+}
+
+function isImage(m: ChatMessage): boolean {
+    return m.Attachment?.Type === ChatAttachmentType.Image;
+}
+
+function isFile(m: ChatMessage): boolean {
+    return m.Attachment?.Type === ChatAttachmentType.File;
+}
+
+function imageUrl(messageId: number): string {
+    return imageUrls.value[messageId] || '';
+}
+
+function imageIsLoading(messageId: number): boolean {
+    return !!imageLoading.value[messageId];
+}
+
+function clearImageUrls() {
+    for (const url of Object.values(imageUrls.value)) {
+        URL.revokeObjectURL(url);
+    }
+    imageUrls.value = {};
+    imageLoading.value = {};
+    imageErrors.value = {};
+}
+
+async function loadAttachmentImage(m: ChatMessage) {
+    if (!isImage(m) || imageUrls.value[m.Id] || imageLoading.value[m.Id] || imageErrors.value[m.Id])
+        return;
+    imageLoading.value[m.Id] = true;
+    const blob = await api.messages.chat.downloadAttachment(m.Id);
+    imageLoading.value[m.Id] = false;
+    if (blob) {
+        imageUrls.value[m.Id] = URL.createObjectURL(blob);
+    } else {
+        imageErrors.value[m.Id] = true;
+    }
+}
+
+function queueImageLoads(list: ChatMessage[]) {
+    for (const m of list) {
+        if (isImage(m))
+            void loadAttachmentImage(m);
+    }
+}
+
+async function downloadAttachment(m: ChatMessage) {
+    if (!m.Attachment)
+        return;
+    const blob = await api.messages.chat.downloadAttachment(m.Id);
+    if (blob)
+        jsfd(blob, m.Attachment.DisplayName);
+}
+
 async function loadConversations() {
     if (!loggedIn.value)
         return;
@@ -95,6 +215,7 @@ async function loadConversation(userId: number, token: number) {
     loadingHistory.value = true;
     historyLoaded.value = false;
     errorText.value = '';
+    clearImageUrls();
     const res = await api.messages.chat.messages(userId, 0, 0);
     if (token !== loadToken)
         return;
@@ -110,6 +231,7 @@ async function loadConversation(userId: number, token: number) {
     messages.value = res.Items;
     hasMore.value = res.HasMore;
     historyLoaded.value = true;
+    queueImageLoads(res.Items);
     await markActiveRead();
     await scrollToBottom(true);
 }
@@ -117,6 +239,8 @@ async function loadConversation(userId: number, token: number) {
 async function openConversation(userId: number) {
     if (userId <= 0)
         return;
+    clearSelectedQuote();
+    quotePanelOpen.value = false;
     activeUserId.value = userId;
     const token = ++loadToken;
     await loadConversation(userId, token);
@@ -136,6 +260,8 @@ async function syncFromRoute() {
         hasMore.value = false;
         historyLoaded.value = false;
         errorText.value = '';
+        clearImageUrls();
+        clearSelectedQuote();
         return;
     }
     if (target === activeUserId.value && historyLoaded.value)
@@ -217,6 +343,7 @@ async function refreshActive() {
         return;
     messages.value.push(...incoming);
     activeUserName.value = res.UserName;
+    queueImageLoads(incoming);
     await markActiveRead();
     await scrollToBottom(wasNearBottom);
 }
@@ -237,9 +364,28 @@ async function loadOlder() {
         return;
     messages.value.unshift(...res.Items);
     hasMore.value = res.HasMore;
+    queueImageLoads(res.Items);
     await nextTick();
     if (messagesEl.value)
         messagesEl.value.scrollTop = messagesEl.value.scrollHeight - oldHeight + oldTop;
+}
+
+function updateConversationAfterSend(targetId: number, res: ChatMessage) {
+    const preview = messagePreview(res);
+    const conv = conversations.value.find(x => x.UserId === targetId);
+    if (conv) {
+        conv.LastContent = preview;
+        conv.LastTime = res.Time;
+        conversations.value = [conv, ...conversations.value.filter(x => x.UserId !== targetId)];
+    } else {
+        conversations.value.unshift({
+            UserId: targetId,
+            UserName: activeUserName.value,
+            LastContent: preview,
+            LastTime: res.Time,
+            UnreadCount: 0
+        });
+    }
 }
 
 async function sendMessage() {
@@ -247,29 +393,58 @@ async function sendMessage() {
         return;
     const content = draft.value.trim();
     const targetId = activeUserId.value;
+    const quote = selectedQuote.value;
     sending.value = true;
-    const res = await api.messages.chat.send(targetId, content);
+    const res = await api.messages.chat.send(
+        targetId,
+        content,
+        quote?.Type ?? ChatQuoteType.None,
+        quote?.TargetId ?? 0
+    );
     sending.value = false;
     if (!res)
         return;
     draft.value = '';
+    selectedQuote.value = null;
+    quotePanelOpen.value = false;
     messages.value.push(res);
-    const conv = conversations.value.find(x => x.UserId === targetId);
-    if (conv) {
-        conv.LastContent = content.length > 60 ? content.slice(0, 60) + '...' : content;
-        conv.LastTime = res.Time;
-        conversations.value = [conv, ...conversations.value.filter(x => x.UserId !== targetId)];
-    } else {
-        conversations.value.unshift({
-            UserId: targetId,
-            UserName: activeUserName.value,
-            LastContent: content.length > 60 ? content.slice(0, 60) + '...' : content,
-            LastTime: res.Time,
-            UnreadCount: 0
-        });
-    }
+    updateConversationAfterSend(targetId, res);
     await scrollToBottom(true);
     composerEl.value?.focus();
+}
+
+function chooseFile() {
+    fileInputEl.value?.click();
+}
+
+async function sendAttachment(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file)
+        return;
+    if (activeUserId.value <= 0)
+        return;
+    const targetId = activeUserId.value;
+    const quote = selectedQuote.value;
+    uploading.value = true;
+    const res = await api.messages.chat.sendAttachment(
+        targetId,
+        file,
+        draft.value.trim(),
+        quote?.Type ?? ChatQuoteType.None,
+        quote?.TargetId ?? 0
+    );
+    uploading.value = false;
+    if (!res)
+        return;
+    draft.value = '';
+    selectedQuote.value = null;
+    quotePanelOpen.value = false;
+    messages.value.push(res);
+    queueImageLoads([res]);
+    updateConversationAfterSend(targetId, res);
+    await scrollToBottom(true);
 }
 
 function onComposerKeydown(event: KeyboardEvent) {
@@ -277,6 +452,120 @@ function onComposerKeydown(event: KeyboardEvent) {
         return;
     event.preventDefault();
     sendMessage();
+}
+
+function quoteTypeText(type: QuoteSearchType): string {
+    if (type === 'file')
+        return '文件';
+    if (type === 'material')
+        return '素材';
+    return '词条';
+}
+
+function selectQuoteSearchType(type: QuoteSearchType) {
+    quoteSearchType.value = type;
+    quoteResults.value = [];
+    quoteSearched.value = false;
+    quoteSearchError.value = '';
+}
+
+function toggleQuotePanel() {
+    quotePanelOpen.value = !quotePanelOpen.value;
+    if (quotePanelOpen.value)
+        quoteSearchError.value = '';
+}
+
+function clearSelectedQuote() {
+    selectedQuote.value = null;
+}
+
+async function searchQuote() {
+    const keyword = quoteKeyword.value.trim();
+    if (!keyword) {
+        quoteSearchError.value = '请输入名称后再搜索';
+        quoteResults.value = [];
+        quoteSearched.value = false;
+        return;
+    }
+    quoteSearchError.value = '';
+    quoteSearching.value = true;
+    quoteSearched.value = false;
+    let res;
+    if (quoteSearchType.value === 'file')
+        res = await api.etc.quickSearch.fileItem(keyword);
+    else if (quoteSearchType.value === 'material')
+        res = await api.etc.quickSearch.material(keyword);
+    else
+        res = await api.etc.quickSearch.wikiItem(keyword, 0);
+    quoteSearching.value = false;
+    quoteSearched.value = true;
+    if (!res) {
+        quoteSearchError.value = '搜索失败，请稍后再试';
+        quoteResults.value = [];
+        return;
+    }
+    quoteResults.value = res.Items;
+}
+
+function onQuoteKeywordKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.isComposing)
+        return;
+    event.preventDefault();
+    searchQuote();
+}
+
+function chooseQuoteItem(item: QuickSearchResultItem) {
+    const type = quoteSearchType.value;
+    selectedQuote.value = {
+        Type: type === 'file'
+            ? ChatQuoteType.File
+            : type === 'material' ? ChatQuoteType.Material : ChatQuoteType.Wiki,
+        TargetId: item.Id,
+        Title: item.Name,
+        TypeText: quoteTypeText(type),
+        Subtitle: `ID:${item.Id}`
+    };
+    quotePanelOpen.value = false;
+    quoteKeyword.value = '';
+    quoteResults.value = [];
+    quoteSearched.value = false;
+    composerEl.value?.focus();
+}
+
+function selectMessageQuote(m: ChatMessage) {
+    selectedQuote.value = {
+        Type: ChatQuoteType.ChatMessage,
+        TargetId: m.Id,
+        Title: m.FromMe ? '我' : '对方',
+        TypeText: '聊天消息',
+        Preview: messagePreview(m)
+    };
+    quotePanelOpen.value = false;
+    composerEl.value?.focus();
+}
+
+function openQuote(q: NonNullable<ChatMessage['Quote']>) {
+    if (!q.Available)
+        return;
+    if (q.Type === ChatQuoteType.ChatMessage) {
+        scrollToQuotedMessage(q.TargetId);
+        return;
+    }
+    if (q.Url)
+        window.open(q.Url, '_blank');
+}
+
+function scrollToQuotedMessage(messageId: number) {
+    const el = document.getElementById(`chat-message-${messageId}`);
+    if (!el)
+        return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    highlightedMessageId.value = messageId;
+    if (highlightTimer)
+        window.clearTimeout(highlightTimer);
+    highlightTimer = window.setTimeout(() => {
+        highlightedMessageId.value = 0;
+    }, 1600);
 }
 
 watch(
@@ -309,6 +598,9 @@ onUnmounted(() => {
         window.clearInterval(conversationTimer);
     if (activeTimer)
         window.clearInterval(activeTimer);
+    if (highlightTimer)
+        window.clearTimeout(highlightTimer);
+    clearImageUrls();
     recoverTitle();
 });
 </script>
@@ -389,15 +681,120 @@ onUnmounted(() => {
                         </div>
                         <template v-for="(m, index) in messages" :key="m.Id">
                             <div v-if="newDay(index)" class="dayLabel">{{ m.Time.slice(0, 10) }}</div>
-                            <div class="messageRow" :class="{ fromMe: m.FromMe }">
-                                <div class="messageBubble">{{ m.Content }}</div>
-                                <div class="messageTime">{{ m.Time.slice(11, 16) }}</div>
+                            <div
+                                :id="`chat-message-${m.Id}`"
+                                class="messageRow"
+                                :class="{ fromMe: m.FromMe, highlighted: highlightedMessageId === m.Id }">
+                                <div class="messageBubble" :class="{ attachmentBubble: !!m.Attachment }">
+                                    <button
+                                        v-if="m.Quote"
+                                        class="quoteCard"
+                                        :class="{ deleted: !m.Quote.Available }"
+                                        @click.stop="openQuote(m.Quote)">
+                                        <span class="quoteType">{{ m.Quote.TypeText }}</span>
+                                        <span class="quoteMain">
+                                            <strong>{{ m.Quote.Title }}</strong>
+                                            <span v-if="m.Quote.Preview" class="quotePreview">{{ m.Quote.Preview }}</span>
+                                            <span v-else-if="m.Quote.Subtitle" class="quotePreview">{{ m.Quote.Subtitle }}</span>
+                                        </span>
+                                    </button>
+
+                                    <div v-if="isImage(m)" class="imageBody">
+                                        <div v-if="imageIsLoading(m.Id) && !imageUrl(m.Id)" class="imageLoading">
+                                            图片加载中...
+                                        </div>
+                                        <img
+                                            v-else-if="imageUrl(m.Id)"
+                                            :src="imageUrl(m.Id)"
+                                            :alt="m.Attachment?.DisplayName || '图片'"
+                                            title="点击下载原图"
+                                            @click.stop="downloadAttachment(m)" />
+                                        <div v-else class="imageLoading">图片加载失败</div>
+                                        <button class="imageDownload" @click.stop="downloadAttachment(m)">
+                                            下载原图 {{ m.Attachment ? formatSize(m.Attachment.ByteCount) : '' }}
+                                        </button>
+                                    </div>
+
+                                    <div v-else-if="isFile(m)" class="fileCard">
+                                        <span class="fileIcon">📄</span>
+                                        <span class="fileMeta">
+                                            <strong>{{ m.Attachment?.DisplayName }}</strong>
+                                            <span>{{ m.Attachment ? formatSize(m.Attachment.ByteCount) : '' }} · 私聊附件</span>
+                                        </span>
+                                        <button class="fileDownload" @click.stop="downloadAttachment(m)">下载</button>
+                                    </div>
+
+                                    <div v-if="m.Content" class="textBody">{{ m.Content }}</div>
+                                </div>
+                                <div class="messageFooter">
+                                    <span class="messageTime">{{ m.Time.slice(11, 16) }}</span>
+                                    <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
+                                </div>
                             </div>
                         </template>
                     </template>
                 </div>
 
                 <footer class="composer">
+                    <div v-if="selectedQuote" class="selectedQuote">
+                        <span class="selectedQuoteType">{{ selectedQuote.TypeText }}</span>
+                        <span class="selectedQuoteTitle">{{ selectedQuote.Title }}</span>
+                        <span v-if="selectedQuote.Preview" class="selectedQuotePreview">{{ selectedQuote.Preview }}</span>
+                        <span v-else-if="selectedQuote.Subtitle" class="selectedQuotePreview">{{ selectedQuote.Subtitle }}</span>
+                        <button class="clearQuote" title="取消引用" @click="clearSelectedQuote">×</button>
+                    </div>
+
+                    <div class="composerTools">
+                        <button
+                            class="toolBtn"
+                            :class="{ active: quotePanelOpen }"
+                            @click="toggleQuotePanel">
+                            引用文件 / 素材 / 词条
+                        </button>
+                        <button class="toolBtn" :disabled="uploading" @click="chooseFile">
+                            {{ uploading ? '上传中...' : '发送图片 / 文件' }}
+                        </button>
+                        <input ref="fileInputEl" class="hiddenFileInput" type="file" @change="sendAttachment" />
+                        <span class="toolHint">图片 20MB、其他文件 200MB 以内</span>
+                    </div>
+
+                    <div v-if="quotePanelOpen" class="quotePanel">
+                        <div class="quoteTabs">
+                            <button
+                                v-for="t in quoteSearchTypes"
+                                :key="t"
+                                :class="{ active: quoteSearchType === t }"
+                                @click="selectQuoteSearchType(t)">
+                                {{ quoteTypeText(t) }}
+                            </button>
+                        </div>
+                        <div class="quoteSearchRow">
+                            <input
+                                v-model="quoteKeyword"
+                                type="text"
+                                :placeholder="`搜索${quoteTypeText(quoteSearchType)}名称`"
+                                @keydown="onQuoteKeywordKeydown" />
+                            <button :disabled="quoteSearching" @click="searchQuote">
+                                {{ quoteSearching ? '搜索中' : '搜索' }}
+                            </button>
+                        </div>
+                        <div v-if="quoteSearchError" class="quoteSearchHint error">{{ quoteSearchError }}</div>
+                        <div v-else-if="quoteSearching" class="quoteSearchHint">正在搜索...</div>
+                        <div v-else-if="quoteSearched && quoteResults.length === 0" class="quoteSearchHint">
+                            没有找到匹配的{{ quoteTypeText(quoteSearchType) }}
+                        </div>
+                        <div v-else-if="quoteResults.length > 0" class="quoteResults">
+                            <button
+                                v-for="r in quoteResults"
+                                :key="r.Id"
+                                class="quoteResult"
+                                @click="chooseQuoteItem(r)">
+                                <span class="quoteResultName">{{ r.Name }}</span>
+                                <span class="quoteResultMeta">{{ quoteTypeText(quoteSearchType) }} · ID:{{ r.Id }}</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <textarea
                         ref="composerEl"
                         v-model="draft"
@@ -406,7 +803,7 @@ onUnmounted(() => {
                         @keydown="onComposerKeydown"></textarea>
                     <div class="composerBar">
                         <span class="counter" :class="{ over: draft.length > 512 }">{{ draft.length }}/512</span>
-                        <button class="sendBtn" :disabled="!canSend" @click="sendMessage">
+                        <button class="sendBtn" :disabled="!canSend || uploading" @click="sendMessage">
                             {{ sending ? '发送中...' : '发送' }}
                         </button>
                     </div>
@@ -706,12 +1103,19 @@ h1 {
     align-items: flex-start;
     flex-direction: column;
     margin-bottom: 12px;
+    border-radius: 10px;
+    transition: background .25s ease, box-shadow .25s ease;
 }
 .messageRow.fromMe {
     align-items: flex-end;
 }
+.messageRow.highlighted {
+    background: rgba(250, 204, 21, .22);
+    box-shadow: 0 0 0 5px rgba(250, 204, 21, .22);
+}
 .messageBubble {
-    max-width: min(72%, 620px);
+    width: fit-content;
+    max-width: min(74%, 640px);
     padding: 9px 13px;
     border-radius: 4px 12px 12px 12px;
     background: #fff;
@@ -727,18 +1131,395 @@ h1 {
     background: #2563eb;
     color: #fff;
 }
-.messageTime {
+.messageBubble.attachmentBubble {
+    width: fit-content;
+}
+.quoteCard {
+    display: flex;
+    width: fit-content;
+    min-width: 220px;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 8px;
+    align-items: flex-start;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border: none;
+    border-left: 3px solid #93c5fd;
+    border-radius: 6px;
+    background: #eef4ff;
+    color: #334155;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+.messageRow.fromMe .quoteCard {
+    border-left-color: rgba(255, 255, 255, .65);
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+}
+.quoteCard.deleted {
+    cursor: default;
+    opacity: .6;
+}
+.quoteType {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(37, 99, 235, .12);
+    color: #2563eb;
+    font-size: 11px;
+}
+.messageRow.fromMe .quoteType {
+    background: rgba(255, 255, 255, .25);
+    color: #fff;
+}
+.quoteMain {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+.quoteMain strong {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.quotePreview {
+    overflow: hidden;
+    color: #64748b;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.messageRow.fromMe .quotePreview {
+    color: rgba(255, 255, 255, .75);
+}
+.textBody {
+    white-space: pre-wrap;
+}
+.imageBody {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.imageBody img {
+    display: block;
+    max-width: 100%;
+    max-height: 300px;
+    border-radius: 8px;
+    object-fit: contain;
+    cursor: zoom-in;
+}
+.imageLoading {
+    display: flex;
+    width: 220px;
+    height: 120px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: #eef2f7;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.messageRow.fromMe .imageLoading {
+    background: rgba(255, 255, 255, .18);
+    color: rgba(255, 255, 255, .8);
+}
+.imageDownload {
+    align-self: flex-start;
+    padding: 2px 0;
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+}
+.messageRow.fromMe .imageDownload {
+    color: rgba(255, 255, 255, .88);
+}
+.fileCard {
+    display: flex;
+    width: fit-content;
+    min-width: 260px;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+}
+.messageRow.fromMe .fileCard {
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+}
+.fileIcon {
+    flex: 0 0 auto;
+    font-size: 23px;
+    line-height: 1;
+}
+.fileMeta {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+.fileMeta strong {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fileMeta span {
+    color: #64748b;
+    font-size: 11px;
+}
+.messageRow.fromMe .fileMeta span {
+    color: rgba(255, 255, 255, .78);
+}
+.fileDownload {
+    flex: 0 0 auto;
+    padding: 3px 9px;
+    border: 1px solid #bfdbfe;
+    border-radius: 5px;
+    background: #fff;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+}
+.messageRow.fromMe .fileDownload {
+    border-color: rgba(255, 255, 255, .55);
+    background: transparent;
+    color: #fff;
+}
+.messageFooter {
+    display: flex;
+    gap: 8px;
+    align-items: center;
     margin-top: 3px;
+}
+.messageTime {
     color: #94a3b8;
     font-size: 11px;
+}
+.quoteAction {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: .75;
+}
+.quoteAction:hover {
+    color: #2563eb;
+    opacity: 1;
 }
 :global(body.chatPageOpen .pageBackBtn) {
     display: none;
 }
 .composer {
+    position: relative;
     padding: 10px 14px 12px;
     border-top: 1px solid #e2e8f0;
     background: #fff;
+}
+.selectedQuote {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 7px;
+    padding: 6px 8px;
+    border-left: 3px solid #60a5fa;
+    border-radius: 5px;
+    background: #f1f5ff;
+    font-size: 12px;
+}
+.selectedQuoteType {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #dbeafe;
+    color: #2563eb;
+    font-size: 11px;
+}
+.selectedQuoteTitle {
+    overflow: hidden;
+    max-width: 40%;
+    color: #334155;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.selectedQuotePreview {
+    overflow: hidden;
+    flex: 1;
+    color: #64748b;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.clearQuote {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.clearQuote:hover {
+    background: #e2e8f0;
+}
+.composerTools {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.toolBtn {
+    padding: 4px 9px;
+    border: 1px solid #dbe3ee;
+    border-radius: 5px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    cursor: pointer;
+}
+.toolBtn:hover,
+.toolBtn.active {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #2563eb;
+}
+.toolBtn:disabled {
+    cursor: default;
+    opacity: .65;
+}
+.toolHint {
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: 11px;
+}
+.hiddenFileInput {
+    display: none;
+}
+.quotePanel {
+    position: absolute;
+    bottom: calc(100% - 4px);
+    left: 14px;
+    z-index: 20;
+    width: min(430px, calc(100% - 28px));
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #dbe3ee;
+    border-radius: 9px;
+    background: #fff;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .16);
+}
+.quoteTabs {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 8px;
+}
+.quoteTabs button {
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 12px;
+    cursor: pointer;
+}
+.quoteTabs button.active {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+.quoteSearchRow {
+    display: flex;
+    gap: 6px;
+}
+.quoteSearchRow input {
+    min-width: 0;
+    flex: 1;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 13px;
+    outline: none;
+}
+.quoteSearchRow input:focus {
+    border-color: #60a5fa;
+}
+.quoteSearchRow button {
+    flex: 0 0 auto;
+    padding: 0 12px;
+    border: none;
+    border-radius: 5px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+}
+.quoteSearchRow button:disabled {
+    background: #cbd5e1;
+    cursor: default;
+}
+.quoteSearchHint {
+    padding: 9px 2px 3px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.quoteSearchHint.error {
+    color: #b91c1c;
+}
+.quoteResults {
+    display: flex;
+    max-height: 190px;
+    flex-direction: column;
+    margin-top: 6px;
+    overflow-y: auto;
+}
+.quoteResult {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 8px;
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.quoteResult:hover {
+    background: #f8fafc;
+}
+.quoteResultName {
+    overflow: hidden;
+    flex: 1;
+    color: #334155;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.quoteResultMeta {
+    flex: 0 0 auto;
+    color: #94a3b8;
+    font-size: 11px;
 }
 .composer textarea {
     display: block;
@@ -845,6 +1626,16 @@ h1 {
     }
     .messageBubble {
         max-width: 84%;
+    }
+    .messageBubble.attachmentBubble {
+        width: 84%;
+    }
+    .toolHint {
+        display: none;
+    }
+    .quotePanel {
+        left: 8px;
+        width: calc(100% - 16px);
     }
 }
 </style>

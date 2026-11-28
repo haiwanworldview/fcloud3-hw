@@ -1,4 +1,4 @@
-export interface ChatConversation {
+﻿export interface ChatConversation {
     UserId: number
     UserName: string
     LastContent: string
@@ -19,4 +19,38 @@ export interface ChatMessage {
     Content: string
     Time: string
     Read: boolean
+    Attachment?: ChatAttachment | null
+    Quote?: ChatQuote | null
 }
+
+export interface ChatAttachment {
+    Type: number
+    DisplayName: string
+    ByteCount: number
+    MimeType: string
+}
+
+export interface ChatQuote {
+    Type: number
+    TypeText: string
+    TargetId: number
+    Title: string
+    Subtitle?: string
+    Url?: string
+    Preview?: string
+    Available: boolean
+}
+
+export const ChatAttachmentType = {
+    None: 0,
+    File: 1,
+    Image: 2
+} as const
+
+export const ChatQuoteType = {
+    None: 0,
+    File: 1,
+    Material: 2,
+    Wiki: 3,
+    ChatMessage: 4
+} as const

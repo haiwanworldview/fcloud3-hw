@@ -605,6 +605,59 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("UserToGroups");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Messages.ChatMessageExtra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte>("AttachmentType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ByteCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(96)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MimeType")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("QuoteTargetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte>("QuoteType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StorePathName")
+                        .HasMaxLength(96)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique();
+
+                    b.ToTable("ChatMessageExtras");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Messages.Comment", b =>
                 {
                     b.Property<int>("Id")

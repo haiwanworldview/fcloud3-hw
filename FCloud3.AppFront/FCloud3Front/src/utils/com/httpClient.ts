@@ -8,7 +8,7 @@ export type ApiResponse = {
     errmsg: string
     code: number
 }
-export type RequestType = "get"|"postForm"|"postRaw"|"getStream"|"download";
+export type RequestType = "get"|"postForm"|"postRaw"|"postMultipart"|"getStream"|"download";
 
 export type HttpCallBack = (result:"ok"|"warn"|"err",msg:string)=>void
 export interface ApiRequestHeader{
@@ -95,6 +95,12 @@ export class HttpClient{
                         headers:this.headers()
                     }
                 );
+            }else if(type=='postMultipart'){
+                res = await this.ax.post(resource,
+                    data,
+                    {
+                        headers:this.headers()
+                    });
             }else if(type=='download'){
                 res = await this.ax.get(resource,
                     {

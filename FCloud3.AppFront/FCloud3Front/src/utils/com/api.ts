@@ -1371,12 +1371,42 @@ export class Api{
                 if(resp.success)
                     return resp.data as ChatHistory
             },
-            send: async(receiverId:number, content:string)=>{
+            send: async(receiverId:number, content:string, quoteType = 0, quoteTargetId = 0)=>{
                 const resp = await this.httpClient.request(
-                    "/api/Chat/Send", "postRaw", {receiverId, content}
+                    "/api/Chat/Send", "postRaw", {receiverId, content, quoteType, quoteTargetId}
                 )
                 if(resp.success)
                     return resp.data as ChatMessage
+            },
+            sendAttachment: async(
+                receiverId:number,
+                file:File,
+                content:string,
+                quoteType = 0,
+                quoteTargetId = 0
+            )=>{
+                const form = new FormData()
+                form.append("receiverId", String(receiverId))
+                form.append("content", content)
+                form.append("quoteType", String(quoteType))
+                form.append("quoteTargetId", String(quoteTargetId))
+                form.append("file", file, file.name)
+                const resp = await this.httpClient.request(
+                    "/api/Chat/SendAttachment",
+                    "postMultipart",
+                    form,
+                    undefined,
+                    true
+                )
+                if(resp.success)
+                    return resp.data as ChatMessage
+            },
+            downloadAttachment: async(messageId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/Attachment", "download", {messageId}
+                )
+                if(resp.success)
+                    return resp.data as Blob
             },
             markRead: async(userId:number)=>{
                 const resp = await this.httpClient.request(
