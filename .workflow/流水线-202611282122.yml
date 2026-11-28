@@ -1,0 +1,21 @@
+name: Build fcloud3 docker image
+on:
+  push:
+      branches: [ master, main ]
+        workflow_dispatch:
+        jobs:
+          build:
+              runs-on: ubuntu-latest
+                  steps:
+                        - name: Checkout code
+                                uses: gitee/actions/checkout@v3
+                                      - name: Build docker image
+                                              run: docker build -t fcloud3 .
+                                                    - name: Export image
+                                                            run: docker save fcloud3 -o fcloud3.tar
+                                                                  - name: Upload tar
+                                                                          uses: gitee/actions/upload-artifact@v3
+                                                                                  with:
+                                                                                            name: fcloud3-image
+                                                                                                      path: fcloud3.tar
+                                                                                                      
