@@ -1,0 +1,807 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { injectApi } from '@/provides';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
+import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
+import { ChatConversation, ChatMessage } from '@/models/messages/chat';
+
+const api = injectApi();
+const route = useRoute();
+const router = useRouter();
+const idenStore = useIdentityInfoStore();
+const { jumpToLogin } = useIdentityRoutesJump();
+
+const conversations = ref<ChatConversation[]>([]);
+const activeUserId = ref(0);
+const activeUserName = ref('');
+const messages = ref<ChatMessage[]>([]);
+const hasMore = ref(false);
+const listLoaded = ref(false);
+const historyLoaded = ref(false);
+const loadingHistory = ref(false);
+const loadingOlder = ref(false);
+const sending = ref(false);
+const draft = ref('');
+const startId = ref('');
+const errorText = ref('');
+const authChecked = ref(false);
+const messagesEl = ref<HTMLElement>();
+const composerEl = ref<HTMLTextAreaElement>();
+
+const loggedIn = computed(() => idenStore.iden.Id > 0);
+const showLogin = computed(() => authChecked.value && !loggedIn.value);
+const canSend = computed(() =>
+    !sending.value && activeUserId.value > 0 && draft.value.trim().length > 0 && draft.value.length <= 512);
+
+let conversationTimer: number | undefined;
+let activeTimer: number | undefined;
+let loadToken = 0;
+
+function parseUserId(raw: unknown): number {
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    const parsed = Number.parseInt(String(value ?? ''), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function userInitial(name: string): string {
+    const trimmed = (name || '?').trim();
+    return (trimmed[0] || '?').toUpperCase();
+}
+
+function newDay(index: number): boolean {
+    if (index === 0)
+        return true;
+    return messages.value[index].Time.slice(0, 10) !== messages.value[index - 1].Time.slice(0, 10);
+}
+
+function isNearBottom(): boolean {
+    const el = messagesEl.value;
+    if (!el)
+        return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+}
+
+async function scrollToBottom(force = false) {
+    const shouldScroll = force || isNearBottom();
+    await nextTick();
+    if (!shouldScroll || !messagesEl.value)
+        return;
+    messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
+}
+
+async function loadConversations() {
+    if (!loggedIn.value)
+        return;
+    const res = await api.messages.chat.conversations();
+    if (res) {
+        conversations.value = res;
+        listLoaded.value = true;
+    }
+}
+
+async function markActiveRead() {
+    if (activeUserId.value <= 0)
+        return;
+    await api.messages.chat.markRead(activeUserId.value);
+    const target = conversations.value.find(x => x.UserId === activeUserId.value);
+    if (target)
+        target.UnreadCount = 0;
+}
+
+async function loadConversation(userId: number, token: number) {
+    loadingHistory.value = true;
+    historyLoaded.value = false;
+    errorText.value = '';
+    const res = await api.messages.chat.messages(userId, 0, 0);
+    if (token !== loadToken)
+        return;
+    loadingHistory.value = false;
+    if (!res) {
+        activeUserName.value = `用户${userId}`;
+        messages.value = [];
+        historyLoaded.value = true;
+        errorText.value = '无法加载与该用户的私聊，请检查用户ID是否正确';
+        return;
+    }
+    activeUserName.value = res.UserName;
+    messages.value = res.Items;
+    hasMore.value = res.HasMore;
+    historyLoaded.value = true;
+    await markActiveRead();
+    await scrollToBottom(true);
+}
+
+async function openConversation(userId: number) {
+    if (userId <= 0)
+        return;
+    activeUserId.value = userId;
+    const token = ++loadToken;
+    await loadConversation(userId, token);
+}
+
+async function syncFromRoute() {
+    if (!loggedIn.value)
+        return;
+    if (!listLoaded.value)
+        await loadConversations();
+    const target = parseUserId(route.query.userto);
+    if (target <= 0) {
+        loadToken++;
+        activeUserId.value = 0;
+        activeUserName.value = '';
+        messages.value = [];
+        hasMore.value = false;
+        historyLoaded.value = false;
+        errorText.value = '';
+        return;
+    }
+    if (target === activeUserId.value && historyLoaded.value)
+        return;
+    await openConversation(target);
+}
+
+function openConversationFromList(userId: number) {
+    if (userId === activeUserId.value)
+        return;
+    router.push({ path: '/chat', query: { userto: String(userId) } });
+}
+
+function closeConversation() {
+    router.push('/chat');
+}
+
+function startConversation() {
+    const id = Number.parseInt(startId.value, 10);
+    if (!Number.isFinite(id) || id <= 0) {
+        errorText.value = '请输入正确的用户ID';
+        return;
+    }
+    if (id === idenStore.iden.Id) {
+        errorText.value = '不能和自己私聊';
+        return;
+    }
+    errorText.value = '';
+    startId.value = '';
+    router.push({ path: '/chat', query: { userto: String(id) } });
+}
+
+async function refreshActive() {
+    if (activeUserId.value <= 0 || !historyLoaded.value || loadingHistory.value)
+        return;
+    const targetId = activeUserId.value;
+    const token = loadToken;
+    const lastId = messages.value.length ? messages.value[messages.value.length - 1].Id : 0;
+    const wasNearBottom = isNearBottom();
+    const res = await api.messages.chat.messages(targetId, 0, lastId);
+    if (!res || token !== loadToken || activeUserId.value !== targetId)
+        return;
+    const incoming = res.Items.filter(x => !messages.value.some(m => m.Id === x.Id));
+    if (incoming.length === 0)
+        return;
+    messages.value.push(...incoming);
+    activeUserName.value = res.UserName;
+    await markActiveRead();
+    await scrollToBottom(wasNearBottom);
+}
+
+async function loadOlder() {
+    if (loadingOlder.value || !hasMore.value || messages.value.length === 0)
+        return;
+    loadingOlder.value = true;
+    const targetId = activeUserId.value;
+    const token = loadToken;
+    const beforeId = messages.value[0].Id;
+    const el = messagesEl.value;
+    const oldHeight = el?.scrollHeight ?? 0;
+    const oldTop = el?.scrollTop ?? 0;
+    const res = await api.messages.chat.messages(targetId, beforeId, 0);
+    loadingOlder.value = false;
+    if (!res || token !== loadToken || activeUserId.value !== targetId)
+        return;
+    messages.value.unshift(...res.Items);
+    hasMore.value = res.HasMore;
+    await nextTick();
+    if (messagesEl.value)
+        messagesEl.value.scrollTop = messagesEl.value.scrollHeight - oldHeight + oldTop;
+}
+
+async function sendMessage() {
+    if (!canSend.value)
+        return;
+    const content = draft.value.trim();
+    const targetId = activeUserId.value;
+    sending.value = true;
+    const res = await api.messages.chat.send(targetId, content);
+    sending.value = false;
+    if (!res)
+        return;
+    draft.value = '';
+    messages.value.push(res);
+    const conv = conversations.value.find(x => x.UserId === targetId);
+    if (conv) {
+        conv.LastContent = content.length > 60 ? content.slice(0, 60) + '...' : content;
+        conv.LastTime = res.Time;
+        conversations.value = [conv, ...conversations.value.filter(x => x.UserId !== targetId)];
+    } else {
+        conversations.value.unshift({
+            UserId: targetId,
+            UserName: activeUserName.value,
+            LastContent: content.length > 60 ? content.slice(0, 60) + '...' : content,
+            LastTime: res.Time,
+            UnreadCount: 0
+        });
+    }
+    await scrollToBottom(true);
+    composerEl.value?.focus();
+}
+
+function onComposerKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing)
+        return;
+    event.preventDefault();
+    sendMessage();
+}
+
+watch(
+    [() => idenStore.iden.Id, () => route.query.userto],
+    () => {
+        syncFromRoute();
+    },
+    { immediate: true }
+);
+
+onMounted(() => {
+    setTitleTo('私聊');
+    window.setTimeout(() => {
+        authChecked.value = true;
+    }, 600);
+    conversationTimer = window.setInterval(() => {
+        if (!document.hidden && activeUserId.value > 0)
+            loadConversations();
+    }, 20000);
+    activeTimer = window.setInterval(() => {
+        if (!document.hidden)
+            refreshActive();
+    }, 6000);
+});
+
+onUnmounted(() => {
+    if (conversationTimer)
+        window.clearInterval(conversationTimer);
+    if (activeTimer)
+        window.clearInterval(activeTimer);
+    recoverTitle();
+});
+</script>
+
+<template>
+    <div class="chatPage">
+        <div class="pageHead">
+            <div>
+                <h1>私聊</h1>
+                <div class="subtitle">登录后可与其他成员一对一交流</div>
+            </div>
+            <RouterLink class="userListLink" to="/UserList">查看用户列表</RouterLink>
+        </div>
+
+        <div v-if="showLogin" class="loginBox">
+            <h2>请先登录</h2>
+            <p>私聊需要登录后使用。</p>
+            <button class="primaryBtn" @click="jumpToLogin(true)">去登录</button>
+        </div>
+
+        <div v-else class="chatShell">
+            <aside class="sidebar" :class="{ hideOnMobile: activeUserId > 0 }">
+                <div class="newChat">
+                    <input
+                        v-model="startId"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="输入用户ID发起私聊"
+                        @keydown.enter.prevent="startConversation" />
+                    <button @click="startConversation">开始</button>
+                </div>
+                <div v-if="errorText" class="sideError">{{ errorText }}</div>
+                <div v-if="!listLoaded" class="listLoading">正在加载会话...</div>
+                <div v-else-if="conversations.length === 0" class="emptyList">暂无会话</div>
+                <div v-else class="conversationList">
+                    <button
+                        v-for="c in conversations"
+                        :key="c.UserId"
+                        class="conversation"
+                        :class="{ active: c.UserId === activeUserId }"
+                        @click="openConversationFromList(c.UserId)">
+                        <span class="avatar">{{ userInitial(c.UserName) }}</span>
+                        <span class="convBody">
+                            <span class="convTop">
+                                <span class="convName">{{ c.UserName }}</span>
+                                <span class="convTime">{{ c.LastTime.slice(5) }}</span>
+                            </span>
+                            <span class="convPreview">{{ c.LastContent || '暂无消息' }}</span>
+                        </span>
+                        <span v-if="c.UnreadCount > 0" class="unreadBadge">{{ c.UnreadCount > 99 ? '99+' : c.UnreadCount }}</span>
+                    </button>
+                </div>
+            </aside>
+
+            <main v-if="activeUserId > 0" class="thread">
+                <header class="threadHead">
+                    <button class="mobileBack" title="返回会话列表" @click="closeConversation">←</button>
+                    <span class="avatar">{{ userInitial(activeUserName) }}</span>
+                    <div class="threadIdentity">
+                        <strong>{{ activeUserName }}</strong>
+                        <span>ID:{{ activeUserId }} ·
+                            <RouterLink :to="`/u/${activeUserName}`">查看主页</RouterLink>
+                        </span>
+                    </div>
+                </header>
+
+                <div ref="messagesEl" class="messageArea">
+                    <div v-if="loadingHistory" class="centerHint">正在加载聊天记录...</div>
+                    <template v-else>
+                        <button
+                            v-if="hasMore"
+                            class="loadOlderBtn"
+                            :disabled="loadingOlder"
+                            @click="loadOlder">
+                            {{ loadingOlder ? '加载中...' : '加载更早的消息' }}
+                        </button>
+                        <div v-if="messages.length === 0" class="centerHint">
+                            还没有消息，发一句打招呼吧
+                        </div>
+                        <template v-for="(m, index) in messages" :key="m.Id">
+                            <div v-if="newDay(index)" class="dayLabel">{{ m.Time.slice(0, 10) }}</div>
+                            <div class="messageRow" :class="{ fromMe: m.FromMe }">
+                                <div class="messageBubble">{{ m.Content }}</div>
+                                <div class="messageTime">{{ m.Time.slice(11, 16) }}</div>
+                            </div>
+                        </template>
+                    </template>
+                </div>
+
+                <footer class="composer">
+                    <textarea
+                        ref="composerEl"
+                        v-model="draft"
+                        maxlength="512"
+                        placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+                        @keydown="onComposerKeydown"></textarea>
+                    <div class="composerBar">
+                        <span class="counter" :class="{ over: draft.length > 512 }">{{ draft.length }}/512</span>
+                        <button class="sendBtn" :disabled="!canSend" @click="sendMessage">
+                            {{ sending ? '发送中...' : '发送' }}
+                        </button>
+                    </div>
+                </footer>
+            </main>
+
+            <main v-else class="thread placeholderPane">
+                <div class="placeholder">
+                    <div class="placeholderIcon">💬</div>
+                    <strong>选择一个会话开始聊天</strong>
+                    <span>也可以在上方输入用户ID，打开指定成员的私聊</span>
+                </div>
+            </main>
+        </div>
+    </div>
+</template>
+
+<style scoped lang="scss">
+.chatPage {
+    padding-top: 14px;
+}
+.pageHead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+h1 {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.2;
+}
+.subtitle {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 13px;
+}
+.userListLink {
+    flex-shrink: 0;
+    color: #2563eb;
+    font-size: 13px;
+    text-decoration: none;
+}
+.userListLink:hover {
+    text-decoration: underline;
+}
+.loginBox {
+    padding: 48px 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    text-align: center;
+}
+.loginBox h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+}
+.loginBox p {
+    margin: 0 0 18px;
+    color: #64748b;
+    font-size: 14px;
+}
+.primaryBtn {
+    padding: 8px 22px;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+}
+.chatShell {
+    display: flex;
+    height: calc(100vh - 210px);
+    min-height: 520px;
+    overflow: hidden;
+    border: 1px solid #dbe3ee;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, .07);
+}
+.sidebar {
+    display: flex;
+    flex: 0 0 276px;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+.newChat {
+    display: flex;
+    gap: 6px;
+    padding: 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+.newChat input {
+    min-width: 0;
+    flex: 1;
+    padding: 7px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    font-size: 13px;
+    outline: none;
+}
+.newChat input:focus {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, .18);
+}
+.newChat button {
+    flex-shrink: 0;
+    padding: 0 11px;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+}
+.sideError {
+    margin: 8px 12px 0;
+    color: #b91c1c;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.listLoading,
+.emptyList {
+    padding: 22px 12px;
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: center;
+}
+.conversationList {
+    flex: 1;
+    overflow-y: auto;
+}
+.conversation {
+    display: flex;
+    width: 100%;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 12px;
+    border: none;
+    border-bottom: 1px solid #edf2f7;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.conversation:hover {
+    background: #f1f5f9;
+}
+.conversation.active {
+    background: #e8f0fe;
+}
+.avatar {
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #60a5fa, #2563eb);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+}
+.convBody {
+    min-width: 0;
+    flex: 1;
+}
+.convTop {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.convName {
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.convTime {
+    flex-shrink: 0;
+    color: #94a3b8;
+    font-size: 11px;
+}
+.convPreview {
+    display: block;
+    overflow: hidden;
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.unreadBadge {
+    display: inline-flex;
+    min-width: 19px;
+    height: 19px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+}
+.thread {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+}
+.threadHead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+}
+.threadIdentity {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    line-height: 1.35;
+}
+.threadIdentity strong {
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.threadIdentity span {
+    color: #94a3b8;
+    font-size: 12px;
+}
+.threadIdentity a {
+    color: #2563eb;
+    text-decoration: none;
+}
+.mobileBack {
+    display: none;
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+}
+.messageArea {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+    background: #f1f5f9;
+}
+.centerHint {
+    padding: 28px 12px;
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: center;
+}
+.loadOlderBtn {
+    display: block;
+    margin: 0 auto 16px;
+    padding: 4px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .8);
+    color: #64748b;
+    font-size: 12px;
+    cursor: pointer;
+}
+.loadOlderBtn:disabled {
+    cursor: default;
+    opacity: .6;
+}
+.dayLabel {
+    margin: 6px 0 14px;
+    color: #94a3b8;
+    font-size: 11px;
+    text-align: center;
+}
+.messageRow {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 12px;
+}
+.messageRow.fromMe {
+    align-items: flex-end;
+}
+.messageBubble {
+    max-width: min(72%, 620px);
+    padding: 9px 13px;
+    border-radius: 4px 12px 12px 12px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+}
+.messageRow.fromMe .messageBubble {
+    border-radius: 12px 4px 12px 12px;
+    background: #2563eb;
+    color: #fff;
+}
+.messageTime {
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+.composer {
+    padding: 10px 14px 12px;
+    border-top: 1px solid #e2e8f0;
+    background: #fff;
+}
+.composer textarea {
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    max-height: 130px;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.45;
+    outline: none;
+    resize: vertical;
+}
+.composer textarea:focus {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, .18);
+}
+.composerBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+}
+.counter {
+    color: #94a3b8;
+    font-size: 11px;
+}
+.counter.over {
+    color: #dc2626;
+}
+.sendBtn {
+    padding: 6px 22px;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+}
+.sendBtn:disabled {
+    background: #cbd5e1;
+    cursor: default;
+}
+.placeholderPane {
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+}
+.placeholder {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 7px;
+    padding: 24px;
+    color: #64748b;
+    text-align: center;
+}
+.placeholderIcon {
+    font-size: 40px;
+    line-height: 1;
+    opacity: .75;
+}
+.placeholder strong {
+    color: #334155;
+    font-size: 16px;
+}
+.placeholder span {
+    font-size: 13px;
+}
+@media (max-width: 768px) {
+    .pageHead {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .subtitle,
+    .userListLink {
+        display: none;
+    }
+    .chatShell {
+        height: calc(100vh - 172px);
+        min-height: 420px;
+        border-radius: 0;
+    }
+    .sidebar {
+        flex-basis: 100%;
+        border-right: none;
+    }
+    .sidebar.hideOnMobile,
+    .placeholderPane {
+        display: none;
+    }
+    .mobileBack {
+        display: inline-flex;
+    }
+    .threadHead {
+        padding: 9px 12px;
+    }
+    .messageArea {
+        padding: 12px;
+    }
+    .messageBubble {
+        max-width: 84%;
+    }
+}
+</style>

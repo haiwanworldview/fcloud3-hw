@@ -1,5 +1,6 @@
 import { Router } from "vue-router";
 import Notifications from "../Notifications.vue";
+import Chat from "../Chat.vue";
 import { addToRouter } from "@/utils/routerAdd";
 
 export function addMessages(r:Router){
@@ -11,5 +12,10 @@ const routes = [
         path:"/notifications",
         component: Notifications,
         name:"notifs"
+    },
+    {
+        path:"/chat",
+        component: Chat,
+        name:"chat"
     }
 ]

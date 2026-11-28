@@ -25,6 +25,7 @@ import { DiffContentDetailResult } from '@/models/diff/diffContentDetails';
 import { HeartbeatRequest } from '@/models/etc/heartbeat';
 import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages/comment';
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
+import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
 import { OpRecordGetRequest, OpRecordViewModel } from '@/models/messages/opRecord';
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
@@ -1353,6 +1354,42 @@ export class Api{
                     "/api/Notification/MarkRead", "get", {id}
                 )
                 return resp.success
+            }
+        },
+        chat:{
+            conversations: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/Conversations", "get"
+                )
+                if(resp.success)
+                    return resp.data as ChatConversation[]
+            },
+            messages: async(userId:number, beforeId = 0, afterId = 0)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/Messages", "get", {userId, beforeId, afterId}
+                )
+                if(resp.success)
+                    return resp.data as ChatHistory
+            },
+            send: async(receiverId:number, content:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/Send", "postRaw", {receiverId, content}
+                )
+                if(resp.success)
+                    return resp.data as ChatMessage
+            },
+            markRead: async(userId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/MarkRead", "postForm", {userId}
+                )
+                return resp.success
+            },
+            unreadCount: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/UnreadCount", "get"
+                )
+                if(resp.success)
+                    return resp.data as number
             }
         },
         opRecord:{

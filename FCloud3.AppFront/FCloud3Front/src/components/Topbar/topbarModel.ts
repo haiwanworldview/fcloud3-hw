@@ -87,6 +87,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/u",
                     },
                     {
+                        Title: "私聊",
+                        Link: "/chat"
+                    },
+                    {
                         Title: "用户组",
                         Link: "/UserGroup"
                     },

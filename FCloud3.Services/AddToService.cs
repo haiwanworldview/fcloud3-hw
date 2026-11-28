@@ -20,6 +20,7 @@ using FCloud3.Services.Etc.Cache;
 using FCloud3.Services.Ai;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Ai;
+using FCloud3.Repos.Messages;
 
 namespace FCloud3.Services
 {
@@ -64,6 +65,8 @@ namespace FCloud3.Services
             services.AddScoped<CommentService>();
             services.AddScoped<NotificationService>();
             services.AddScoped<OpRecordService>();
+            services.AddScoped<ChatMessageRepo>();
+            services.AddScoped<ChatService>();
 
             services.AddScoped<QuickSearchService>();
             services.AddScoped<LatestWorkService>();
