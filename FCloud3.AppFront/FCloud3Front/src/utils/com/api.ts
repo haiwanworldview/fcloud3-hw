@@ -32,7 +32,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1752,6 +1752,12 @@ export class Api{
                 const resp = await this.httpClient.request("/api/AdminQuery/DailyLog", "get", {date})
                 if(resp.success){
                     return resp.data as DailyLogItem[]
+                }
+            },
+            humanVerificationFailures: async()=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/HumanVerificationFailures", "get")
+                if(resp.success){
+                    return resp.data as HumanVerificationFailureItem[]
                 }
             },
             remindWiki: async(wikiId:number, content:string)=>{

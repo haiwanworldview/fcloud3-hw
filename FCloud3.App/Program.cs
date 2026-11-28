@@ -65,6 +65,7 @@ try
     FCloud3.Services.Etc.GlobalLogoutService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.LoginRestrictionService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.SecurityActionLogService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Etc.HumanVerificationFailureLogService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.ContentHiddenService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Wiki.WikiViolationService.BaseDir = app.Environment.ContentRootPath;
 

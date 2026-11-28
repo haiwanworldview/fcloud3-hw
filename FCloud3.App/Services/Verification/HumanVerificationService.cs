@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -39,6 +40,8 @@ namespace FCloud3.App.Services.Verification
         public CaptchaChallenge? challenge { get; set; }
         /// <summary>验证成功后签发的一次性操作票据，用于登录、注册等敏感操作</summary>
         public string? ticket { get; set; }
+        /// <summary>本次验证的题型（slider/icons/text），用于失败记录</summary>
+        public string? challengeType { get; set; }
 
         public static HumanVerificationResult Ok(HumanVerificationStatus status)
             => new() { success = true, status = status };
@@ -251,10 +254,14 @@ namespace FCloud3.App.Services.Verification
                     {
                         state.BlockedUntilUtc = now.Add(BlockDuration);
                         state.FailCount = 0;
-                        return HumanVerificationResult.Fail("验证失败次数过多，请 2 分钟后再试",
+                        var blockedResult = HumanVerificationResult.Fail("验证失败次数过多，请 2 分钟后再试",
                             new HumanVerificationStatus { required = true, remainingSeconds = 0 });
+                        blockedResult.challengeType = record.Type;
+                        return blockedResult;
                     }
-                    return HumanVerificationResult.Fail("验证未通过，请重试", new HumanVerificationStatus { required = true, remainingSeconds = 0 });
+                    var failedResult = HumanVerificationResult.Fail("验证未通过，请重试", new HumanVerificationStatus { required = true, remainingSeconds = 0 });
+                    failedResult.challengeType = record.Type;
+                    return failedResult;
                 }
 
                 state.LastVerifiedUtc = now;
@@ -313,12 +320,79 @@ namespace FCloud3.App.Services.Verification
 
         public static string ResolveClientIp(HttpContext context)
         {
-            var ip = context.Connection.RemoteIpAddress;
-            if (ip is null)
-                return "unknown";
-            if (ip.IsIPv4MappedToIPv6)
-                ip = ip.MapToIPv4();
-            return ip.ToString();
+            var remote = NormalizeAddress(context.Connection.RemoteIpAddress);
+            // 仅当直连方是本机/内网反向代理时，才信任转发头，避免公网客户端伪造 IP
+            if (remote is not null && !IsPrivateOrLoopback(remote))
+                return remote.ToString();
+
+            var forwarded = TryParseAddress(context.Request.Headers["X-Forwarded-For"].FirstOrDefault());
+            if (forwarded is not null)
+                return forwarded.ToString();
+            var realIp = TryParseAddress(context.Request.Headers["X-Real-IP"].FirstOrDefault());
+            if (realIp is not null)
+                return realIp.ToString();
+            return remote?.ToString() ?? "unknown";
+        }
+
+        private static IPAddress? NormalizeAddress(IPAddress? address)
+        {
+            if (address is not null && address.IsIPv4MappedToIPv6)
+                return address.MapToIPv4();
+            return address;
+        }
+
+        private static IPAddress? TryParseAddress(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+            text = text.Trim().Trim('"');
+            var comma = text.IndexOf(',');
+            if (comma >= 0)
+                text = text[..comma].Trim();
+            if (text.Length == 0 || text.Equals("unknown", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            if (IPAddress.TryParse(text, out var direct))
+                return NormalizeAddress(direct);
+
+            if (text.StartsWith('['))
+            {
+                var end = text.IndexOf(']');
+                if (end > 0 && IPAddress.TryParse(text[1..end], out var v6))
+                    return NormalizeAddress(v6);
+            }
+
+            var colon = text.LastIndexOf(':');
+            if (colon > 0 && text.IndexOf(':') == colon
+                && IPAddress.TryParse(text[..colon], out var v4))
+                return NormalizeAddress(v4);
+            return null;
+        }
+
+        private static bool IsPrivateOrLoopback(IPAddress address)
+        {
+            if (address.IsIPv4MappedToIPv6)
+                address = address.MapToIPv4();
+            if (IPAddress.IsLoopback(address))
+                return true;
+            if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            {
+                var bytes = address.GetAddressBytes();
+                return bytes[0] == 10
+                    || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                    || (bytes[0] == 192 && bytes[1] == 168)
+                    || (bytes[0] == 169 && bytes[1] == 254)
+                    || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127);
+            }
+            if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+            {
+                if (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal)
+                    return true;
+                var text = address.ToString();
+                return text.StartsWith("fc", StringComparison.OrdinalIgnoreCase)
+                    || text.StartsWith("fd", StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
         }
 
         private IpState GetState(string ip)

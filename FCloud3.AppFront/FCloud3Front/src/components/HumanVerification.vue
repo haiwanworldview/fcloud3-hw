@@ -99,6 +99,14 @@ async function loadChallenge() {
     }
 }
 
+function currentOperation() {
+    const reason = humanVerificationGate.request?.reason?.trim();
+    if (reason)
+        return reason;
+    const hash = window.location.hash || '/';
+    return `打开页面 ${hash}`;
+}
+
 function toggleIcon(id: number) {
     if (submitting.value)
         return;
@@ -125,7 +133,8 @@ async function submit() {
     const res = await http.request('/api/HumanVerification/Verify', 'postForm', {
         token: challenge.value.token,
         answer,
-        selected
+        selected,
+        operation: currentOperation()
     }, undefined, true, true);
 
     if (res.success) {

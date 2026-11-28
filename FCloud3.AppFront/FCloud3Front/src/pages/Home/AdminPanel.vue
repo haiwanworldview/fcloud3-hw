@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem } from '@/models/etc/adminPanel';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
@@ -256,6 +256,26 @@ function goToday(){
     dailyLogDate.value = localDateStr()
     dailyLogCategory.value = 'all'
     loadDailyLogs()
+}
+
+/** 人机验证失败 */
+const hvFailures = ref<HumanVerificationFailureItem[]>([])
+const hvFailureLoading = ref(false)
+const hvFailureCollapsed = ref(false)
+const hvFailureKeyword = ref('')
+const filteredHvFailures = computed(()=>{
+    const kw = hvFailureKeyword.value.trim().toLowerCase()
+    if(!kw)
+        return hvFailures.value
+    return hvFailures.value.filter(x=>
+        [x.Ip, x.Location, x.Operation, x.UserState, x.Method, x.Time]
+            .some(v=> (v ?? '').toLowerCase().includes(kw))
+    )
+})
+async function loadHvFailures(){
+    hvFailureLoading.value = true
+    hvFailures.value = (await api.etc.adminQuery.humanVerificationFailures()) ?? []
+    hvFailureLoading.value = false
 }
 
 /** 限制登录 */
@@ -516,6 +536,7 @@ watch(isAdmin, (v)=>{
         loadIssues();
         loadRestrictions();
         loadDailyLogs();
+        loadHvFailures();
     }
 }, {immediate:true})
 onUnmounted(()=>{
@@ -799,6 +820,38 @@ onUnmounted(()=>{
                         </tbody>
                     </table>
                     <div v-else class="issueEmpty">{{ dailyLogLoading ? '加载中…' : '当天没有操作记录' }}</div>
+                </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="cardHeader">
+                    <h2>人机验证失败</h2>
+                    <button class="collapseBtn" @click="hvFailureCollapsed=!hvFailureCollapsed">{{ hvFailureCollapsed ? '展开' : '收起' }}</button>
+                </div>
+                <div v-show="!hvFailureCollapsed">
+                <p class="hint">记录最近 200 次人机验证失败：登录 IP、IP 对应登录地点、验证时尝试打开的操作、当时登录状态、失败时间和验证方式。</p>
+                <div class="issueSearch">
+                    <input v-model="hvFailureKeyword" placeholder="按 IP、地点、操作、状态或验证方式筛选"/>
+                    <button :disabled="hvFailureLoading" @click="loadHvFailures">{{ hvFailureLoading ? '刷新中…' : '刷新' }}</button>
+                </div>
+                <div class="dailyLogTableWrap">
+                    <table v-if="filteredHvFailures.length" class="issueTable hvFailureTable">
+                        <thead><tr>
+                            <th>登录IP</th><th>对应登录地点</th><th>验证时尝试打开的操作</th><th>状态</th><th>时间</th><th>验证方式</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr v-for="item in filteredHvFailures" :key="item.Id">
+                                <td class="hvFailureIp">{{ item.Ip }}</td>
+                                <td>{{ item.Location }}</td>
+                                <td class="hvFailureOperation">{{ item.Operation }}</td>
+                                <td>{{ item.UserState }}</td>
+                                <td class="hvFailureTime">{{ item.Time }}</td>
+                                <td><span class="issueTag">{{ item.Method }}</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="issueEmpty">{{ hvFailureLoading ? '加载中…' : (hvFailures.length ? '没有匹配的记录' : '暂无失败记录') }}</div>
                 </div>
                 </div>
             </div>
@@ -1215,6 +1268,21 @@ h2{
     .dailyLogDetail{
         max-width: 320px;
         word-break: break-word;
+        color: #555;
+    }
+}
+.hvFailureTable{
+    .hvFailureIp{
+        white-space: nowrap;
+        font-family: monospace;
+        color: #374151;
+    }
+    .hvFailureOperation{
+        max-width: 300px;
+        word-break: break-word;
+    }
+    .hvFailureTime{
+        white-space: nowrap;
         color: #555;
     }
 }

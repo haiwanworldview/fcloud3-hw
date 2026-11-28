@@ -126,6 +126,16 @@ export interface DailyLogItem{
 }
 
 
+export interface HumanVerificationFailureItem {
+    Id: number
+    Ip: string
+    Location: string
+    Operation: string
+    UserState: string
+    Time: string
+    Method: string
+}
+
 export interface InviteCodeItem {
     Id: number
     Code: string

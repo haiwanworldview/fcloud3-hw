@@ -1,5 +1,6 @@
 using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
+using FCloud3.Services.Etc;
 using FCloud3.Entities.Identities;
 using FCloud3.Services.Identities;
 using Microsoft.AspNetCore.Authorization;
@@ -56,6 +57,13 @@ namespace FCloud3.App.Controllers.Identities
             if (!string.IsNullOrWhiteSpace(date) && DateTime.TryParse(date, out var parsed))
                 day = parsed.Date;
             return this.ApiResp(_dailyLogService.List(day));
+        }
+
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult HumanVerificationFailures(int take = 200)
+        {
+            return this.ApiResp(HumanVerificationFailureLogService.List(take));
         }
 
         [Authorize]
