@@ -22,7 +22,12 @@ function navigate(link: string){
 }
 function clickHandler(item: TopbarModelItem){
     if(item.SubItems){
-        item.IsActive = !item.IsActive;
+        const willOpen = activeItemTitle.value !== item.Title;
+        props.data.Items.forEach(i=>{
+            i.IsActive = false;
+        });
+        activeItemTitle.value = willOpen ? item.Title : null;
+        item.IsActive = willOpen;
         return;
     }
     if(item.Link){
@@ -32,6 +37,7 @@ function clickHandler(item: TopbarModelItem){
 }
 
 const folded = ref<boolean>(true);
+const activeItemTitle = ref<string | null>(null);
 function toggleFold(force:"fold"|"extend"|"toggle"= "toggle"){
     if(force=="toggle"){
         folded.value = !folded.value;
@@ -46,6 +52,7 @@ function toggleFold(force:"fold"|"extend"|"toggle"= "toggle"){
         props.data.Items.forEach(i=>{
             i.IsActive = false;
         });
+        activeItemTitle.value = null;
         swl = new SwipeListener((n)=>{
             if(n=="right"){
                 toggleFold('fold');
@@ -72,7 +79,7 @@ let swl: SwipeListener|undefined
             <span>{{ i.Title }}</span>
             <img v-show="i.SubItems" :src="foldImg" :class="{activeSubFoldImg:i.IsActive}"/>
         </div>
-        <div v-if="i.SubItems && i.IsActive" class="topbarSubItemList">
+        <div v-if="i.SubItems && (i.IsActive || activeItemTitle === i.Title)" class="topbarSubItemList">
             <div v-for="si in i.SubItems" @click="navigate(si.Link);toggleFold('fold')">
                 {{ si.Title }}
             </div>

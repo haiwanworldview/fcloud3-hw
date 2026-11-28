@@ -126,6 +126,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         MembersOnly: true
                     },
                     {
+                        Title: "海岏历换算",
+                        Link: "/FicKit/HaiwanCalendar"
+                    },
+                    {
                         Title: "线路绘图",
                         Link: "http://aarc.hwr.jowei19.com/"
                     },
