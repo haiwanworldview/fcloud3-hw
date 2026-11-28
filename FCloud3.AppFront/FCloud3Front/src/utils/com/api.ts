@@ -570,6 +570,28 @@ export class Api{
                     true)
                 return res.success;
             },
+            createWithIdPath:async(title:string)=>{
+                const res = await this.httpClient.request(
+                    "/api/WikiItem/CreateWithIdPath",
+                    "postForm",
+                    {title},
+                    "创建成功",
+                    true)
+                if(res.success){
+                    return res.data as number;
+                }
+            },
+            createInDirWithIdPath:async(title:string,dirId:number)=>{
+                const res = await this.httpClient.request(
+                    "/api/WikiItem/CreateInDirWithIdPath",
+                    "postForm",
+                    {title,dirId},
+                    "创建成功",
+                    true)
+                if(res.success){
+                    return res.data as number;
+                }
+            },
             removeFromDir:async(wikiId:number,dirId:number)=>{
                 const res = await this.httpClient.request(
                     "/api/WikiItem/RemoveFromDir",

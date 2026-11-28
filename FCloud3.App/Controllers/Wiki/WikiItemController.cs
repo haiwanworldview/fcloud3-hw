@@ -63,6 +63,27 @@ namespace FCloud3.App.Controllers.Wiki
             return this.ApiResp();
         }
         [Authorize]
+        [UserTypeRestricted]
+        public IActionResult CreateWithIdPath(string title)
+        {
+            if (!_wikiService.CreateWithIdPath(title, out int wikiId, out string? errmsg))
+            {
+                return this.ApiFailedResp(errmsg);
+            }
+            return this.ApiResp(wikiId);
+        }
+        [Authorize]
+        [AuthGranted(AuthGrantOn.Dir, nameof(dirId))]
+        [UserTypeRestricted]
+        public IActionResult CreateInDirWithIdPath(string title, int dirId)
+        {
+            if (!_wikiService.CreateWithIdPath(title, dirId, out int wikiId, out string? errmsg))
+            {
+                return this.ApiFailedResp(errmsg);
+            }
+            return this.ApiResp(wikiId);
+        }
+        [Authorize]
         [AuthGranted(AuthGrantOn.Dir, nameof(dirId))]
         [UserTypeRestricted]
         public IActionResult RemoveFromDir(int wikiId, int dirId)

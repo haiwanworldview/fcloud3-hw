@@ -183,7 +183,7 @@ onMounted(async()=>{
             </div>
         </div>
 
-        <SideBar ref="createWikiSidebar">
+        <SideBar ref="createWikiSidebar" :width="380">
             <CreateWiki></CreateWiki>
         </SideBar>
 

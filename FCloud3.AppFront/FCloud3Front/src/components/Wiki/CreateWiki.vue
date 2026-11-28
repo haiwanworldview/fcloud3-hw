@@ -13,19 +13,38 @@ const props = defineProps<{
 }>();
 const {jumpToViewWiki, jumpToViewWikiRoute} = useWikiParsingRoutesJump();
 const {name:creatingWikiTitle, converted:creatingWikiUrlPathName, run:runForWiki} = useUrlPathNameConverter();
+const useWikiIdLink = ref<boolean>(false);
+function generateFromTitle(){
+    useWikiIdLink.value = false;
+    runForWiki();
+}
+function generateFromWikiId(){
+    useWikiIdLink.value = true;
+    creatingWikiUrlPathName.value = "";
+}
 const guideText = ref<string|null|undefined>();
 const regulationPathName = ref<string|null|undefined>();
 
 const api = injectApi();
 async function createWiki() {
+    const title = creatingWikiTitle.value || "";
+    if(useWikiIdLink.value){
+        const wikiId = props.inDirId === undefined
+            ? await api.wiki.wikiItem.createWithIdPath(title)
+            : await api.wiki.wikiItem.createInDirWithIdPath(title, props.inDirId);
+        if(wikiId){
+            jumpToViewWiki(String(wikiId));
+        }
+        return;
+    }
     if(props.inDirId === undefined){
-        const resp = await api.wiki.wikiItem.create(creatingWikiTitle.value||"", creatingWikiUrlPathName.value||"")
+        const resp = await api.wiki.wikiItem.create(title, creatingWikiUrlPathName.value||"")
         if(resp){
             jumpToViewWiki(creatingWikiUrlPathName.value);
         }
     }
     else{
-        const resp = await api.wiki.wikiItem.createInDir(creatingWikiTitle.value||"", creatingWikiUrlPathName.value||"", props.inDirId)
+        const resp = await api.wiki.wikiItem.createInDir(title, creatingWikiUrlPathName.value||"", props.inDirId)
         if(resp){
             jumpToViewWiki(creatingWikiUrlPathName.value);
         }
@@ -47,10 +66,13 @@ onMounted(async()=>{
         <tr>
             <td>链接<br />名称</td>
             <td>
-                <div>
-                    <button class="minor" @click="runForWiki">由标题生成(懒人)(不推荐)</button>
+                <div class="pathButtons">
+                    <button class="minor" @click="generateFromTitle">由标题生成(懒人)(不推荐)</button>
+                    <button class="minor" @click="generateFromWikiId">由词条ID生成</button>
                 </div>
-                <input v-model="creatingWikiUrlPathName" placeholder="必填" spellcheck="false" />
+                <input v-model="creatingWikiUrlPathName" :readonly="useWikiIdLink"
+                    :placeholder="useWikiIdLink ? '保存后自动使用词条ID' : '必填'" spellcheck="false" />
+                <div v-if="useWikiIdLink" class="idPathHint">保存后将以词条ID作为链接，如 /w/123</div>
             </td>
         </tr>
         <tr class="noneBackground">
@@ -71,6 +93,24 @@ onMounted(async()=>{
 </template>
 
 <style lang="scss" scoped>
+    .pathButtons{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: nowrap;
+    }
+    .pathButtons button{
+        margin: 0;
+        padding: 2px 5px;
+        border-width: 1px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+    .idPathHint{
+        margin-top: 6px;
+        font-size: 12px;
+        color: #64748b;
+    }
     .reguLink{
         text-align: center;
         font-size: 16px;

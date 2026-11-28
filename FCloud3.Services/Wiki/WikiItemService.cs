@@ -399,6 +399,66 @@ namespace FCloud3.Services.Wiki
             }
             return false;
         }
+        /// <summary>
+        /// 创建词条并把新词条ID本身作为链接路径名
+        /// </summary>
+        public bool CreateWithIdPath(string title, out int wikiId, out string? errmsg)
+            => CreateWithIdPath(title, 0, out wikiId, out errmsg);
+
+        public bool CreateWithIdPath(string title, int dirId, out int wikiId, out string? errmsg)
+        {
+            wikiId = 0;
+            FileDir? dir = null;
+            if (dirId > 0)
+            {
+                dir = _fileDirRepo.GetById(dirId);
+                if (dir is null)
+                {
+                    errmsg = "找不到指定目录";
+                    return false;
+                }
+            }
+            // 先以临时路径创建，取得数据库分配的ID后再把路径改成该ID
+            var newWiki = new WikiItem()
+            {
+                Title = title,
+                UrlPathName = "tmp-" + Guid.NewGuid().ToString("N")[..16]
+            };
+            int createdWikiId = _wikiRepo.TryAddAndGetId(newWiki, out errmsg);
+            if (createdWikiId <= 0)
+                return false;
+
+            string idPath = createdWikiId.ToString();
+            if (_wikiRepo.GetByUrlPathNameFromCache(idPath) is not null)
+            {
+                _wikiRepo.TryRemove(newWiki, out _);
+                errmsg = "词条ID链接已被其他词条占用，请改用标题生成";
+                return false;
+            }
+            newWiki.UrlPathName = idPath;
+            if (!_wikiRepo.TryUpdate(newWiki, out errmsg))
+            {
+                _wikiRepo.TryRemove(newWiki, out _);
+                return false;
+            }
+
+            wikiRefService.ReferencedWikiPropChangeHandle(createdWikiId, title, idPath);
+            _opRecordRepo.Record(OpRecordOpType.Create, OpRecordTargetType.WikiItem, createdWikiId, 0,
+                $"{title} ({idPath})");
+            if (dir is not null)
+            {
+                if (!_wikiToDirRepo.AddWikisToDir([createdWikiId], dirId, out errmsg))
+                {
+                    _wikiRepo.TryRemove(newWiki, out _);
+                    return false;
+                }
+                _opRecordRepo.Record(OpRecordOpType.Edit, OpRecordTargetType.FileDir, dirId, createdWikiId,
+                    $"将词条 {title} ({idPath}) 移入目录 {dir.Name}");
+            }
+            wikiId = createdWikiId;
+            return true;
+        }
+
         public bool Create(string title, string urlPathName, out string? errmsg)
         {
             var newWiki = new WikiItem()
