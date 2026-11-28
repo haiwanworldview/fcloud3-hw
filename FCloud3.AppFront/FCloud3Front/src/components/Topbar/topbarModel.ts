@@ -112,6 +112,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/Terraflight"
                     },
                     {
+                        Title: "公交电显",
+                        Link: "/FicKit/BusDisplay"
+                    },
+                    {
                         Title: "线路绘图",
                         Link: "http://aarc.hwr.jowei19.com/"
                     },

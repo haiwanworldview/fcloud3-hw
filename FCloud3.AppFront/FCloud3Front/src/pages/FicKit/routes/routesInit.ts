@@ -3,6 +3,7 @@ import { addToRouter } from "@/utils/routerAdd"
 import Currency from "../Currency.vue";
 import Article from "../Article.vue";
 import TransportPaint from "../TransportPaint.vue";
+import BusDisplay from "../BusDisplay.vue";
 
 export function addFicKit(r:Router){
     addToRouter(r,routes);
@@ -23,6 +24,11 @@ const routes = [
         path:"/FicKit/TransportPaint",
         component: TransportPaint,
         name: 'fickit-transportpaint'
+    },
+    {
+        path:"/FicKit/BusDisplay",
+        component: BusDisplay,
+        name: 'fickit-busdisplay'
     },
     {
         path:"/FicKit/TransportPaint/MyDesigns",
