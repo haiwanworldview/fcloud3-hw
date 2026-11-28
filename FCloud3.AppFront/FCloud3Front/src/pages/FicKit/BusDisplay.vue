@@ -63,33 +63,6 @@ function fitText(
     ctx.fillText(text, x, y);
 }
 
-/** 样式1为横向重复的走字屏效果 */
-function repeatText(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    x: number,
-    y: number,
-    maxWidth: number,
-    size: number,
-    family: string,
-    color: string
-) {
-    if (!text) return;
-    setFont(ctx, size, family);
-    const width = ctx.measureText(text).width;
-    if (width <= 0) return;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y - size * 1.15, maxWidth, size * 1.5);
-    ctx.clip();
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    for (let cursor = x; cursor < x + maxWidth; cursor += width) {
-        ctx.fillText(text, cursor, y);
-    }
-    ctx.restore();
-}
-
 function drawDisplay(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
@@ -107,8 +80,8 @@ function drawDisplay(ctx: CanvasRenderingContext2D) {
         case 1:
             fitText(ctx, route, 42, 285, 340, 190, FONT_CN, ORANGE);
             fitText(ctx, '>>', 386, 270, 150, 112, FONT_CN, WHITE);
-            repeatText(ctx, endCn, 565, 268, 1000, 178, FONT_CN, ORANGE);
-            repeatText(ctx, endEn, 565, 366, 1000, 84, FONT_CN, BLUE);
+            fitText(ctx, endCn, 565, 268, 1000, 178, FONT_CN, ORANGE);
+            fitText(ctx, endEn, 565, 366, 1000, 84, FONT_CN, BLUE);
             break;
         case 2:
             fitText(ctx, startCn, 55, 286, 460, 120, FONT_CN, RED);
