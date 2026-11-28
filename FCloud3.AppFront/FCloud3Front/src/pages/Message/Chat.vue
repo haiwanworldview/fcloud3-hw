@@ -25,6 +25,7 @@ const loadingOlder = ref(false);
 const sending = ref(false);
 const draft = ref('');
 const startId = ref('');
+const starting = ref(false);
 const errorText = ref('');
 const authChecked = ref(false);
 const messagesEl = ref<HTMLElement>();
@@ -152,19 +153,53 @@ function closeConversation() {
     router.push('/chat');
 }
 
-function startConversation() {
-    const id = Number.parseInt(startId.value, 10);
-    if (!Number.isFinite(id) || id <= 0) {
-        errorText.value = '请输入正确的用户ID';
+function onStartKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.isComposing)
         return;
-    }
-    if (id === idenStore.iden.Id) {
-        errorText.value = '不能和自己私聊';
+    event.preventDefault();
+    startConversation();
+}
+
+async function startConversation() {
+    if (starting.value)
+        return;
+    const input = startId.value.trim();
+    if (!input) {
+        errorText.value = '请输入用户ID或用户名';
         return;
     }
     errorText.value = '';
+    starting.value = true;
+    let targetId = 0;
+    if (/^\d+$/.test(input)) {
+        targetId = Number.parseInt(input, 10);
+        if (targetId <= 0) {
+            errorText.value = '请输入正确的用户ID';
+            starting.value = false;
+            return;
+        }
+    } else {
+        const user = await api.identites.user.getInfoByName(input);
+        starting.value = false;
+        if (!user) {
+            errorText.value = `找不到用户“${input}”`;
+            return;
+        }
+        targetId = user.Id;
+    }
+    if (!targetId) {
+        errorText.value = '无法识别该用户';
+        starting.value = false;
+        return;
+    }
+    if (targetId === idenStore.iden.Id) {
+        errorText.value = '不能和自己私聊';
+        starting.value = false;
+        return;
+    }
     startId.value = '';
-    router.push({ path: '/chat', query: { userto: String(id) } });
+    starting.value = false;
+    router.push({ path: '/chat', query: { userto: String(targetId) } });
 }
 
 async function refreshActive() {
@@ -300,10 +335,9 @@ onUnmounted(() => {
                     <input
                         v-model="startId"
                         type="text"
-                        inputmode="numeric"
-                        placeholder="输入用户ID发起私聊"
-                        @keydown.enter.prevent="startConversation" />
-                    <button @click="startConversation">开始</button>
+                        placeholder="输入用户ID或用户名发起私聊"
+                        @keydown="onStartKeydown" />
+                    <button :disabled="starting" @click="startConversation">{{ starting ? '查找中' : '开始' }}</button>
                 </div>
                 <div v-if="errorText" class="sideError">{{ errorText }}</div>
                 <div v-if="!listLoaded" class="listLoading">正在加载会话...</div>
@@ -383,7 +417,7 @@ onUnmounted(() => {
                 <div class="placeholder">
                     <div class="placeholderIcon">💬</div>
                     <strong>选择一个会话开始聊天</strong>
-                    <span>也可以在上方输入用户ID，打开指定成员的私聊</span>
+                    <span>也可以在上方输入用户ID或用户名，打开指定成员的私聊</span>
                 </div>
             </main>
         </div>
@@ -491,6 +525,10 @@ h1 {
     color: #fff;
     font-size: 13px;
     cursor: pointer;
+}
+.newChat button:disabled {
+    background: #cbd5e1;
+    cursor: default;
 }
 .sideError {
     margin: 8px 12px 0;
