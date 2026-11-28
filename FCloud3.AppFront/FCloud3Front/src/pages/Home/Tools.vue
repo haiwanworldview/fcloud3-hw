@@ -57,7 +57,7 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
-        <h2>RailMaptoolKit</h2>
+        <h2>Rail Map Toolkit</h2>
         <div class="author">代码贡献 ChitoWong thekingofcity langonginc SS9G-0047</div>
         <div class="intro">使用RM系类的地铁绘图工具包绘图</div>
         <div class="links">
