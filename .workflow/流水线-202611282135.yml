@@ -1,0 +1,42 @@
+version: "1.0"
+name: 流水线-202611282135
+displayName: 流水线-202611282135
+stages:
+- name: 拉取代码
+  displayName: 拉取代码
+  strategy: fast
+  trigger: manual
+  steps:
+  - step: custom-build@custom
+    name: a2257a95-9d1b-4284-83c9-3e93ec73399d
+    displayName: 构建docker镜像并导出TAR包
+    upstreamArtifacts: []
+    commands:
+    - docker build -t fcloud3 .
+    - docker save fcloud3 -o fcloud3.tar
+    strategy:
+      retry: "0"
+      resource:
+        cpu: "2"
+        memory: "4"
+- name: 打包
+  displayName: 打包
+  strategy: naturally
+  trigger: auto
+  steps:
+  - step: publish@general_artifacts
+    name: a433d408-74cf-494f-95aa-2ba05afb37c6
+    displayName: 上传镜像包提供下载
+    dependArtifact: BUILD_ARTIFACT
+    artifactName: FCloud3
+    strategy:
+      retry: "0"
+triggers:
+  trigger: auto
+  push:
+    branches:
+      prefix:
+      - ""
+      precise: []
+      include: []
+notify: []
