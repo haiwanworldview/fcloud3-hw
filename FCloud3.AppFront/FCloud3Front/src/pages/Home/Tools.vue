@@ -141,6 +141,16 @@ onUnmounted(()=>{
         </div>
     </div>
     <div class="toolItem">
+        <h2>Mini Metro Web</h2>
+        <div class="author">代码贡献 江户川瑞安</div>
+        <div class="intro">使用迷你地铁样式地铁线路图绘制器绘制地铁线路图</div>
+        <div class="links">
+            <a href="https://mini-metro-web.gitlab.io" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/RyanEdo/mini-metro-web" target="_blank">项目源码</a>
+        </div>
+    </div>
+    <div class="toolItem">
         <h2>GPS-PFD</h2>
         <div class="author">代码贡献 SamToki团队</div>
         <div class="intro">运用GPS或手动模拟PFD(主飞行显示器)</div>
