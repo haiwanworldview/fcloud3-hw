@@ -103,7 +103,7 @@ onUnmounted(() => {
             <div class="headIcon">历</div>
             <div>
                 <h1>海岏历换算</h1>
-                <p>公元纪年法 ⇄ 海岏纪年法，沿用公历月日与星期，仅年份相差 1647 年</p>
+                <p>公元纪年法与海岏纪年法互相换算</p>
             </div>
         </header>
 
@@ -113,7 +113,7 @@ onUnmounted(() => {
                 <div class="liveDate">{{ gregorianNow.split(' ').slice(0, 6).join(' ') }}</div>
                 <div class="liveClock">{{ gregorianNow.split(' ').slice(6).join(' ') }}</div>
             </div>
-            <div class="liveArrow">↓ <span>+1647 年</span></div>
+            <div class="liveArrow">↓</div>
             <div class="liveCard future">
                 <div class="cardLabel"><span class="dot purple"></span>海岏纪年法时间</div>
                 <div class="liveDate">{{ haiwanNow.split(' ').slice(0, 6).join(' ') }}</div>
