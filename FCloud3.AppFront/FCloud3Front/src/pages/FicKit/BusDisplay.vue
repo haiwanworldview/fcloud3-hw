@@ -5,17 +5,7 @@ import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 type StyleId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 type ExportFormat = 'png' | 'webp';
 
-const styleOptions: { value: StyleId; label: string }[] = [
-    { value: 1, label: '1 线路终点' },
-    { value: 2, label: '2 红字三栏' },
-    { value: 3, label: '3 蓝字三栏' },
-    { value: 4, label: '4 蓝字双向' },
-    { value: 5, label: '5 下一站' },
-    { value: 6, label: '6 单号码' },
-    { value: 7, label: '7 左转弯' },
-    { value: 8, label: '8 右转弯' },
-    { value: 9, label: '9 刹车提示' }
-];
+const styleOptions: StyleId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const styleId = ref<StyleId>(1);
 const exportFormat = ref<ExportFormat>('png');
@@ -241,8 +231,8 @@ onUnmounted(() => {
             <div class="fieldRow">
                 <label for="displayStyle">样式</label>
                 <select id="displayStyle" v-model.number="styleId" class="styleSelect">
-                    <option v-for="option in styleOptions" :key="option.value" :value="option.value">
-                        {{ option.label }}
+                    <option v-for="option in styleOptions" :key="option" :value="option">
+                        {{ option }}
                     </option>
                 </select>
             </div>
