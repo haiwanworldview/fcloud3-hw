@@ -12,6 +12,7 @@ export interface TopbarModelItem{
 export interface TopbarModelSubItem{
     Title: string
     Link: string
+    MembersOnly?: boolean
 }
 
 export async function getTopbarModel(): Promise<TopbarModel> {
@@ -121,7 +122,8 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     },
                     {
                         Title: "公交电显",
-                        Link: "/FicKit/BusDisplay"
+                        Link: "/FicKit/BusDisplay",
+                        MembersOnly: true
                     },
                     {
                         Title: "线路绘图",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { getTopbarModel } from './topbarModel';
 import itemsImg from '@/assets/items.svg';
 import { TopbarModel } from './topbarModel';
@@ -9,8 +9,21 @@ import { storeToRefs } from 'pinia';
 import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useRouter } from 'vue-router';
+import { UserType } from '@/models/identities/user';
 
 const topbarModel = ref<TopbarModel>();
+const visibleTopbarModel = computed<TopbarModel | undefined>(() => {
+    if (!topbarModel.value)
+        return undefined;
+    const canUseMemberTools = (iden.value?.Id ?? 0) > 0
+        && (iden.value?.Type ?? UserType.Tourist) >= UserType.Member;
+    return {
+        Items: topbarModel.value.Items.map(item => ({
+            ...item,
+            SubItems: item.SubItems?.filter(sub => !sub.MembersOnly || canUseMemberTools)
+        }))
+    };
+});
 const { unreadNotifCount } = storeToRefs(useNotifCountStore())
 const { iden, isLoginValid } = storeToRefs(useIdentityInfoStore())
 const { jumpToSelfUserCenter, jumpToLogin, jumpToRegister } = useIdentityRoutesJump();
@@ -61,8 +74,8 @@ function toggleFold(){
     </div>
 </div>
 <div class="topbarParentShadow"></div>
-<div v-if="topbarModel" class="topbarVert">
-    <TopbarBodyVertical :data="topbarModel" ref="topbarBodyVert"></TopbarBodyVertical>
+<div v-if="visibleTopbarModel" class="topbarVert">
+    <TopbarBodyVertical :data="visibleTopbarModel" ref="topbarBodyVert"></TopbarBodyVertical>
 </div>
 </template>
 

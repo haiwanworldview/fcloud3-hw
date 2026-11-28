@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { UserType } from '@/models/identities/user';
 
 type StyleId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 type ExportFormat = 'png' | 'webp';
 
 const styleOptions: StyleId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const idenStore = useIdentityInfoStore();
+const canUse = computed(() => idenStore.iden.Id > 0 && idenStore.iden.Type >= UserType.Member);
 
 const styleId = ref<StyleId>(1);
 const exportFormat = ref<ExportFormat>('png');
@@ -190,7 +194,18 @@ onUnmounted(() => {
 </script>
 
 <template>
-<div class="busDisplayPage">
+<div v-if="!canUse" class="memberOnlyPage">
+    <div class="memberOnlyCard">
+        <div class="memberOnlyBadge">会员专属</div>
+        <h1>公交电显生成</h1>
+        <p>该工具仅对会员及以上用户开放。登录会员账号后即可使用。</p>
+        <div class="memberOnlyActions">
+            <RouterLink v-if="idenStore.iden.Id <= 0" to="/Login"><button class="primaryBtn">去登录</button></RouterLink>
+            <RouterLink v-else to="/u"><button class="primaryBtn">前往会员设置</button></RouterLink>
+        </div>
+    </div>
+</div>
+<div v-else class="busDisplayPage">
     <div class="pageHead">
         <div>
             <h1>公交电显生成</h1>
@@ -289,6 +304,63 @@ onUnmounted(() => {
 <style scoped lang="scss">
 @use '@/styles/globalValues' as gv;
 
+.memberOnlyPage {
+    box-sizing: border-box;
+    min-height: gv.$body-height;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    background:
+        radial-gradient(circle at 18% 8%, rgba(64, 126, 255, 0.16), transparent 36%),
+        linear-gradient(160deg, #edf3ff 0%, #f7f9ff 48%, #eef3fb 100%);
+}
+.memberOnlyCard {
+    width: min(480px, 100%);
+    padding: 34px 36px;
+    border: 1px solid #dbe7ff;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .92);
+    box-shadow: 0 18px 46px rgba(37, 99, 235, .12);
+    text-align: center;
+}
+.memberOnlyBadge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 600;
+}
+.memberOnlyCard h1 {
+    margin: 14px 0 10px;
+    color: #172033;
+    font-size: 26px;
+}
+.memberOnlyCard p {
+    margin: 0 auto 22px;
+    max-width: 360px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+.memberOnlyActions {
+    display: flex;
+    justify-content: center;
+}
+.memberOnlyActions button {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+}
+.memberOnlyActions button:hover {
+    background: #1d4ed8;
+}
 .busDisplayPage {
     box-sizing: border-box;
     min-height: gv.$body-height;
