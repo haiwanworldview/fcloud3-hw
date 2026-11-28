@@ -100,10 +100,10 @@ onUnmounted(() => {
         <div class="pageGlow pageGlowBottom"></div>
 
         <header class="pageHead">
-            <div class="headIcon">历</div>
+            <div class="headIcon">日</div>
             <div>
                 <h1>海岏历换算</h1>
-                <p>公元纪年法与海岏纪年法互相换算</p>
+                <p>在公元纪年法与海岏纪年法之间互相换算</p>
             </div>
         </header>
 
@@ -160,7 +160,7 @@ onUnmounted(() => {
         </section>
 
         <footer class="pageFoot">
-            海岏历 海岏纪年法换算器 · 原工具规则由 chip127 提供 · 已合并进本站
+            海岏纪年法 v1.0版本 chip127制作/转换
         </footer>
     </div>
 </template>
