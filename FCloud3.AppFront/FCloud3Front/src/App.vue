@@ -5,6 +5,7 @@ import NeedMemberWarning from './components/NeedMemberWarning.vue';
 import { useProvidesSetup } from './provides';
 import Wait from './components/Wait.vue';
 import Footer from './components/Footer.vue';
+import HumanVerification from './components/HumanVerification.vue';
 import { useMainDivDisplayStore } from './utils/globalStores/mainDivDisplay';
 import { storeToRefs } from 'pinia';
 import { onMounted, useTemplateRef } from 'vue';
@@ -44,6 +45,7 @@ onMounted(()=>{ applyStyles(); reportVisit() })
   <Pop ref="pop"></Pop>
   <Wait ref="wait"></Wait>
   <NeedMemberWarning ref="needMemberWarning"></NeedMemberWarning>
+  <HumanVerification></HumanVerification>
   <TopbarParent v-if="displayTopbar"></TopbarParent>
   <div class="main" :class="{displayMarginTop, enforceScrollY}">
     <div class="mainInner" :class="{restrictContentMaxWidth}">

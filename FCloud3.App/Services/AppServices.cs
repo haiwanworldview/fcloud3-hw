@@ -1,6 +1,7 @@
 ﻿using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Middlewares;
 using FCloud3.App.Services.Utils;
+using FCloud3.App.Services.Verification;
 using FCloud3.App.Utils;
 using FCloud3.Sso;
 using FCloud3.Sso.Issuer;
@@ -37,6 +38,7 @@ namespace FCloud3.App.Services
                 option.TrackStatistics = debug;
             });
             services.AddSingleton<ILocatorHash, LocatorHash>();
+            services.AddSingleton<HumanVerificationService>();
             services.AddScoped<WikiParserProviderService>();
             services.AddScoped<ICommitingUserIdProvider, HttpUserIdProvider>();
             services.AddScoped<IOperatingUserIdProvider, HttpUserIdProvider>();
