@@ -114,7 +114,7 @@ onUnmounted(()=>{
                 <button v-if="username==iden?.Name && !user.Deactivated" @click="editInfoSidebar?.extend">编辑信息</button>
                 <button v-if="username==iden?.Name && !user.Deactivated" @click="jumpToGlobalAuthGrants">授权设置</button>
                 <RouterLink v-if="iden?.Id > 0 && username != iden?.Name && !user.Deactivated" :to="{ path: '/chat', query: { userto: user.Id } }">
-                    <button class="minor">发私聊</button>
+                    <button class="minor">点击私聊</button>
                 </RouterLink>
                 <button @click="jumpToMyWikisOverall(user.Id)" class="minor">所有词条</button>
                 <button @click="jumpToHomelessFiles(user.Name)" class="minor">无归属文件</button>

@@ -69,8 +69,10 @@ const emits = defineEmits<{
             <button @click="resetPwd">确认重置密码</button>
         </div>
         <div v-else-if="isSuperAdmin && targetIsStationMaster" class="deactivatedTip">站长的密码只能由站长本人更改</div>
-        <div>
-            私聊功能暂未开发，若有需要请在其任意作品评论区留下qq号等联系方式
+        <div v-if="!isSelf && !user.Deleted">
+            <RouterLink :to="{ path: '/chat', query: { userto: user.Id } }">
+                <button class="chatBtn">点击私聊</button>
+            </RouterLink>
         </div>
     </div>
 </template>
@@ -99,5 +101,18 @@ const emits = defineEmits<{
 }
 select{
     width: 150px;
+}
+.chatBtn{
+    padding: 8px 18px;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 13px;
+    cursor: pointer;
+}
+.chatBtn:hover{
+    border-color: #93c5fd;
+    background: #dbeafe;
 }
 </style>
