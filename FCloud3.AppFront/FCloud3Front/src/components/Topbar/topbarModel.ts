@@ -91,6 +91,10 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                         Link: "/chat"
                     },
                     {
+                        Title: "组内群发",
+                        Link: "/GroupChat"
+                    },
+                    {
                         Title: "用户组",
                         Link: "/UserGroup"
                     },

@@ -33,7 +33,8 @@ namespace FCloud3.Services.Messages
             var relatedGroupIds = models
                 .Where(x => x.Type == NotifType.UserGroupInvite
                     || x.Type == NotifType.GroupJoinRequest
-                    || x.Type == NotifType.GroupJoinResult)
+                    || x.Type == NotifType.GroupJoinResult
+                    || x.Type == NotifType.GroupMention)
                 .Select(x => x.Param1) //param1就是groupId
                 .ToList();
             var relatedGroups = userGroupRepo
@@ -99,6 +100,13 @@ namespace FCloud3.Services.Messages
                     var groupId = x.Param1;
                     var groupName = relatedGroups.Find(x => x.Id==groupId)?.Name ?? "";
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName, groupId, groupName);
+                }
+                if (x.Type == NotifType.GroupMention)
+                {
+                    var gid = x.Param1;
+                    var groupName = relatedGroups.Find(g => g.Id == gid)?.Name ?? "";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        gid, groupName, x.Param2, "在组内群发中@了你");
                 }
                 if (x.Type == NotifType.GroupJoinRequest)
                 {
@@ -436,6 +444,28 @@ namespace FCloud3.Services.Messages
             return notificationRepo.All.Any(x => !x.Deleted
                 && x.Type == NotifType.MemberApply
                 && x.Sender == userId);
+        }
+
+        /// <summary>
+        /// 组内群发中被@：只给被提及的正式成员发送通知
+        /// </summary>
+        public void GroupMention(int groupId, int messageId, List<int> mentionedUserIds)
+        {
+            var sender = operatingUserIdProvider.Get();
+            foreach (var uid in mentionedUserIds.Distinct())
+            {
+                if (uid <= 0 || uid == sender)
+                    continue;
+                notificationRepo.Add(new Notification()
+                {
+                    Sender = sender,
+                    Type = NotifType.GroupMention,
+                    Receiver = uid,
+                    Param1 = groupId,
+                    Param2 = messageId,
+                    Read = false
+                });
+            }
         }
 
         public void UserGroupInvite(int groupId, int invitedUser)

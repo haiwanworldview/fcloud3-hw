@@ -26,6 +26,7 @@ import { HeartbeatRequest } from '@/models/etc/heartbeat';
 import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages/comment';
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
+import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage } from '@/models/messages/groupChat';
 import { OpRecordGetRequest, OpRecordViewModel } from '@/models/messages/opRecord';
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
@@ -1420,6 +1421,29 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as number
+            }
+        },
+        groupChat:{
+            groups: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Groups", "get"
+                )
+                if(resp.success)
+                    return resp.data as GroupChatGroupItem[]
+            },
+            messages: async(groupId:number, beforeId = 0, afterId = 0)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Messages", "get", {groupId, beforeId, afterId}
+                )
+                if(resp.success)
+                    return resp.data as GroupChatHistory
+            },
+            send: async(groupId:number, content:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Send", "postRaw", {groupId, content}
+                )
+                if(resp.success)
+                    return resp.data as GroupChatMessage
             }
         },
         opRecord:{

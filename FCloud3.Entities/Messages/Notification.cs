@@ -41,6 +41,7 @@ namespace FCloud3.Entities.Messages
         ViolationResult = 33,
         CommentReport = 34,
         HighRiskAction = 40,
-        PasswordReset = 41
+        PasswordReset = 41,
+        GroupMention = 50
     }
 }

@@ -8,6 +8,7 @@ import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
+import { useMessageRoutesJump } from './routes/routesJump';
 
 const api = injectApi();
 const notifs = ref<NotifViewItem[]>([])
@@ -16,6 +17,7 @@ const totalCount = ref(0);
 const notifCountStore = useNotifCountStore();
 const {jumpToViewWikiCmt} = useWikiParsingRoutesJump();
 const {jumpToUserGroup} = useIdentityRoutesJump();
+const {jumpToGroupChat} = useMessageRoutesJump();
 const idenStore = useIdentityInfoStore();
 
 let loading = false;
@@ -196,6 +198,12 @@ onUnmounted(()=>{
                 <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 ”用户组的请求
                 <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.GroupMention">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                在“
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToGroupChat(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
+                ”组内群发中@了你
             </div>
             <div v-else-if="n.Type == NotifType.MemberApplyResult">
                 你申请成为会员的请求

@@ -132,6 +132,7 @@ watch(props,async ()=>{
                 <div class="name">{{ data.Name }}</div>
                 <div>组长: <RouterLink :to="`/u/${data.Owner}`">{{ data.Owner }}</RouterLink></div>
                 <div>人数: {{ data.FormalMembers.length }}</div>
+                <RouterLink v-if="data.IsMember" class="groupChatBtn" :to="`/GroupChat/${data.Id}`">进入组内群发</RouterLink>
                 <div v-if="data.IsMember" class="showLabel">
                     <input type="checkbox" v-model="meShowItsLabel" @click="setShowLabel"> 词条中显示本组名称为头衔(词条拥有者小绿标)
                 </div>
@@ -200,6 +201,21 @@ watch(props,async ()=>{
 </template>
 
 <style scoped>
+.groupChatBtn{
+    display: inline-block;
+    margin-top: 8px;
+    padding: 5px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 13px;
+    text-decoration: none;
+}
+.groupChatBtn:hover{
+    border-color: #60a5fa;
+    background: #dbeafe;
+}
 .joinHint{
     text-align: center;
     font-size: 14px;
