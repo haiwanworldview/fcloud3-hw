@@ -57,6 +57,17 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
+        <h2>RailMaptoolKit</h2>
+        <div class="author">代码贡献 ChitoWong thekingofcity langonginc SS9G-0047</div>
+        <div class="intro">使用RM系类的地铁绘图工具包绘图</div>
+        <div class="links">
+            <a href="https://railmapgen.org" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/railmapgen/railmapgen.github.io/" target="_blank">项目源码</a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
+    <div class="toolItem">
         <h2>东璨wiki私服</h2>
         <div class="author">代码贡献 Au 安静</div>
         <div class="intro">挥洒青春的汗水，书写东璨华章</div>
