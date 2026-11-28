@@ -59,7 +59,7 @@ onUnmounted(()=>{
     <div class="toolItem">
         <h2>RailMaptoolKit</h2>
         <div class="author">代码贡献 ChitoWong thekingofcity langonginc SS9G-0047</div>
-        <div class="intro">使用RM系类的地铁绘图工具包绘图</div>
+        <div class="intro">使用RM系列的地铁绘图工具包绘图</div>
         <div class="links">
             <a href="https://railmapgen.org" target="_blank">
                 <button class="ok">进入使用</button></a>
@@ -98,7 +98,7 @@ onUnmounted(()=>{
                 <button class="ok">进入使用</button></a>
             <a href="https://github.com/Unnamed2964/umamichi.moe/" target="_blank">项目源码</a>
         </div>
-    </div＞
+    </div>
     <div class="toolItem">
         <h2>Terraflight 模块化地形飞行模拟器</h2>
         <div class="author">代码贡献 chip127 TraeAI</div>
