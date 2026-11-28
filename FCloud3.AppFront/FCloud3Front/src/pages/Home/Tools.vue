@@ -90,6 +90,16 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
+        <h2>Umamichi的工具箱</h2>
+        <div class="author">代码贡献 Umamichi</div>
+        <div class="intro">使用Umamichi开发的工具箱</div>
+        <div class="links">
+            <a href="https://umamichi.moe" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/Unnamed2964/umamichi.moe/" target="_blank">项目源码</a>
+        </div>
+    </div＞
+    <div class="toolItem">
         <h2>Terraflight 模块化地形飞行模拟器</h2>
         <div class="author">代码贡献 chip127 TraeAI</div>
         <div class="intro">模块化地形飞行模拟器第一版，为使用AI生成、由chip127修改的先行初步试验版，仅为测试可行性，未来后续版本将代入海岏地形预设及东璨地形预设</div>
