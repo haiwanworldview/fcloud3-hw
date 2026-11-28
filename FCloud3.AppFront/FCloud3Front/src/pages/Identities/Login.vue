@@ -15,6 +15,7 @@ import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { authConfigDefault, AuthLocalConfig } from '@/utils/localConfig/models/auth';
 import { guideInfo } from '@/utils/guideInfo';
 import { useFeVersionChecker } from '@/utils/feVersionCheck/feVersionCheck';
+import { requestHumanVerification } from '@/utils/humanVerificationGate';
 
 const props = defineProps<{
     backAfterSuccess:string
@@ -35,6 +36,22 @@ var pop:Ref<InstanceType<typeof Pop>>
 const router = useRouter();
 const { jumpToRegister } = useIdentityRoutesJump();
 const notifCountStore = useNotifCountStore()
+let actionTicket = '';
+let actionTicketAt = 0;
+async function prepareVerification() {
+    try {
+        actionTicket = await requestHumanVerification('登录');
+        actionTicketAt = Date.now();
+    }
+    catch {}
+}
+async function ensureActionTicket() {
+    if (actionTicket && Date.now() - actionTicketAt < 4 * 60 * 1000)
+        return actionTicket;
+    actionTicket = await requestHumanVerification('登录');
+    actionTicketAt = Date.now();
+    return actionTicket;
+}
 
 async function Login(){
     const identifier = userName.value.trim()
@@ -48,10 +65,20 @@ async function Login(){
     }
     authLocalConfig.expireHours = needExpire.value;
     saveLocalConfig(authLocalConfig);
+    let verificationTicket:string;
+    try {
+        verificationTicket = await ensureActionTicket();
+    }
+    catch {
+        return;
+    }
+    actionTicket = '';
+    actionTicketAt = 0;
     const token = await api.identites.auth.login({
         userName:identifier,
         password:password.value,
-        expHours:needExpire.value
+        expHours:needExpire.value,
+        humanVerificationTicket:verificationTicket
     })
     if (token) {
         httpClient.setToken(token);
@@ -109,6 +136,7 @@ onMounted(async()=>{
     authLocalConfig = (readLocalConfig('auth') || authConfigDefault()) as AuthLocalConfig;
     needExpire.value = authLocalConfig.expireHours || 72;
     await identityInfoProvider.getIdentityInfo(true);
+    void prepareVerification();
 })
 onUnmounted(()=>{
     recoverTitle()

@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using System.Text;
 using FCloud3.App.Services.Utils;
+using FCloud3.App.Services.Verification;
 using FCloud3.Services.Identities;
 using FCloud3.Services.Etc;
 using Microsoft.AspNetCore.Mvc;
@@ -15,24 +16,30 @@ namespace FCloud3.App.Controllers.Identities
         private readonly HttpUserInfoService _userInfo;
         private readonly IConfiguration _config;
         private readonly ILogger<AuthController> _logger;
+        private readonly HumanVerificationService _humanVerification;
 
         public AuthController(
             UserService userService,
             HttpUserInfoService userInfo,
             IConfiguration config,
-            ILogger<AuthController> logger)
+            ILogger<AuthController> logger,
+            HumanVerificationService humanVerification)
         {
             _userService = userService;
             _userInfo = userInfo;
             _config = config;
             _logger = logger;
+            _humanVerification = humanVerification;
         }
-        public IActionResult Login(string? userName, string? password, int expHours)
+        public IActionResult Login(string? userName, string? password, int expHours, string? humanVerificationTicket)
         {
             _logger.LogInformation("登录请求：{userName}",userName);
 
             if (userName is null || password is null)
                 return this.ApiFailedResp("请填写用户名和密码");
+            var ip = HumanVerificationService.ResolveClientIp(HttpContext);
+            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                return this.ApiFailedResp(verifyErr);
             var u = _userService.TryMatchLoginPwd(userName, password, out string? errmsg);
             if (u is null)
                 return this.ApiFailedResp(errmsg);

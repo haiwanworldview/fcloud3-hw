@@ -51,7 +51,7 @@ export class Api{
     }
     identites = {
         auth:{
-            login: async(reqObj:{userName:string,password:string,expHours:number})=>{
+            login: async(reqObj:{userName:string,password:string,expHours:number,humanVerificationTicket?:string})=>{
                 var res = await this.httpClient.request(
                     "/api/Auth/Login",
                     "postForm",
@@ -90,11 +90,11 @@ export class Api{
             },
         },
         user:{
-            create: async(name:string, pwd:string, inviteCode?:string)=>{
+            create: async(name:string, pwd:string, inviteCode?:string, humanVerificationTicket?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/Create",
                     "postForm",
-                    {name, pwd, inviteCode},
+                    {name, pwd, inviteCode, humanVerificationTicket},
                     "已成功注册",
                     true
                 )

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { injectHttp, injectPop } from '@/provides';
+import { completeHumanVerification, humanVerificationGate } from '@/utils/humanVerificationGate';
 
 type ChallengeIcon = {
     id: number
@@ -74,6 +75,14 @@ async function openVerification() {
     await loadChallenge();
 }
 
+watch(() => humanVerificationGate.request?.id, () => {
+    if (!humanVerificationGate.request)
+        return;
+    visible.value = true;
+    if (!challenge.value && !loading.value)
+        loadChallenge();
+}, { immediate: true });
+
 async function loadChallenge() {
     loading.value = true;
     submitting.value = false;
@@ -120,10 +129,15 @@ async function submit() {
     }, undefined, true, true);
 
     if (res.success) {
+        const ticket = res.data?.ticket as string | undefined;
+        const wasActionVerification = humanVerificationGate.request !== null;
         visible.value = false;
         submitting.value = false;
         challenge.value = null;
-        pop.value?.show('人机验证已通过，20 分钟内不再提示', 'success');
+        if (wasActionVerification)
+            completeHumanVerification(ticket);
+        else
+            pop.value?.show('人机验证已通过', 'success');
         return;
     }
 
@@ -165,7 +179,6 @@ onUnmounted(() => {
             </div>
             <div class="hvHeadText">
                 <h2>安全验证</h2>
-                <p>每 20 分钟验证一次，本次随机抽取一种验证方式</p>
             </div>
             <span class="hvBadge">人机验证</span>
         </header>
@@ -237,7 +250,6 @@ onUnmounted(() => {
                 {{ submitting ? '验证中…' : '验证' }}
             </button>
             <button v-if="message && !challenge" class="hvSubmit hvRetry" type="button" @click="loadChallenge">重新获取题目</button>
-            <p class="hvFootTip">验证通过后，同一 IP 在 20 分钟内不再弹出验证</p>
         </div>
 
         <div v-else class="hvErrorState">
@@ -451,7 +463,6 @@ onUnmounted(() => {
     &:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 }
 .hvRetry { background: #64748b; box-shadow: none; }
-.hvFootTip { margin: 10px 0 0; color: #94a3b8; font-size: 10px; text-align: center; }
 .hvLoading,
 .hvErrorState {
     display: flex;

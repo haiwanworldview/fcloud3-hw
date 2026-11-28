@@ -37,6 +37,8 @@ namespace FCloud3.App.Services.Verification
         public string? errmsg { get; set; }
         public HumanVerificationStatus? status { get; set; }
         public CaptchaChallenge? challenge { get; set; }
+        /// <summary>验证成功后签发的一次性操作票据，用于登录、注册等敏感操作</summary>
+        public string? ticket { get; set; }
 
         public static HumanVerificationResult Ok(HumanVerificationStatus status)
             => new() { success = true, status = status };
@@ -57,16 +59,24 @@ namespace FCloud3.App.Services.Verification
         private const int SliderTolerance = 4;
         private const int MaxFailuresBeforeBlock = 6;
         private static readonly TimeSpan BlockDuration = TimeSpan.FromMinutes(2);
+        private static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(5);
 
         private readonly object _lock = new();
         private readonly Dictionary<string, IpState> _states = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ChallengeRecord> _challenges = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, TicketRecord> _tickets = new(StringComparer.Ordinal);
 
         private sealed class IpState
         {
             public DateTime? LastVerifiedUtc { get; set; }
             public int FailCount { get; set; }
             public DateTime? BlockedUntilUtc { get; set; }
+        }
+
+        private sealed class TicketRecord
+        {
+            public required string Ip { get; init; }
+            public required DateTime ExpiresUtc { get; init; }
         }
 
         private sealed class ChallengeRecord
@@ -254,12 +264,61 @@ namespace FCloud3.App.Services.Verification
                 foreach (var key in _challenges.Where(x => x.Value.Ip == ip).Select(x => x.Key).ToList())
                     _challenges.Remove(key);
 
-                return HumanVerificationResult.Ok(new HumanVerificationStatus
+                RemoveExpiredTickets(now);
+                var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant();
+                _tickets[ticket] = new TicketRecord
+                {
+                    Ip = ip,
+                    ExpiresUtc = now.Add(TicketLifetime)
+                };
+
+                var result = HumanVerificationResult.Ok(new HumanVerificationStatus
                 {
                     required = false,
                     remainingSeconds = IntervalMinutes * 60
                 });
+                result.ticket = ticket;
+                return result;
             }
+        }
+
+        /// <summary>
+        /// 验证成功后的一次性票据，5 分钟内有效，同一张票据只能用于一次登录或注册。
+        /// </summary>
+        public bool ConsumeTicket(string ip, string? ticket, out string? errmsg)
+        {
+            errmsg = null;
+            lock (_lock)
+            {
+                var now = DateTime.UtcNow;
+                RemoveExpiredTickets(now);
+                if (string.IsNullOrWhiteSpace(ticket)
+                    || !_tickets.TryGetValue(ticket, out var record)
+                    || record.Ip != ip
+                    || record.ExpiresUtc <= now)
+                {
+                    errmsg = "请先完成安全验证";
+                    return false;
+                }
+                _tickets.Remove(ticket);
+                return true;
+            }
+        }
+
+        private void RemoveExpiredTickets(DateTime now)
+        {
+            foreach (var key in _tickets.Where(x => x.Value.ExpiresUtc <= now).Select(x => x.Key).ToList())
+                _tickets.Remove(key);
+        }
+
+        public static string ResolveClientIp(HttpContext context)
+        {
+            var ip = context.Connection.RemoteIpAddress;
+            if (ip is null)
+                return "unknown";
+            if (ip.IsIPv4MappedToIPv6)
+                ip = ip.MapToIPv4();
+            return ip.ToString();
         }
 
         private IpState GetState(string ip)

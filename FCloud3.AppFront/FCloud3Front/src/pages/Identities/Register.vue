@@ -8,12 +8,29 @@ import Notice from '@/components/Notice.vue';
 import { RouterLink } from 'vue-router';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 import { guideInfo } from '@/utils/guideInfo';
+import { requestHumanVerification } from '@/utils/humanVerificationGate';
 
 const { jumpToLogin } = useIdentityRoutesJump();
 const userName = ref<string>("");
 const password = ref<string>("");
 const passwordRepeat = ref<string>("");
 const inviteCode = ref<string>("");
+let actionTicket = '';
+let actionTicketAt = 0;
+async function prepareVerification() {
+    try {
+        actionTicket = await requestHumanVerification('注册');
+        actionTicketAt = Date.now();
+    }
+    catch {}
+}
+async function ensureActionTicket() {
+    if (actionTicket && Date.now() - actionTicketAt < 4 * 60 * 1000)
+        return actionTicket;
+    actionTicket = await requestHumanVerification('注册');
+    actionTicketAt = Date.now();
+    return actionTicket;
+}
 
 async function register(){
     if(!userName.value){
@@ -28,7 +45,16 @@ async function register(){
         pop.value.show("前后两次输入密码不一致", "failed");
         return;
     }
-    const res = await api.identites.user.create(userName.value, password.value, inviteCode.value.trim() || undefined)
+    let verificationTicket:string;
+    try {
+        verificationTicket = await ensureActionTicket();
+    }
+    catch {
+        return;
+    }
+    actionTicket = '';
+    actionTicketAt = 0;
+    const res = await api.identites.user.create(userName.value, password.value, inviteCode.value.trim() || undefined, verificationTicket)
     if(res){
         jumpToLogin(false)
     }
@@ -42,6 +68,7 @@ onMounted(async()=>{
     api = injectApi();
     pop = injectPop();
     applyWay.value = guideInfo.applyMember || "暂不开放申请"
+    void prepareVerification();
 })
 onUnmounted(()=>{recoverTitle()})
 </script>

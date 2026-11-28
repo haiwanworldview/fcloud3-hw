@@ -1,6 +1,7 @@
 ﻿using FCloud3.App.Models.COM;
 using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
+using FCloud3.App.Services.Verification;
 using FCloud3.Entities.Identities;
 using FCloud3.Repos.Etc.Index;
 using FCloud3.Services.Identities;
@@ -15,18 +16,21 @@ namespace FCloud3.App.Controllers.Identities
         private readonly UserService _userService;
         private readonly ApplicationService _applicationService;
         private readonly HttpUserInfoService _user;
+        private readonly HumanVerificationService _humanVerification;
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.User;
 
-        public UserController(UserService userService, ApplicationService applicationService, HttpUserInfoService user)
+        public UserController(UserService userService, ApplicationService applicationService, HttpUserInfoService user,
+            HumanVerificationService humanVerification)
         {
             _userService = userService;
             _applicationService = applicationService;
             _user = user;
+            _humanVerification = humanVerification;
         }
 
         private const int registerRestrictSecs = 30;
         private static DateTime lastCreateRequest = DateTime.Now.AddSeconds(-registerRestrictSecs*2);
-        public IActionResult Create(string? name, string? pwd, string? inviteCode)
+        public IActionResult Create(string? name, string? pwd, string? inviteCode, string? humanVerificationTicket)
         {
             var lastCreatePassed = (int)(DateTime.Now - lastCreateRequest).TotalSeconds;
             if (lastCreatePassed < registerRestrictSecs)
@@ -34,6 +38,9 @@ namespace FCloud3.App.Controllers.Identities
                 int wait = registerRestrictSecs - lastCreatePassed;
                 return this.ApiFailedResp($"【限流】请等待{wait}秒后重试");
             }
+            var ip = HumanVerificationService.ResolveClientIp(HttpContext);
+            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                return this.ApiFailedResp(verifyErr);
             if (!_userService.TryCreate(name, pwd, inviteCode, out string? errmsg))
             {
                 return this.ApiFailedResp(errmsg);
