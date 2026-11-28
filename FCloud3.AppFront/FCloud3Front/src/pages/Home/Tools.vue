@@ -131,6 +131,16 @@ onUnmounted(()=>{
         <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
+        <h2>滨蜀酱的小金库</h2>
+        <div class="author">代码贡献 binshu2233</div>
+        <div class="intro">滨蜀的工具箱</div>
+        <div class="links">
+            <a href="https://binshu.icu" target="_blank">
+                <button class="ok">进入使用</button></a>
+            <a href="https://gitee.com/binshu2233" target="_blank">作者首页</a>
+        </div>
+    </div>
+    <div class="toolItem">
         <h2>地形图生成器</h2>
         <div class="author">代码贡献 Au</div>
         <div class="intro">使用随机算法生成富有轮廓细节的地形图，可用于获取灵感或直接作为创作底图</div>
