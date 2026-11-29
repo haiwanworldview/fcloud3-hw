@@ -32,7 +32,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1747,6 +1747,24 @@ export class Api{
             deleteFile: async(id:number, verifyPwd:string)=>{
                 const resp = await this.httpClient.request("/api/AdminQuery/DeleteFile", "postForm", {id, verifyPwd}, "文件已删除", true)
                 return resp.success
+            },
+            privateChatLog: async(user1:string, user2:string, date:string, skip:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AdminQuery/PrivateChatLog",
+                    "get",
+                    {user1, user2, date, skip})
+                if(resp.success){
+                    return resp.data as AdminChatLogResult
+                }
+            },
+            groupChatLog: async(group:string, date:string, skip:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AdminQuery/GroupChatLog",
+                    "get",
+                    {group, date, skip})
+                if(resp.success){
+                    return resp.data as AdminChatLogResult
+                }
             },
             dailyLog: async(date:string)=>{
                 const resp = await this.httpClient.request("/api/AdminQuery/DailyLog", "get", {date})

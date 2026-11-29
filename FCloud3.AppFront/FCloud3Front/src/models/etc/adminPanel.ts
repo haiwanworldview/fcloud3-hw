@@ -165,3 +165,39 @@ export interface EmailSettingsData {
     UpdatedBy: number
     UpdatedByName: string
 }
+
+export interface AdminChatAttachment{
+    Type:number
+    TypeText:string
+    Name:string
+    ByteCount:number
+    MimeType:string
+}
+
+export interface AdminChatQuote{
+    Type:number
+    TypeText:string
+    TargetId:number
+}
+
+export interface AdminChatLogItem{
+    Id:number
+    SenderId:number
+    SenderName:string
+    TargetId:number
+    TargetName:string
+    Content:string
+    Time:string
+    Read:boolean|null
+    Attachment:AdminChatAttachment|null
+    Quote:AdminChatQuote|null
+    Mentions:string[]
+}
+
+export interface AdminChatLogResult{
+    Mode:string
+    Title:string
+    TotalCount:number
+    HasMore:boolean
+    Items:AdminChatLogItem[]
+}

@@ -3,16 +3,18 @@ using FCloud3.App.Services.Utils;
 using FCloud3.Services.Etc;
 using FCloud3.Entities.Identities;
 using FCloud3.Services.Identities;
+using FCloud3.Services.Messages;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FCloud3.App.Controllers.Identities
 {
-    public class AdminQueryController(AdminQueryService adminQueryService, DailyLogService dailyLogService, EmailSettingsService emailSettingsService, HttpUserInfoService userInfo) : Controller
+    public class AdminQueryController(AdminQueryService adminQueryService, DailyLogService dailyLogService, EmailSettingsService emailSettingsService, AdminChatLogService adminChatLogService, HttpUserInfoService userInfo) : Controller
     {
         private readonly AdminQueryService _adminQueryService = adminQueryService;
         private readonly DailyLogService _dailyLogService = dailyLogService;
         private readonly EmailSettingsService _emailSettingsService = emailSettingsService;
+        private readonly AdminChatLogService _adminChatLogService = adminChatLogService;
         private readonly HttpUserInfoService _userInfo = userInfo;
 
         [Authorize]
@@ -261,6 +263,32 @@ namespace FCloud3.App.Controllers.Identities
         public IActionResult QueryWiki(int id)
         {
             var res = _adminQueryService.QueryWiki(id, out string? errmsg);
+            if (res is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(res);
+        }
+
+        /// <summary>
+        /// 站长只读查看两个用户之间的全部私聊记录。date 为空表示不限日期。
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.StationMaster)]
+        public IActionResult PrivateChatLog(string? user1, string? user2, string? date, int skip = 0)
+        {
+            var res = _adminChatLogService.QueryPrivate(user1, user2, date, skip, out string? errmsg);
+            if (res is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(res);
+        }
+
+        /// <summary>
+        /// 站长只读查看指定用户组的全部群聊记录。date 为空表示不限日期。
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.StationMaster)]
+        public IActionResult GroupChatLog(string? group, string? date, int skip = 0)
+        {
+            var res = _adminChatLogService.QueryGroup(group, date, skip, out string? errmsg);
             if (res is null)
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp(res);

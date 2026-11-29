@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminChatLogItem } from '@/models/etc/adminPanel';
 import { applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
@@ -202,6 +202,75 @@ async function doQuery(){
     querying.value = false;
 }
 
+
+/** 站长：只读查看私聊/群聊记录 */
+const chatLogMode = ref<'private'|'group'>('private')
+const chatUser1 = ref('')
+const chatUser2 = ref('')
+const chatGroup = ref('')
+const chatLogDate = ref('')
+const chatLog = ref<AdminChatLogResult|null>(null)
+const chatLogLoading = ref(false)
+const chatLogLoaded = ref(false)
+function resetChatLog(){
+    chatLog.value = null
+    chatLogLoaded.value = false
+}
+async function queryChatLog(append = false){
+    if(!isStationMaster.value)
+        return
+    if(chatLogMode.value === 'private'){
+        if(!chatUser1.value.trim() || !chatUser2.value.trim()){
+            pop.value?.show('请填写用户1和用户2的ID或用户名','warning')
+            return
+        }
+    }else if(!chatGroup.value.trim()){
+        pop.value?.show('请填写用户组ID或用户组名','warning')
+        return
+    }
+    chatLogLoading.value = true
+    const skip = append ? (chatLog.value?.Items.length ?? 0) : 0
+    const data = chatLogMode.value === 'private'
+        ? await api.etc.adminQuery.privateChatLog(chatUser1.value.trim(), chatUser2.value.trim(), chatLogDate.value, skip)
+        : await api.etc.adminQuery.groupChatLog(chatGroup.value.trim(), chatLogDate.value, skip)
+    chatLogLoading.value = false
+    if(!data)
+        return
+    if(append && chatLog.value){
+        chatLog.value.Items.push(...data.Items)
+        chatLog.value.TotalCount = data.TotalCount
+        chatLog.value.HasMore = data.HasMore
+    }else{
+        chatLog.value = data
+    }
+    chatLogLoaded.value = true
+}
+function clearChatLogDate(){
+    chatLogDate.value = ''
+    resetChatLog()
+}
+function formatBytes(n:number){
+    if(n <= 0)
+        return '0 B'
+    if(n < 1024)
+        return `${n} B`
+    if(n < 1024 * 1024)
+        return `${(n / 1024).toFixed(1)} KB`
+    return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+function chatAttachmentText(item:AdminChatLogItem){
+    const a = item.Attachment
+    if(!a)
+        return ''
+    return `${a.TypeText}：${a.Name || '未命名'}（${formatBytes(a.ByteCount)}）`
+}
+function chatQuoteText(item:AdminChatLogItem){
+    const q = item.Quote
+    return q ? `引用${q.TypeText}（ID:${q.TargetId}）` : ''
+}
+function chatMentionText(item:AdminChatLogItem){
+    return item.Mentions.length ? `@ ${item.Mentions.join('、')}` : ''
+}
 
 /** 当日整合日志 */
 function localDateStr(d = new Date()){
@@ -670,7 +739,7 @@ onUnmounted(()=>{
             <button @click="jumpToLogin()">前往登录</button>
         </div>
         <div v-else-if="!isAdmin" class="guard">
-            <div>该页面仅管理/超管可访问</div>
+            <div>该页面仅站长/超管/管理可访问</div>
         </div>
         <template v-else>
             <div class="card">
@@ -896,6 +965,72 @@ onUnmounted(()=>{
                         <span class="adminOpsStatus">当前：{{ fileRes.Status }}</span>
                         <button :disabled="adminActing" @click="toggleFileHidden">{{ fileRes.Hidden ? '取消隐藏文件' : '隐藏文件' }}</button>
                         <button class="dangerBtn" :disabled="adminActing" @click="removeFile">删除文件</button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="isStationMaster" class="card chatLogCard">
+                <div class="cardHeader">
+                    <h2>聊天记录查看</h2>
+                    <span class="issueTag">仅站长 · 只读</span>
+                </div>
+                <p class="hint">仅站长可查看全部私聊和用户组群聊记录。只能查看，不能发送、修改或删除消息；日期不填表示查看全部聊天记录。</p>
+                <div class="queryType">
+                    <label><input type="radio" value="private" v-model="chatLogMode" @change="resetChatLog"/> 私聊记录</label>
+                    <label><input type="radio" value="group" v-model="chatLogMode" @change="resetChatLog"/> 群聊记录</label>
+                </div>
+                <div v-if="chatLogMode === 'private'" class="chatLogUserRow">
+                    <input v-model="chatUser1" placeholder="用户1：用户ID或用户名"/>
+                    <span>与</span>
+                    <input v-model="chatUser2" placeholder="用户2：用户ID或用户名"/>
+                </div>
+                <div v-else class="chatLogUserRow">
+                    <input v-model="chatGroup" placeholder="用户组ID或用户组名"/>
+                </div>
+                <div class="chatLogToolbar">
+                    <label>日期</label>
+                    <input type="date" v-model="chatLogDate" @change="resetChatLog"/>
+                    <button class="minor" @click="clearChatLogDate">全部日期</button>
+                    <button class="saveBtn" :disabled="chatLogLoading" @click="queryChatLog(false)">{{ chatLogLoading ? '查询中…' : '查询记录' }}</button>
+                </div>
+                <div v-if="chatLogLoaded" class="chatLogResult">
+                    <div v-if="chatLog" class="chatLogTitle">
+                        <strong>{{ chatLog.Title }}</strong>
+                        <span>共 {{ chatLog.TotalCount }} 条，已显示 {{ chatLog.Items.length }} 条</span>
+                    </div>
+                    <div v-if="chatLog && chatLog.Items.length" class="chatLogTableWrap">
+                        <table class="issueTable chatLogTable">
+                            <thead><tr>
+                                <th>时间</th><th>发送人</th><th>{{ chatLogMode === 'private' ? '接收人' : '用户组' }}</th><th>内容</th><th>附件与引用</th><th v-if="chatLogMode === 'private'">状态</th>
+                            </tr></thead>
+                            <tbody>
+                                <tr v-for="item in chatLog.Items" :key="item.Id">
+                                    <td class="chatLogTime">{{ item.Time }}</td>
+                                    <td class="chatLogPerson">
+                                        {{ item.SenderName }}
+                                        <div>ID:{{ item.SenderId }}</div>
+                                    </td>
+                                    <td class="chatLogPerson">
+                                        {{ item.TargetName }}
+                                        <div>ID:{{ item.TargetId }}</div>
+                                    </td>
+                                    <td class="chatLogContent">
+                                        <div>{{ item.Content || '（无文本）' }}</div>
+                                        <div v-if="item.Mentions.length" class="chatLogMention">{{ chatMentionText(item) }}</div>
+                                    </td>
+                                    <td class="chatLogExtra">
+                                        <div v-if="item.Attachment">{{ chatAttachmentText(item) }}</div>
+                                        <div v-if="item.Quote">{{ chatQuoteText(item) }}</div>
+                                        <span v-if="!item.Attachment && !item.Quote">—</span>
+                                    </td>
+                                    <td v-if="chatLogMode === 'private'" class="chatLogRead">{{ item.Read ? '已读' : '未读' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div v-else-if="chatLog" class="issueEmpty">该条件下没有聊天记录</div>
+                    <div v-if="chatLog && chatLog.HasMore" class="chatLogMore">
+                        <button :disabled="chatLogLoading" @click="queryChatLog(true)">{{ chatLogLoading ? '加载中…' : '加载更多' }}</button>
                     </div>
                 </div>
             </div>
@@ -1256,6 +1391,98 @@ h2{
         padding: 6px 8px;
     }
 }
+.chatLogUserRow{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    input{
+        width: 260px;
+        padding: 6px 8px;
+    }
+    span{
+        color: #666;
+    }
+}
+.chatLogToolbar{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    label{
+        color: #444;
+    }
+    input{
+        padding: 5px 8px;
+    }
+}
+.chatLogResult{
+    border-top: 1px dashed #d8dbe0;
+    padding-top: 12px;
+}
+.chatLogTitle{
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 10px;
+    color: #374151;
+    span{
+        color: #888;
+        font-size: 12px;
+    }
+}
+.chatLogTableWrap{
+    overflow-x: auto;
+}
+.chatLogTable{
+    min-width: 900px;
+    .chatLogTime{
+        white-space: nowrap;
+        color: #666;
+    }
+    .chatLogPerson{
+        min-width: 120px;
+        word-break: break-word;
+        div{
+            color: #999;
+            font-size: 12px;
+            margin-top: 3px;
+        }
+    }
+    .chatLogContent{
+        min-width: 240px;
+        width: 36%;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .chatLogMention{
+        color: #2563eb;
+        font-size: 12px;
+        margin-top: 5px;
+    }
+    .chatLogExtra{
+        min-width: 150px;
+        font-size: 12px;
+        color: #555;
+        word-break: break-word;
+    }
+    .chatLogRead{
+        white-space: nowrap;
+        color: #666;
+    }
+}
+.chatLogMore{
+    text-align: center;
+    margin-top: 12px;
+    button{
+        padding: 5px 18px;
+        border: 1px solid #d1d5db;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+}
+
 .adminOpsPanel{
     margin-top: 16px;
     padding-top: 14px;
