@@ -66,6 +66,30 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp(HumanVerificationFailureLogService.List(take));
         }
 
+        /// <summary>
+        /// 查看人机验证总开关当前状态（管理端）
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult HumanVerificationSetting()
+        {
+            return this.ApiResp(HumanVerificationSettingService.Read());
+        }
+
+        /// <summary>
+        /// 启用或禁用人机验证。禁用后登录、注册、找回密码和高危操作不再要求验证票据。
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult SetHumanVerificationEnabled(bool enabled)
+        {
+            if (!HumanVerificationSettingService.SetEnabled(enabled, _userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, enabled);
+            return this.ApiResp(new { enabled });
+        }
+
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]
         public IActionResult QueryMaterial(int id)

@@ -136,6 +136,13 @@ export interface HumanVerificationFailureItem {
     Method: string
 }
 
+export interface HumanVerificationSettingData {
+    Enabled: boolean
+    Updated: string
+    UpdatedBy: number
+    UpdatedByName: string
+}
+
 export interface InviteCodeItem {
     Id: number
     Code: string

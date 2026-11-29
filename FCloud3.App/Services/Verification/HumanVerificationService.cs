@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using FCloud3.Services.Etc;
 
 namespace FCloud3.App.Services.Verification
 {
@@ -30,6 +31,8 @@ namespace FCloud3.App.Services.Verification
     {
         public bool required { get; set; }
         public int remainingSeconds { get; set; }
+        /// <summary>人机验证总开关是否启用，供前端决定是否弹出验证</summary>
+        public bool enabled { get; set; } = true;
     }
 
     public class HumanVerificationResult
@@ -94,6 +97,9 @@ namespace FCloud3.App.Services.Verification
 
         public HumanVerificationStatus GetStatus(string ip)
         {
+            if (!HumanVerificationSettingService.IsEnabled())
+                return new HumanVerificationStatus { required = false, remainingSeconds = 0, enabled = false };
+
             lock (_lock)
             {
                 var now = DateTime.UtcNow;
@@ -102,24 +108,30 @@ namespace FCloud3.App.Services.Verification
                     return new HumanVerificationStatus
                     {
                         required = true,
-                        remainingSeconds = (int)Math.Ceiling((blockedUntil - now).TotalSeconds)
+                        remainingSeconds = (int)Math.Ceiling((blockedUntil - now).TotalSeconds),
+                        enabled = true
                     };
 
                 if (state.LastVerifiedUtc is null)
-                    return new HumanVerificationStatus { required = true, remainingSeconds = 0 };
+                    return new HumanVerificationStatus { required = true, remainingSeconds = 0, enabled = true };
 
                 var nextAt = state.LastVerifiedUtc.Value.AddMinutes(IntervalMinutes);
                 var remaining = (int)Math.Ceiling((nextAt - now).TotalSeconds);
                 return new HumanVerificationStatus
                 {
                     required = remaining <= 0,
-                    remainingSeconds = Math.Max(0, remaining)
+                    remainingSeconds = Math.Max(0, remaining),
+                    enabled = true
                 };
             }
         }
 
         public HumanVerificationResult IssueChallenge(string ip)
         {
+            if (!HumanVerificationSettingService.IsEnabled())
+                return HumanVerificationResult.Fail("人机验证已关闭",
+                    new HumanVerificationStatus { required = false, remainingSeconds = 0, enabled = false });
+
             lock (_lock)
             {
                 var now = DateTime.UtcNow;
@@ -218,6 +230,10 @@ namespace FCloud3.App.Services.Verification
 
         public HumanVerificationResult Verify(string ip, string? token, string? answer, string? selected)
         {
+            if (!HumanVerificationSettingService.IsEnabled())
+                return HumanVerificationResult.Fail("人机验证已关闭",
+                    new HumanVerificationStatus { required = false, remainingSeconds = 0, enabled = false });
+
             lock (_lock)
             {
                 var now = DateTime.UtcNow;
@@ -298,6 +314,9 @@ namespace FCloud3.App.Services.Verification
         public bool ConsumeTicket(string ip, string? ticket, out string? errmsg)
         {
             errmsg = null;
+            if (!HumanVerificationSettingService.IsEnabled())
+                return true;
+
             lock (_lock)
             {
                 var now = DateTime.UtcNow;

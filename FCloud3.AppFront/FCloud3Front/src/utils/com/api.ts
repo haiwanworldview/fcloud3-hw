@@ -32,7 +32,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1759,6 +1759,22 @@ export class Api{
                 if(resp.success){
                     return resp.data as HumanVerificationFailureItem[]
                 }
+            },
+            humanVerificationSetting: async()=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/HumanVerificationSetting", "get")
+                if(resp.success){
+                    return resp.data as HumanVerificationSettingData
+                }
+            },
+            setHumanVerificationEnabled: async(enabled:boolean, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AdminQuery/SetHumanVerificationEnabled",
+                    "postForm",
+                    {enabled, verifyPwd},
+                    enabled ? "人机验证已启用" : "人机验证已禁用",
+                    true
+                )
+                return resp.success
             },
             remindWiki: async(wikiId:number, content:string)=>{
                 const resp = await this.httpClient.request(

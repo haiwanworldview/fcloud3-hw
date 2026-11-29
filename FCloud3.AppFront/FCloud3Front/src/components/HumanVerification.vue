@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { injectHttp, injectPop } from '@/provides';
-import { completeHumanVerification, humanVerificationGate } from '@/utils/humanVerificationGate';
+import { completeHumanVerification, humanVerificationGate, applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 
 type ChallengeIcon = {
     id: number
@@ -64,8 +64,12 @@ async function checkStatus() {
     if (visible.value || submitting.value)
         return;
     const res = await http.request('/api/HumanVerification/Status', 'get', undefined, undefined, undefined, true);
-    if (res.success && res.data?.required)
-        await openVerification();
+    if (res.success) {
+        if (typeof res.data?.enabled === 'boolean')
+            applyHumanVerificationEnabled(res.data.enabled);
+        if (res.data?.required)
+            await openVerification();
+    }
 }
 
 async function openVerification() {

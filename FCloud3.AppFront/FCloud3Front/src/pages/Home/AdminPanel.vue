@@ -3,7 +3,8 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData } from '@/models/etc/adminPanel';
+import { applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
@@ -286,6 +287,46 @@ const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk
 async function getAdminPwd(action:string){
     return await highRisk.value?.requestPassword(action);
 }
+
+/** 人机验证总开关 */
+const hvEnabled = ref(true)
+const hvSettingLoading = ref(false)
+const hvToggling = ref(false)
+const hvUpdated = ref('')
+const hvUpdatedBy = ref('')
+async function loadHvSetting(){
+    hvSettingLoading.value = true
+    try{
+        const data: HumanVerificationSettingData | undefined = await api.etc.adminQuery.humanVerificationSetting()
+        if(data){
+            hvEnabled.value = data.Enabled
+            hvUpdated.value = data.Updated
+            hvUpdatedBy.value = data.UpdatedByName
+            applyHumanVerificationEnabled(hvEnabled.value)
+        }
+    }
+    finally{
+        hvSettingLoading.value = false
+    }
+}
+async function toggleHvEnabled(){
+    const target = !hvEnabled.value
+    if(!window.confirm(target
+        ? '确定启用人机验证吗？启用后登录、注册、找回密码和高危操作都需要先完成验证。'
+        : '确定禁用人机验证吗？禁用后登录、注册、找回密码和高危操作将不再弹出验证，可能增加被恶意请求的风险。'))
+        return
+    const pwd = await getAdminPwd(target ? '启用人机验证' : '禁用人机验证')
+    if(!pwd) return
+    hvToggling.value = true
+    try{
+        if(await api.etc.adminQuery.setHumanVerificationEnabled(target, pwd))
+            await loadHvSetting()
+    }
+    finally{
+        hvToggling.value = false
+    }
+}
+
 async function reloadQuery(){
     if(userRes.value || wikiRes.value || materialRes.value || fileRes.value)
         await doQuery();
@@ -537,6 +578,7 @@ watch(isAdmin, (v)=>{
         loadRestrictions();
         loadDailyLogs();
         loadHvFailures();
+        loadHvSetting();
     }
 }, {immediate:true})
 onUnmounted(()=>{
@@ -822,6 +864,20 @@ onUnmounted(()=>{
                     <div v-else class="issueEmpty">{{ dailyLogLoading ? '加载中…' : '当天没有操作记录' }}</div>
                 </div>
                 </div>
+            </div>
+
+            <div class="card">
+                <div class="cardHeader">
+                    <h2>人机验证</h2>
+                    <span class="issueTag">{{ hvSettingLoading ? '读取中…' : (hvEnabled ? '已启用' : '已禁用') }}</span>
+                </div>
+                <p class="hint">控制登录、注册、找回密码和高危操作是否先弹出人机验证。关闭后这些操作会直接执行，请仅在确认需要时临时关闭。</p>
+                <div class="queryRow">
+                    <button :class="hvEnabled ? 'dangerBtn' : 'saveBtn'" :disabled="hvSettingLoading || hvToggling" @click="toggleHvEnabled">
+                        {{ hvToggling ? '处理中…' : (hvEnabled ? '禁用人机验证' : '启用人机验证') }}
+                    </button>
+                </div>
+                <p v-if="hvUpdated" class="hint">最后修改：{{ hvUpdated }}<span v-if="hvUpdatedBy">（{{ hvUpdatedBy }}）</span></p>
             </div>
 
             <div class="card">
