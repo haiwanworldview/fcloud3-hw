@@ -359,6 +359,7 @@ namespace FCloud3.Services.Messages
                 return false;
             }
             messageRepo.MarkConversationRead(peerUserId);
+            notificationService.MarkPrivateChatRead(peerUserId);
             return true;
         }
 

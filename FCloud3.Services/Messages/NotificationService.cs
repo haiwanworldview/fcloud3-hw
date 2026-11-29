@@ -286,6 +286,16 @@ namespace FCloud3.Services.Messages
         public void MarkRead(int id) => notificationRepo.MarkRead(id);
         public void MarkAllRead() => notificationRepo.MarkAllRead();
 
+        /// <summary>
+        /// 在私聊窗口把某位用户发来的消息标为已读时，同步读掉通知中心里的私聊通知
+        /// </summary>
+        public void MarkPrivateChatRead(int senderUserId)
+        {
+            if (senderUserId <= 0)
+                return;
+            notificationRepo.MarkPrivateChatRead(senderUserId);
+        }
+
 
         public void CommentWiki(int wikiId, int commentId, int wikiOwner = 0)
         {

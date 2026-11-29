@@ -40,6 +40,15 @@ namespace FCloud3.Repos.Messages
                     .SetProperty(n => n.Updated, DateTime.Now));
             AfterDataChange();
         }
+        public void MarkPrivateChatRead(int senderUserId)
+        {
+            MineUnread
+                .Where(x => x.Type == NotifType.PrivateChat && x.Param1 == senderUserId)
+                .ExecuteUpdate(x => x
+                    .SetProperty(n => n.Read, true)
+                    .SetProperty(n => n.Updated, DateTime.Now));
+            AfterDataChange();
+        }
 
         public IQueryable<Notification> Mine => Existing.Where(x => x.Receiver == _userIdProvider.Get());
         public IQueryable<Notification> MineUnread => Mine.Where(x => !x.Read);
