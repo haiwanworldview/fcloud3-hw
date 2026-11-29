@@ -280,7 +280,7 @@ function localDateStr(d = new Date()){
 const dailyLogDate = ref(localDateStr())
 const dailyLogs = ref<DailyLogItem[]>([])
 const dailyLogLoading = ref(false)
-const dailyLogCollapsed = ref(false)
+const dailyLogCollapsed = ref(true)
 const dailyLogCategory = ref('all')
 const dailyLogKeyword = ref('')
 const dailyLogTabs = computed(()=>{
@@ -331,7 +331,7 @@ function goToday(){
 /** 人机验证失败 */
 const hvFailures = ref<HumanVerificationFailureItem[]>([])
 const hvFailureLoading = ref(false)
-const hvFailureCollapsed = ref(false)
+const hvFailureCollapsed = ref(true)
 const hvFailureKeyword = ref('')
 const filteredHvFailures = computed(()=>{
     const kw = hvFailureKeyword.value.trim().toLowerCase()
@@ -658,7 +658,7 @@ const issues = ref<IssueItem[]>([]);
 const issueCategory = ref<string>('all');
 const issueKeyword = ref<string>('');
 const issueLoading = ref(false)
-const issueCollapsed = ref(false);
+const issueCollapsed = ref(true);
 const issueTabs = computed(()=>[
     { key:'all', label:'全部', count: issues.value.length },
     { key:'hiddenWiki', label:'被隐藏的词条', count: issues.value.filter(x=>x.Category==='hiddenWiki').length },
