@@ -114,12 +114,19 @@ $topbar-body-vert-width: 200px;
     top: 0px;
     right: 0px;
     height: 100vh;
+    height: 100dvh;
     width: $topbar-body-vert-width;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     transition: 0.3s;
     box-shadow: gv.$shadow-lg;
     background-color: gv.$white;
     z-index: 960;
     padding-top: gv.$topbar-height + 12px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     user-select: none;
@@ -145,6 +152,7 @@ $topbar-body-vert-width: 200px;
 }
 .topbarItem{
     position: relative;
+    flex-shrink: 0;
     padding: 12px 16px;
     font-size: 16px;
     border-top: 1px solid gv.$slate-100;
