@@ -17,7 +17,7 @@ const totalCount = ref(0);
 const notifCountStore = useNotifCountStore();
 const {jumpToViewWikiCmt} = useWikiParsingRoutesJump();
 const {jumpToUserGroup} = useIdentityRoutesJump();
-const {jumpToGroupChat} = useMessageRoutesJump();
+const {jumpToChat, jumpToGroupChat} = useMessageRoutesJump();
 const idenStore = useIdentityInfoStore();
 
 let loading = false;
@@ -198,6 +198,19 @@ onUnmounted(()=>{
                 <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToUserGroup(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
                 ”用户组的请求
                 <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.PrivateChat">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                给你发来私聊消息
+                <span class="cmt">“{{ n.P2T }}”</span>
+                <span class="wikiTitle" style="margin-left:8px" @click="markRead(n.Id, ()=>jumpToChat(n.P1))">查看私聊</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.GroupChat">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                在“
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToGroupChat(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
+                ”组内群发中发送了新消息
+                <span class="cmt">“{{ n.P2T }}”</span>
             </div>
             <div v-else-if="n.Type == NotifType.GroupMention">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>

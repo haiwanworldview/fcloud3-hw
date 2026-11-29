@@ -193,6 +193,7 @@ namespace FCloud3.Services.Messages
                 groupMessageExtraRepo.Add(extra);
             }
             result = BuildMessageItem(message, currentUserId, members, extra);
+            notificationService.GroupChat(groupId, messageId, members.Select(x => x.Id), mentionedIds);
             if (mentionedIds.Count > 0)
                 notificationService.GroupMention(groupId, messageId, mentionedIds);
             return true;
@@ -281,6 +282,7 @@ namespace FCloud3.Services.Messages
             var members = Members(groupId, group.OwnerUserId);
             var mentionedIds = ParseMentionIds(message.MentionedUserIds);
             result = BuildMessageItem(message, currentUserId, members, extra);
+            notificationService.GroupChat(groupId, messageId, members.Select(x => x.Id), mentionedIds);
             if (mentionedIds.Count > 0)
                 notificationService.GroupMention(groupId, messageId, mentionedIds);
             return true;

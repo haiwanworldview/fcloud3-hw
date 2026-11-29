@@ -5,11 +5,17 @@ export function useMessageRoutesJump(){
     const jumpToNotifs = () => {
         router.push({name:"notifs"});
     }
+    const jumpToChat = (userId?:number) => {
+        if(userId && userId > 0)
+            router.push({path:"/chat", query:{userto:String(userId)}})
+        else
+            router.push("/chat")
+    }
     const jumpToGroupChat = (groupId?:number) => {
         if(groupId && groupId > 0)
             router.push({name:"groupChat", params:{groupId}})
         else
             router.push({name:"groupChat"})
     }
-    return { jumpToNotifs, jumpToGroupChat }
+    return { jumpToNotifs, jumpToChat, jumpToGroupChat }
 }

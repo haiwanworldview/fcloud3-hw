@@ -18,6 +18,7 @@ namespace FCloud3.Services.Messages
         MaterialRepo materialRepo,
         WikiItemRepo wikiItemRepo,
         IStorage storage,
+        NotificationService notificationService,
         IOperatingUserIdProvider operatingUserIdProvider)
     {
         public const int MaxContentLength = 512;
@@ -213,6 +214,7 @@ namespace FCloud3.Services.Messages
                 extraRepo.Add(extra);
             }
             result = BuildMessageItem(message, currentUserId, extra);
+            notificationService.PrivateChat(receiverId, id);
             return true;
         }
 
@@ -297,6 +299,7 @@ namespace FCloud3.Services.Messages
                 throw;
             }
             result = BuildMessageItem(message, currentUserId, extra);
+            notificationService.PrivateChat(receiverId, id);
             return true;
         }
 

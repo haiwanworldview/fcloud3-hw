@@ -42,6 +42,8 @@ namespace FCloud3.Entities.Messages
         CommentReport = 34,
         HighRiskAction = 40,
         PasswordReset = 41,
-        GroupMention = 50
+        GroupMention = 50,
+        PrivateChat = 51,
+        GroupChat = 52
     }
 }

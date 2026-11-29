@@ -13,6 +13,10 @@ namespace FCloud3.Services.Messages
         UserRepo userRepo,
         WikiItemRepo wikiItemRepo,
         OpRecordRepo opRecordRepo,
+        ChatMessageRepo chatMessageRepo,
+        ChatMessageExtraRepo chatMessageExtraRepo,
+        GroupMessageRepo groupMessageRepo,
+        GroupMessageExtraRepo groupMessageExtraRepo,
         IOperatingUserIdProvider operatingUserIdProvider
         )
     {
@@ -34,12 +38,31 @@ namespace FCloud3.Services.Messages
                 .Where(x => x.Type == NotifType.UserGroupInvite
                     || x.Type == NotifType.GroupJoinRequest
                     || x.Type == NotifType.GroupJoinResult
-                    || x.Type == NotifType.GroupMention)
+                    || x.Type == NotifType.GroupMention
+                    || x.Type == NotifType.GroupChat)
                 .Select(x => x.Param1) //param1就是groupId
                 .ToList();
             var relatedGroups = userGroupRepo
                 .GetRangeByIds(relatedGroupIds)
                 .Select(x => new { x.Id, x.Name, x.OwnerUserId }).ToList();
+            var privateMessageIds = models
+                .Where(x => x.Type == NotifType.PrivateChat)
+                .Select(x => x.Param2)
+                .Distinct()
+                .ToList();
+            var privateMessages = chatMessageRepo.Existing
+                .Where(x => privateMessageIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+            var privateExtras = chatMessageExtraRepo.GetByMessageIds(privateMessageIds);
+            var groupMessageIds = models
+                .Where(x => x.Type == NotifType.GroupChat)
+                .Select(x => x.Param2)
+                .Distinct()
+                .ToList();
+            var groupMessages = groupMessageRepo.Existing
+                .Where(x => groupMessageIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+            var groupExtras = groupMessageExtraRepo.GetByMessageIds(groupMessageIds);
             var curUid = operatingUserIdProvider.Get();
             var curType = userRepo.CachedItemById(curUid)?.Type ?? UserType.Tourist;
 
@@ -169,6 +192,28 @@ namespace FCloud3.Services.Messages
                     var accepted = x.Param2 == 1;
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         wikiId, wikiTitle, x.Param2, accepted ? "已消除" : "已退回重新更改");
+                }
+                if (x.Type == NotifType.PrivateChat)
+                {
+                    var messageId = x.Param2;
+                    var message = privateMessages.GetValueOrDefault(messageId);
+                    var preview = message is null
+                        ? "消息已删除"
+                        : Preview(message.Content, privateExtras.GetValueOrDefault(messageId));
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        senderId, senderName, messageId, preview);
+                }
+                if (x.Type == NotifType.GroupChat)
+                {
+                    var gid = x.Param1;
+                    var groupName = relatedGroups.Find(g => g.Id == gid)?.Name ?? "";
+                    var messageId = x.Param2;
+                    var message = groupMessages.GetValueOrDefault(messageId);
+                    var preview = message is null
+                        ? "消息已删除"
+                        : Preview(message.Content, groupExtras.GetValueOrDefault(messageId));
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        gid, groupName, messageId, preview);
                 }
                 if (x.Type == NotifType.PasswordReset)
                 {
@@ -344,6 +389,34 @@ namespace FCloud3.Services.Messages
             }
         }
 
+        private static string Preview(string? content, ChatMessageExtra? extra)
+        {
+            var text = (content ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            if (text.Length > 0)
+                return text.Length > 40 ? text[..40] + "..." : text;
+            if (extra?.AttachmentType == ChatAttachmentType.Image)
+                return "[图片]";
+            if (extra?.AttachmentType == ChatAttachmentType.File)
+                return $"[文件] {extra.DisplayName}";
+            if (extra is not null && extra.QuoteType != ChatQuoteType.None)
+                return "[引用]";
+            return "[新消息]";
+        }
+
+        private static string Preview(string? content, GroupMessageExtra? extra)
+        {
+            var text = (content ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            if (text.Length > 0)
+                return text.Length > 40 ? text[..40] + "..." : text;
+            if (extra?.AttachmentType == ChatAttachmentType.Image)
+                return "[图片]";
+            if (extra?.AttachmentType == ChatAttachmentType.File)
+                return $"[文件] {extra.DisplayName}";
+            if (extra is not null && extra.QuoteType != ChatQuoteType.None)
+                return "[引用]";
+            return "[新消息]";
+        }
+
         /// <summary>
         /// 高危操作：给所有管理/超管发通知（不发给操作者本人）
         /// </summary>
@@ -460,6 +533,50 @@ namespace FCloud3.Services.Messages
                 {
                     Sender = sender,
                     Type = NotifType.GroupMention,
+                    Receiver = uid,
+                    Param1 = groupId,
+                    Param2 = messageId,
+                    Read = false
+                });
+            }
+        }
+
+        /// <summary>
+        /// 私聊新消息：只给接收人发通知，Param1=发送人，Param2=私聊消息ID
+        /// </summary>
+        public void PrivateChat(int receiverId, int messageId)
+        {
+            var sender = operatingUserIdProvider.Get();
+            if (receiverId <= 0 || receiverId == sender)
+                return;
+            notificationRepo.Add(new Notification
+            {
+                Sender = sender,
+                Type = NotifType.PrivateChat,
+                Receiver = receiverId,
+                Param1 = sender,
+                Param2 = messageId,
+                Read = false
+            });
+        }
+
+        /// <summary>
+        /// 群聊新消息：给除发送人和已被@提醒的成员外的正式成员发通知
+        /// Param1=用户组，Param2=群聊消息ID
+        /// </summary>
+        public void GroupChat(int groupId, int messageId,
+            IEnumerable<int> receiverIds, IEnumerable<int> mentionedUserIds)
+        {
+            var sender = operatingUserIdProvider.Get();
+            var skip = new HashSet<int>(mentionedUserIds) { sender };
+            foreach (var uid in receiverIds.Distinct())
+            {
+                if (uid <= 0 || skip.Contains(uid))
+                    continue;
+                notificationRepo.Add(new Notification
+                {
+                    Sender = sender,
+                    Type = NotifType.GroupChat,
                     Receiver = uid,
                     Param1 = groupId,
                     Param2 = messageId,
