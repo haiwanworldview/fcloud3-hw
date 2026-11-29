@@ -12,14 +12,14 @@
         </div>
     </div>
     <div>
-        本项目以<a href="https://www.apache.org/licenses/LICENSE-2.0.html" target="_blank">Apache-2.0</a>开源协议提供<br/>
+        本项目以<a href="https://www.apache.org/licenses/LICENSE-2.0.html" target="_blank" rel="noopener noreferrer">Apache-2.0</a>开源协议提供<br/>
         任何人有权下载、使用、修改或再分发本项目的源代码和可执行文件，且无义务保持开源。
     </div>
     <div>
-        <a href="https://gitee.com/hw-r/fcloud3-hw/tree/hw/" target="_blank">本站本项目源码(Gitee)</a>
+        <a href="https://gitee.com/hw-r/fcloud3-hw/tree/hw/" target="_blank" rel="noopener noreferrer">本站本项目源码(Gitee)</a>
     </div>
     <div>
-        <a href="https://github.com/haiwanworldview/fcloud3-hw/tree/hw" target="_blank">本站本项目源码(GitHub)</a>
+        <a href="https://github.com/haiwanworldview/fcloud3-hw/tree/hw" target="_blank" rel="noopener noreferrer">本站本项目源码(GitHub)</a>
     </div>
     <div>
         ©源码版权所有：Au 2023-2026
@@ -38,10 +38,8 @@
         对本项目有支持,疑问,修改意愿者，欢迎联系邮箱：3759403663@qq.com
     </div>
     <div>
-        本站远期有计划使用海岏HaiwanInformationController5（Hic5）系统，尽请期待
+        本站远期有计划使用海岏HaiwanInformationController5（Hic5）系统，敬请期待。
     </div>
-</div>
-<div class="footer">
 </div>
 </template>
 
@@ -79,13 +77,5 @@ img{
 }
 a{
     text-decoration: underline;
-}
-.footer{
-    background-color: white;
-    position: fixed;
-    bottom: 0px;
-    left: 0px;
-    right: 0px;
-    box-shadow: 0px 0px 5px 0px #ccc;
 }
 </style>
