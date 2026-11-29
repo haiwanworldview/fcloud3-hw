@@ -1,15 +1,22 @@
 import { useRouter } from "vue-router"
 
+const safeInternalPath = (path:string):string|undefined => {
+    const trimmed = path.trim();
+    if(!trimmed.startsWith('/') || trimmed.startsWith('//'))
+        return undefined;
+    return trimmed;
+}
+
 export function useIdentityRoutesJump(){
     const router = useRouter();
     const jumpToLoginRoute = (backAfterSuccess:boolean | string = true) => {
         let paramValue:string|undefined;
-        if(backAfterSuccess === true){
-            paramValue = 'back';
-        }else if(typeof backAfterSuccess === 'string'){
-            paramValue = backAfterSuccess;
-        }else{
+        if(backAfterSuccess === false){
             paramValue = undefined;
+        }else if(typeof backAfterSuccess === 'string'){
+            paramValue = safeInternalPath(backAfterSuccess);
+        }else if(router.currentRoute.value.name !== 'login'){
+            paramValue = safeInternalPath(router.currentRoute.value.fullPath);
         }
         return {name:'login', params:{backAfterSuccess: paramValue}}
     }

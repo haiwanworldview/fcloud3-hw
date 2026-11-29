@@ -53,6 +53,22 @@ async function ensureActionTicket() {
     return actionTicket;
 }
 
+function resolveBackPath(raw?:string):string|undefined {
+    if(!raw)
+        return undefined;
+    const path = raw.trim();
+    if(!path.startsWith('/') || path.startsWith('//'))
+        return undefined;
+    try {
+        const resolved = router.resolve(path);
+        if(resolved.name === 'login' || resolved.matched.length === 0)
+            return undefined;
+    } catch {
+        return undefined;
+    }
+    return path;
+}
+
 async function Login(){
     const identifier = userName.value.trim()
     if(!identifier){
@@ -85,17 +101,8 @@ async function Login(){
         identityInfoProvider.clearCache();
         await identityInfoProvider.getIdentityInfo(true);
         notifCountStore.enforceRefresh();//立即重新获取消息个数
-        if (props.backAfterSuccess) {
-            if (props.backAfterSuccess === 'back') {
-                router.back()
-            } else if (props.backAfterSuccess.startsWith('/')) {
-                router.push(props.backAfterSuccess)
-            } else {
-                router.push("/")
-            }
-        } else {
-            router.push("/")
-        }
+        const backPath = resolveBackPath(props.backAfterSuccess);
+        router.push(backPath ?? "/")
     }else{
         const way = guideInfo.resetPassword || "请联系管理员重置"
         failedGuide.value = "如果忘记密码，" + way
