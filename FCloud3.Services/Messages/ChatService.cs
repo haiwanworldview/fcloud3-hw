@@ -1,4 +1,5 @@
 ﻿using FCloud3.Entities.Files;
+using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
 using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Files;
@@ -92,8 +93,13 @@ namespace FCloud3.Services.Messages
             var peerIds = conversations.Select(x => x.UserId).Distinct().ToList();
             var users = userRepo.All
                 .Where(x => peerIds.Contains(x.Id))
-                .Select(x => new { x.Id, x.Name, x.Deleted })
+                .Select(x => new { x.Id, x.Name, x.Deleted, x.AvatarMaterialId })
                 .ToList();
+            var avatarMatIds = users.Select(x => x.AvatarMaterialId)
+                .Where(x => x > 0).Distinct().ToList();
+            var avatarPaths = materialRepo.Existing
+                .Where(x => avatarMatIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.StorePathName }).ToList();
 
             foreach (var conversation in conversations)
             {
@@ -101,11 +107,14 @@ namespace FCloud3.Services.Messages
                 if (user is null)
                 {
                     conversation.UserName = $"用户{conversation.UserId}";
+                    conversation.Avatar = User.defaultAvatar;
                     continue;
                 }
                 conversation.UserName = user.Deleted
                     ? $"{user.Name}（已注销）"
                     : (user.Name ?? $"用户{conversation.UserId}");
+                conversation.Avatar = AvatarUrl(
+                    avatarPaths.FirstOrDefault(x => x.Id == user.AvatarMaterialId)?.StorePathName);
             }
             return conversations;
         }
@@ -162,6 +171,7 @@ namespace FCloud3.Services.Messages
                 .ToList();
 
             result = new ChatHistoryResult(peerUserId, peer.Name ?? $"用户{peerUserId}", items, hasMore);
+            result.Avatar = AvatarUrl(peer.AvatarMaterialId);
             return true;
         }
 
@@ -442,6 +452,20 @@ namespace FCloud3.Services.Messages
             return false;
         }
 
+        private string AvatarUrl(string? storePathName)
+        {
+            return string.IsNullOrEmpty(storePathName) ? User.defaultAvatar : storage.FullUrl(storePathName);
+        }
+
+        private string AvatarUrl(int avatarMaterialId)
+        {
+            string? storePathName = avatarMaterialId > 0
+                ? materialRepo.Existing.Where(x => x.Id == avatarMaterialId)
+                    .Select(x => x.StorePathName).FirstOrDefault()
+                : null;
+            return AvatarUrl(storePathName);
+        }
+
         private ChatMessageItem BuildMessageItem(Message message, int currentUserId, ChatMessageExtra? extra)
         {
             ChatAttachmentView? attachment = null;
@@ -591,6 +615,7 @@ namespace FCloud3.Services.Messages
             public string LastContent { get; set; } = lastContent;
             public string LastTime { get; set; } = lastTimeValue.ToString("yyyy-MM-dd HH:mm");
             public int UnreadCount { get; set; } = unreadCount;
+            public string Avatar { get; set; } = User.defaultAvatar;
             [JsonIgnore]
             public DateTime LastTimeValue { get; set; } = lastTimeValue;
         }
@@ -605,6 +630,7 @@ namespace FCloud3.Services.Messages
             public string UserName { get; set; } = userName;
             public List<ChatMessageItem> Items { get; set; } = items;
             public bool HasMore { get; set; } = hasMore;
+            public string Avatar { get; set; } = User.defaultAvatar;
         }
 
         public class ChatMessageItem(

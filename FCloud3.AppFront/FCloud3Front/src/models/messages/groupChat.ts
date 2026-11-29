@@ -20,6 +20,7 @@ export interface GroupChatHistory {
 export interface GroupChatMember {
     Id: number
     Name: string
+    Avatar: string
     IsOwner: boolean
 }
 
@@ -27,6 +28,7 @@ export interface GroupChatMessage {
     Id: number
     SenderId: number
     SenderName: string
+    SenderAvatar: string
     Content: string
     Time: string
     Mentions: GroupChatMention[]

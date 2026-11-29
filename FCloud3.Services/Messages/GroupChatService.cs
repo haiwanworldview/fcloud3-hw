@@ -356,6 +356,11 @@ namespace FCloud3.Services.Messages
             return mentioned.Count == 0 ? null : string.Join(",", mentioned);
         }
 
+        private string AvatarUrl(string? storePathName)
+        {
+            return string.IsNullOrEmpty(storePathName) ? User.defaultAvatar : storage.FullUrl(storePathName);
+        }
+
         private List<GroupChatMemberItem> Members(int groupId, int ownerId)
         {
             var memberIds = userToGroupRepo.GetMembers(groupId);
@@ -363,8 +368,13 @@ namespace FCloud3.Services.Messages
                 memberIds.Add(ownerId);
             var users = userRepo.All
                 .Where(x => memberIds.Contains(x.Id))
-                .Select(x => new { x.Id, x.Name, x.Deleted })
+                .Select(x => new { x.Id, x.Name, x.Deleted, x.AvatarMaterialId })
                 .ToList();
+            var avatarMatIds = users.Select(x => x.AvatarMaterialId)
+                .Where(x => x > 0).Distinct().ToList();
+            var avatarPaths = materialRepo.Existing
+                .Where(x => avatarMatIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.StorePathName }).ToList();
             return memberIds
                 .Select(id =>
                 {
@@ -372,7 +382,10 @@ namespace FCloud3.Services.Messages
                     var name = user is null
                         ? $"用户{id}"
                         : (user.Deleted ? $"{user.Name}（已注销）" : (user.Name ?? $"用户{id}"));
-                    return new GroupChatMemberItem(id, name, id == ownerId);
+                    var avatar = user is null
+                        ? User.defaultAvatar
+                        : AvatarUrl(avatarPaths.FirstOrDefault(x => x.Id == user.AvatarMaterialId)?.StorePathName);
+                    return new GroupChatMemberItem(id, name, avatar, id == ownerId);
                 })
                 .OrderByDescending(x => x.IsOwner)
                 .ThenBy(x => x.Name)
@@ -409,6 +422,7 @@ namespace FCloud3.Services.Messages
                 message.Id,
                 message.CreatorUserId,
                 senderName,
+                sender?.Avatar ?? User.defaultAvatar,
                 message.Content ?? "",
                 message.Created.ToString("yyyy-MM-dd HH:mm"),
                 mentions,
@@ -648,21 +662,23 @@ namespace FCloud3.Services.Messages
         public bool HasMore { get; set; } = hasMore;
     }
 
-    public class GroupChatMemberItem(int id, string name, bool isOwner)
+    public class GroupChatMemberItem(int id, string name, string avatar, bool isOwner)
     {
         public int Id { get; set; } = id;
         public string Name { get; set; } = name;
+        public string Avatar { get; set; } = avatar;
         public bool IsOwner { get; set; } = isOwner;
     }
 
     public class GroupChatMessageItem(
-        int id, int senderId, string senderName, string content, string time,
+        int id, int senderId, string senderName, string senderAvatar, string content, string time,
         List<GroupChatMentionItem> mentions, bool fromMe,
         GroupChatAttachmentView? attachment, GroupChatQuoteView? quote)
     {
         public int Id { get; set; } = id;
         public int SenderId { get; set; } = senderId;
         public string SenderName { get; set; } = senderName;
+        public string SenderAvatar { get; set; } = senderAvatar;
         public string Content { get; set; } = content;
         public string Time { get; set; } = time;
         public List<GroupChatMentionItem> Mentions { get; set; } = mentions;

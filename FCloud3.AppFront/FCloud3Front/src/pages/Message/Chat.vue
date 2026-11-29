@@ -13,6 +13,7 @@ import {
     ChatQuoteType
 } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
+import { userDefaultAvatar } from '@/models/files/material';
 
 const api = injectApi();
 const route = useRoute();
@@ -35,6 +36,7 @@ const quoteSearchTypes: QuoteSearchType[] = ['file', 'material', 'wiki'];
 const conversations = ref<ChatConversation[]>([]);
 const activeUserId = ref(0);
 const activeUserName = ref('');
+const activeUserAvatar = ref(userDefaultAvatar);
 const messages = ref<ChatMessage[]>([]);
 const hasMore = ref(false);
 const listLoaded = ref(false);
@@ -81,11 +83,6 @@ function parseUserId(raw: unknown): number {
     const value = Array.isArray(raw) ? raw[0] : raw;
     const parsed = Number.parseInt(String(value ?? ''), 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
-function userInitial(name: string): string {
-    const trimmed = (name || '?').trim();
-    return (trimmed[0] || '?').toUpperCase();
 }
 
 function newDay(index: number): boolean {
@@ -222,12 +219,14 @@ async function loadConversation(userId: number, token: number) {
     loadingHistory.value = false;
     if (!res) {
         activeUserName.value = `用户${userId}`;
+        activeUserAvatar.value = userDefaultAvatar;
         messages.value = [];
         historyLoaded.value = true;
         errorText.value = '无法加载与该用户的私聊，请检查用户ID是否正确';
         return;
     }
     activeUserName.value = res.UserName;
+    activeUserAvatar.value = res.Avatar || userDefaultAvatar;
     messages.value = res.Items;
     hasMore.value = res.HasMore;
     historyLoaded.value = true;
@@ -256,6 +255,7 @@ async function syncFromRoute() {
         loadToken++;
         activeUserId.value = 0;
         activeUserName.value = '';
+        activeUserAvatar.value = userDefaultAvatar;
         messages.value = [];
         hasMore.value = false;
         historyLoaded.value = false;
@@ -343,6 +343,7 @@ async function refreshActive() {
         return;
     messages.value.push(...incoming);
     activeUserName.value = res.UserName;
+    activeUserAvatar.value = res.Avatar || userDefaultAvatar;
     queueImageLoads(incoming);
     await markActiveRead();
     await scrollToBottom(wasNearBottom);
@@ -381,6 +382,7 @@ function updateConversationAfterSend(targetId: number, res: ChatMessage) {
         conversations.value.unshift({
             UserId: targetId,
             UserName: activeUserName.value,
+            Avatar: activeUserAvatar.value || userDefaultAvatar,
             LastContent: preview,
             LastTime: res.Time,
             UnreadCount: 0
@@ -641,7 +643,7 @@ onUnmounted(() => {
                         class="conversation"
                         :class="{ active: c.UserId === activeUserId }"
                         @click="openConversationFromList(c.UserId)">
-                        <span class="avatar">{{ userInitial(c.UserName) }}</span>
+                        <img class="avatar" :src="c.Avatar || userDefaultAvatar" :alt="c.UserName + ' 头像'"/>
                         <span class="convBody">
                             <span class="convTop">
                                 <span class="convName">{{ c.UserName }}</span>
@@ -657,7 +659,7 @@ onUnmounted(() => {
             <main v-if="activeUserId > 0" class="thread">
                 <header class="threadHead">
                     <button class="mobileBack" title="返回会话列表" @click="closeConversation">←</button>
-                    <span class="avatar">{{ userInitial(activeUserName) }}</span>
+                    <img class="avatar" :src="activeUserAvatar || userDefaultAvatar" :alt="activeUserName + ' 头像'"/>
                     <div class="threadIdentity">
                         <strong>{{ activeUserName }}</strong>
                         <span>ID:{{ activeUserId }} ·
@@ -970,10 +972,12 @@ h1 {
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: linear-gradient(135deg, #60a5fa, #2563eb);
+    background: transparent;
     color: #fff;
     font-size: 15px;
     font-weight: 600;
+    object-fit: contain;
+    overflow: hidden;
 }
 .convBody {
     min-width: 0;

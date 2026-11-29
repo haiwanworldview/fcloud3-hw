@@ -14,6 +14,7 @@ import {
 } from '@/models/messages/groupChat';
 import { ChatAttachmentType, ChatQuoteType } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
+import { userDefaultAvatar } from '@/models/files/material';
 
 const props = defineProps<{
     groupId?: string
@@ -667,7 +668,7 @@ onUnmounted(() => {
                         class="messageRow"
                         :class="{ mine: m.FromMe, quotedHighlight: highlightedMessageId === m.Id }"
                     >
-                        <div class="messageAvatar" :title="m.SenderName">{{ m.SenderName.slice(0, 1) }}</div>
+                        <img class="messageAvatar" :src="m.SenderAvatar || userDefaultAvatar" :alt="m.SenderName + ' 头像'" :title="m.SenderName"/>
                         <div class="messageMain">
                             <div class="messageMeta">
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
@@ -730,7 +731,7 @@ onUnmounted(() => {
                                 class="mentionItem"
                                 @click="insertMention(m)"
                             >
-                                <span class="mentionAvatar">{{ m.Name.slice(0, 1) }}</span>
+                                <img class="mentionAvatar" :src="m.Avatar || userDefaultAvatar" :alt="m.Name + ' 头像'"/>
                                 <span class="mentionName">{{ m.Name }}</span>
                                 <span v-if="m.IsOwner" class="ownerTag">组长</span>
                             </button>
@@ -1041,9 +1042,12 @@ onUnmounted(() => {
     height: 32px;
     font-size: 13px;
     margin-top: 2px;
+    background: transparent;
+    object-fit: contain;
+    overflow: hidden;
 }
 .mine .messageAvatar {
-    background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+    background: transparent;
     color: #15803d;
 }
 .messageMain {
@@ -1235,6 +1239,9 @@ textarea:focus {
     width: 26px;
     height: 26px;
     font-size: 11px;
+    background: transparent;
+    object-fit: contain;
+    overflow: hidden;
 }
 .mentionName {
     flex: 1;

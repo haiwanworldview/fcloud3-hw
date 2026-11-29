@@ -4,11 +4,13 @@
     LastContent: string
     LastTime: string
     UnreadCount: number
+    Avatar: string
 }
 
 export interface ChatHistory {
     UserId: number
     UserName: string
+    Avatar: string
     Items: ChatMessage[]
     HasMore: boolean
 }
