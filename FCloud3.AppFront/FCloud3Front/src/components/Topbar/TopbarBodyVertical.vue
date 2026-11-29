@@ -9,6 +9,7 @@ import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { injectApi } from '@/provides';
 import { storeToRefs } from 'pinia';
+import { UserType } from '@/models/identities/user';
 
 const router = useRouter();
 const api = injectApi();
@@ -33,7 +34,7 @@ function topItemUnread(item: TopbarModelItem) {
     return item.Title === '用户' ? privateUnread.value + groupUnread.value : 0;
 }
 async function refreshChatUnread() {
-    if (idenStore.iden.Id <= 0) {
+    if (idenStore.iden.Id <= 0 || idenStore.iden.Type < UserType.Member) {
         privateUnread.value = 0;
         groupUnread.value = 0;
         return;
@@ -60,7 +61,7 @@ onUnmounted(() => {
     if (unreadTimer)
         window.clearInterval(unreadTimer);
 });
-watch(() => idenStore.iden.Id, () => { void refreshChatUnread(); });
+watch([() => idenStore.iden.Id, () => idenStore.iden.Type], () => { void refreshChatUnread(); });
 const props = defineProps<{
     data: TopbarModel
 }>();

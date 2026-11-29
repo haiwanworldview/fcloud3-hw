@@ -37,6 +37,9 @@ export enum NotifType
     GroupMention = 50,
     PrivateChat = 51,
     GroupChat = 52,
+    ChatReport = 53,
+    ChatReportResult = 54,
+    ChatPunishment = 55,
     RecentActivityRequest = 60,
     RecentActivityResult = 61
 }

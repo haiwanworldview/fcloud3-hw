@@ -17,6 +17,7 @@ namespace FCloud3.Services.Messages
         ChatMessageExtraRepo chatMessageExtraRepo,
         GroupMessageRepo groupMessageRepo,
         GroupMessageExtraRepo groupMessageExtraRepo,
+        ChatReportRepo chatReportRepo,
         IOperatingUserIdProvider operatingUserIdProvider
         )
     {
@@ -63,6 +64,16 @@ namespace FCloud3.Services.Messages
                 .Where(x => groupMessageIds.Contains(x.Id))
                 .ToDictionary(x => x.Id);
             var groupExtras = groupMessageExtraRepo.GetByMessageIds(groupMessageIds);
+            var chatReportIds = models
+                .Where(x => x.Type == NotifType.ChatReport
+                    || x.Type == NotifType.ChatReportResult
+                    || x.Type == NotifType.ChatPunishment)
+                .Select(x => x.Param1)
+                .Distinct()
+                .ToList();
+            var chatReports = chatReportRepo.Existing
+                .Where(x => chatReportIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
             var curUid = operatingUserIdProvider.Get();
             var curType = userRepo.CachedItemById(curUid)?.Type ?? UserType.Tourist;
 
@@ -231,6 +242,36 @@ namespace FCloud3.Services.Messages
                         : Preview(message.Content, groupExtras.GetValueOrDefault(messageId));
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         gid, groupName, messageId, preview);
+                }
+                if (x.Type == NotifType.ChatReport)
+                {
+                    var report = chatReports.GetValueOrDefault(x.Param1);
+                    var targetName = report is null ? "" : UserName(report.TargetUserId);
+                    var kindText = report?.MessageKind == ChatReportMessageKind.Group ? "组内群发" : "私聊";
+                    var detail = report is null
+                        ? "举报记录已删除"
+                        : $"{kindText}｜被举报人：{targetName}｜理由：{report.Reason}";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        x.Param1, "聊天举报", 0, detail, curType >= UserType.SuperAdmin);
+                }
+                if (x.Type == NotifType.ChatReportResult)
+                {
+                    var report = chatReports.GetValueOrDefault(x.Param1);
+                    var accepted = report?.Status == ChatReportStatus.Valid;
+                    var duplicate = report?.Status == ChatReportStatus.Duplicate;
+                    var result = duplicate
+                        ? "该消息已有有效处罚，本次未重复处罚"
+                        : accepted ? $"举报属实，已处罚：{report?.PunishmentText}" : "举报未通过";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        x.Param1, "聊天举报结果", x.Param2, result);
+                }
+                if (x.Type == NotifType.ChatPunishment)
+                {
+                    var report = chatReports.GetValueOrDefault(x.Param1);
+                    var punishment = report?.PunishmentText ?? "聊天违规处罚";
+                    var countText = report is null ? "" : $"（第{report.ViolationCount}次违规）";
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        x.Param1, punishment, x.Param2, countText);
                 }
                 if (x.Type == NotifType.PasswordReset)
                 {
@@ -414,6 +455,64 @@ namespace FCloud3.Services.Messages
                     Read = false
                 });
             }
+        }
+
+        /// <summary>
+        /// 聊天举报提交：通知所有超管及站长核实
+        /// </summary>
+        public void ChatReportSubmitted(ChatReport report)
+        {
+            var sender = operatingUserIdProvider.Get();
+            var reviewers = userRepo.Existing
+                .Where(x => x.Type >= UserType.SuperAdmin)
+                .Select(x => x.Id)
+                .ToList();
+            foreach (var reviewerId in reviewers)
+            {
+                if (reviewerId == sender)
+                    continue;
+                notificationRepo.Add(new Notification
+                {
+                    Sender = sender,
+                    Type = NotifType.ChatReport,
+                    Receiver = reviewerId,
+                    Param1 = report.Id,
+                    Param2 = 0,
+                    Read = false
+                });
+            }
+        }
+
+        public void ChatReportHandled(ChatReport report)
+        {
+            var sender = operatingUserIdProvider.Get();
+            if (report.ReporterUserId <= 0 || report.ReporterUserId == sender)
+                return;
+            notificationRepo.Add(new Notification
+            {
+                Sender = sender,
+                Type = NotifType.ChatReportResult,
+                Receiver = report.ReporterUserId,
+                Param1 = report.Id,
+                Param2 = report.Status == ChatReportStatus.Valid ? 1 : 0,
+                Read = false
+            });
+        }
+
+        public void ChatPunishment(ChatReport report)
+        {
+            var sender = operatingUserIdProvider.Get();
+            if (report.TargetUserId <= 0 || report.TargetUserId == sender)
+                return;
+            notificationRepo.Add(new Notification
+            {
+                Sender = sender,
+                Type = NotifType.ChatPunishment,
+                Receiver = report.TargetUserId,
+                Param1 = report.Id,
+                Param2 = report.ViolationCount,
+                Read = false
+            });
         }
 
         private static string Preview(string? content, ChatMessageExtra? extra)

@@ -14,12 +14,18 @@ import {
 } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
 import { userDefaultAvatar } from '@/models/files/material';
+import { UserType } from '@/models/identities/user';
+import {
+    ChatModerationStatus,
+    ChatReportMessageKind
+} from '@/models/messages/chatModeration';
+import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 
 const api = injectApi();
 const route = useRoute();
 const router = useRouter();
 const idenStore = useIdentityInfoStore();
-const { jumpToLogin } = useIdentityRoutesJump();
+const { jumpToLogin, jumpToSelfUserCenter } = useIdentityRoutesJump();
 
 interface SelectedQuote {
     Type: number
@@ -78,10 +84,26 @@ const unreadSummary = ref<UnreadSummary | null>(null);
 const firstUnreadId = ref(0);
 
 const loggedIn = computed(() => idenStore.iden.Id > 0);
+const isMember = computed(() => idenStore.iden.Type >= UserType.Member);
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
+const showMemberOnly = computed(() => authChecked.value && loggedIn.value && !isMember.value);
+const moderationStatus = ref<ChatModerationStatus>({
+    CanChat: false, Muted: false, MuteUntil: '', ViolationCount: 0
+});
+const isMuted = computed(() => moderationStatus.value.Muted);
+const muteUntilText = computed(() =>
+    moderationStatus.value.MuteUntil || '稍后');
 const canSend = computed(() =>
-    !sending.value && activeUserId.value > 0 && draft.value.length <= 512
+    !sending.value && !isMuted.value && isMember.value && activeUserId.value > 0
+    && draft.value.length <= 512
     && (draft.value.trim().length > 0 || selectedQuote.value !== null));
+
+const reportOpen = ref(false);
+const reportTitle = ref('');
+const reportDetail = ref('');
+const reportMessageId = ref(0);
+const reportSubmitting = ref(false);
+const reportError = ref('');
 
 let conversationTimer: number | undefined;
 let activeTimer: number | undefined;
@@ -244,7 +266,7 @@ function sortConversations() {
 }
 
 async function loadConversations() {
-    if (!loggedIn.value || refreshingConversations)
+    if (!isMember.value || refreshingConversations)
         return;
     refreshingConversations = true;
     try {
@@ -281,6 +303,8 @@ async function markActiveRead() {
 }
 
 async function loadConversation(userId: number, token: number) {
+    if (!isMember.value)
+        return;
     loadingHistory.value = true;
     historyLoaded.value = false;
     errorText.value = '';
@@ -323,8 +347,9 @@ async function openConversation(userId: number) {
 }
 
 async function syncFromRoute() {
-    if (!loggedIn.value)
+    if (!isMember.value)
         return;
+    void loadModerationStatus();
     if (!listLoaded.value)
         await loadConversations();
     const target = parseUserId(route.query.userto);
@@ -478,6 +503,41 @@ function updateConversationAfterSend(targetId: number, res: ChatMessage) {
     }
 }
 
+async function loadModerationStatus() {
+    if (!isMember.value)
+        return;
+    const res = await api.messages.chatModeration.status();
+    if (res)
+        moderationStatus.value = res;
+}
+
+function openReport(m: ChatMessage) {
+    if (m.FromMe || !isMember.value)
+        return;
+    reportMessageId.value = m.Id;
+    reportTitle.value = `你与“${activeUserName.value}”的私聊消息`;
+    reportDetail.value = messagePreview(m);
+    reportError.value = '';
+    reportOpen.value = true;
+}
+
+async function submitReport(reason: string) {
+    if (reportSubmitting.value)
+        return;
+    reportSubmitting.value = true;
+    reportError.value = '';
+    const ok = await api.messages.chatModeration.report(
+        ChatReportMessageKind.Private, reportMessageId.value, reason
+    );
+    reportSubmitting.value = false;
+    if (ok) {
+        reportOpen.value = false;
+        reportMessageId.value = 0;
+        return;
+    }
+    reportError.value = '提交失败，请稍后再试';
+}
+
 async function sendMessage() {
     if (!canSend.value)
         return;
@@ -492,8 +552,10 @@ async function sendMessage() {
         quote?.TargetId ?? 0
     );
     sending.value = false;
-    if (!res)
+    if (!res) {
+        void loadModerationStatus();
         return;
+    }
     draft.value = '';
     selectedQuote.value = null;
     quotePanelOpen.value = false;
@@ -526,8 +588,10 @@ async function sendAttachment(event: Event) {
         quote?.TargetId ?? 0
     );
     uploading.value = false;
-    if (!res)
+    if (!res) {
+        void loadModerationStatus();
         return;
+    }
     draft.value = '';
     selectedQuote.value = null;
     quotePanelOpen.value = false;
@@ -666,7 +730,7 @@ function syncVisibleChat() {
 }
 
 watch(
-    [() => idenStore.iden.Id, () => route.query.userto],
+    [() => idenStore.iden.Id, () => idenStore.iden.Type, () => route.query.userto],
     () => {
         syncFromRoute();
     },
@@ -679,9 +743,12 @@ onMounted(() => {
     window.setTimeout(() => {
         authChecked.value = true;
     }, 600);
+    void loadModerationStatus();
     conversationTimer = window.setInterval(() => {
-        if (!document.hidden && loggedIn.value)
+        if (!document.hidden && isMember.value) {
             loadConversations();
+            loadModerationStatus();
+        }
     }, 10000);
     activeTimer = window.setInterval(() => {
         if (!document.hidden)
@@ -711,7 +778,7 @@ onUnmounted(() => {
         <div class="pageHead">
             <div>
                 <h1>私聊</h1>
-                <div class="subtitle">{{ loggedIn ? '与团队成员一对一交流' : '登录后可与其他成员一对一交流' }}</div>
+                <div class="subtitle">{{ isMember ? '与团队成员一对一交流' : (loggedIn ? '聊天仅限会员及以上使用' : '登录后可与其他成员一对一交流') }}</div>
             </div>
             <RouterLink class="userListLink" to="/UserList">查看用户列表</RouterLink>
         </div>
@@ -720,6 +787,12 @@ onUnmounted(() => {
             <h2>请先登录</h2>
             <p>私聊需要登录后使用。</p>
             <button class="primaryBtn" @click="jumpToLogin(true)">去登录</button>
+        </div>
+
+        <div v-else-if="showMemberOnly" class="loginBox memberGate">
+            <h2>聊天仅限会员及以上使用</h2>
+            <p>你当前是游客身份，升级为会员后即可使用私聊和组内群发。</p>
+            <button class="primaryBtn" @click="jumpToSelfUserCenter">查看我的用户中心</button>
         </div>
 
         <div v-else class="chatShell">
@@ -854,6 +927,7 @@ onUnmounted(() => {
                                 <div class="messageFooter">
                                     <span class="messageTime">{{ m.Time.slice(11, 16) }}</span>
                                     <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
+                                    <button v-if="!m.FromMe" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                                 </div>
                             </div>
                         </template>
@@ -861,6 +935,9 @@ onUnmounted(() => {
                 </div>
 
                 <footer class="composer">
+                    <div v-if="isMuted" class="muteBanner">
+                        🚫 你已被禁言，解除时间：{{ muteUntilText }}。禁言期间可以查看消息，但不能发送。
+                    </div>
                     <div v-if="selectedQuote" class="selectedQuote">
                         <span class="selectedQuoteType">{{ selectedQuote.TypeText }}</span>
                         <span class="selectedQuoteTitle">{{ selectedQuote.Title }}</span>
@@ -873,10 +950,11 @@ onUnmounted(() => {
                         <button
                             class="toolBtn"
                             :class="{ active: quotePanelOpen }"
+                            :disabled="isMuted"
                             @click="toggleQuotePanel">
                             引用文件 / 素材 / 词条
                         </button>
-                        <button class="toolBtn" :disabled="uploading" @click="chooseFile">
+                        <button class="toolBtn" :disabled="uploading || isMuted" @click="chooseFile">
                             {{ uploading ? '上传中...' : '发送图片 / 文件' }}
                         </button>
                         <input ref="fileInputEl" class="hiddenFileInput" type="file" @change="sendAttachment" />
@@ -924,7 +1002,8 @@ onUnmounted(() => {
                         ref="composerEl"
                         v-model="draft"
                         maxlength="512"
-                        placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+                        :disabled="isMuted"
+                        :placeholder="isMuted ? '禁言期间不能发送消息' : '输入消息，Enter 发送，Shift+Enter 换行'"
                         @keydown="onComposerKeydown"></textarea>
                     <div class="composerBar">
                         <span class="counter" :class="{ over: draft.length > 512 }">{{ draft.length }}/512</span>
@@ -943,6 +1022,15 @@ onUnmounted(() => {
                 </div>
             </main>
         </div>
+
+        <ReportChatDialog
+            v-if="reportOpen"
+            :context-title="reportTitle"
+            :context-detail="reportDetail"
+            :submitting="reportSubmitting"
+            :error-message="reportError"
+            @submit="submitReport"
+            @close="reportOpen = false" />
     </div>
 </template>
 
@@ -975,6 +1063,20 @@ h1 {
 }
 .userListLink:hover {
     text-decoration: underline;
+}
+.memberGate {
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+.muteBanner {
+    margin: 10px 14px 0;
+    padding: 9px 12px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+    line-height: 1.5;
 }
 .loginBox {
     padding: 48px 24px;
@@ -1534,6 +1636,12 @@ h1 {
 .quoteAction:hover {
     color: #2563eb;
     opacity: 1;
+}
+.quoteAction.reportAction {
+    color: #b91c1c;
+}
+.quoteAction.reportAction:hover {
+    color: #dc2626;
 }
 :global(body.chatPageOpen .pageBackBtn) {
     display: none;

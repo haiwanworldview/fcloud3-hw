@@ -45,6 +45,8 @@ namespace FCloud3.Repos
             services.AddScoped<NotificationRepo>();
             services.AddScoped<OpRecordRepo>();
             services.AddScoped<RecentActivityViewGrantRepo>();
+            services.AddScoped<ChatReportRepo>();
+            services.AddScoped<ChatRestrictionRepo>();
             services.AddScoped<UserConfigRepo>();
 
             services.AddScoped<DiffContentRepo>();

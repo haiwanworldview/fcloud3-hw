@@ -4,6 +4,7 @@ import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
 import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminChatLogItem } from '@/models/etc/adminPanel';
+import { ChatReportItem, ChatReportStatus } from '@/models/messages/chatModeration';
 import { applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
@@ -711,6 +712,68 @@ async function handleViolation(item:IssueItem, accept:boolean){
         await loadIssues();
 }
 
+/** 聊天举报审核 */
+const chatReports = ref<ChatReportItem[]>([]);
+const chatReportsLoading = ref(false);
+const chatReportFilter = ref<'all' | 'pending' | 'valid' | 'invalid'>('all');
+const chatReportCollapsed = ref(true);
+const filteredChatReports = computed(()=>{
+    if(chatReportFilter.value === 'all')
+        return chatReports.value;
+    if(chatReportFilter.value === 'pending')
+        return chatReports.value.filter(x=>x.Status === ChatReportStatus.Pending);
+    if(chatReportFilter.value === 'valid')
+        return chatReports.value.filter(x=>x.Status === ChatReportStatus.Valid || x.Status === ChatReportStatus.Duplicate);
+    return chatReports.value.filter(x=>x.Status === ChatReportStatus.Invalid);
+});
+const chatReportTabs = computed(()=>[
+    { key:'all', label:'全部', count: chatReports.value.length },
+    { key:'pending', label:'待核实', count: chatReports.value.filter(x=>x.Status === ChatReportStatus.Pending).length },
+    { key:'valid', label:'已核实', count: chatReports.value.filter(x=>x.Status === ChatReportStatus.Valid || x.Status === ChatReportStatus.Duplicate).length },
+    { key:'invalid', label:'已驳回', count: chatReports.value.filter(x=>x.Status === ChatReportStatus.Invalid).length },
+]);
+function selectChatReportFilter(key:string){
+    chatReportFilter.value = key as 'all' | 'pending' | 'valid' | 'invalid';
+}
+function chatReportStatusText(status:number){
+    if(status === ChatReportStatus.Pending)
+        return '待核实';
+    if(status === ChatReportStatus.Valid)
+        return '已核实并处罚';
+    if(status === ChatReportStatus.Duplicate)
+        return '重复举报，未重复处罚';
+    return '已驳回';
+}
+function nextPunishmentText(count:number){
+    const next = count + 1;
+    if(next === 1) return '禁言 5 分钟';
+    if(next === 2) return '禁言 1 小时';
+    if(next === 3) return '禁言 1 天';
+    return '转为游客';
+}
+async function loadChatReports(){
+    if(!isSuperAdmin.value)
+        return;
+    chatReportsLoading.value = true;
+    const res = await api.messages.chatModeration.reports();
+    chatReportsLoading.value = false;
+    chatReports.value = res?.Items ?? [];
+}
+async function handleChatReport(item:ChatReportItem, valid:boolean){
+    if(item.Status !== ChatReportStatus.Pending)
+        return;
+    const action = valid
+        ? `核实属实，对 ${item.TargetName}（ID:${item.TargetUserId}）执行：${nextPunishmentText(item.TargetViolationCount)}`
+        : `驳回 ${item.ReporterName} 对 ${item.TargetName} 的举报`;
+    if(!window.confirm(`确定${action}？`))
+        return;
+    const res = await api.messages.chatModeration.handle(item.Id, valid);
+    if(res){
+        pop.value?.show(res.Message, 'success');
+        await loadChatReports();
+    }
+}
+
 onMounted(()=>{
     setTitleTo('管理员操作');
 })
@@ -724,6 +787,7 @@ watch(isAdmin, (v)=>{
         loadHvFailures();
         loadHvSetting();
         loadEmailSetting();
+        loadChatReports();
     }
 }, {immediate:true})
 onUnmounted(()=>{
@@ -1234,6 +1298,58 @@ onUnmounted(()=>{
                 </div>
             </div>
 
+            <div v-if="isSuperAdmin" class="card">
+                <div class="cardHeader">
+                    <h2>聊天举报审核</h2>
+                    <button class="collapseBtn" @click="chatReportCollapsed=!chatReportCollapsed">{{ chatReportCollapsed ? '展开' : '收起' }}</button>
+                </div>
+                <div v-show="!chatReportCollapsed">
+                <p class="hint">会员举报私聊或组内群发消息后，由超管及以上核实。核实属实按该用户累计违规次数执行：第1次禁言5分钟、第2次1小时、第3次1天、第4次起转为游客。同一消息只处罚一次。</p>
+                <div class="issueTabs">
+                    <button v-for="tab in chatReportTabs" :key="tab.key"
+                        :class="{active: chatReportFilter===tab.key}"
+                        @click="selectChatReportFilter(tab.key)">{{ tab.label }}（{{ tab.count }}）</button>
+                    <button :disabled="chatReportsLoading" @click="loadChatReports">{{ chatReportsLoading ? '刷新中…' : '刷新' }}</button>
+                </div>
+                <table v-if="filteredChatReports.length" class="issueTable chatReportTable">
+                    <thead><tr>
+                        <th>状态</th><th>举报人 / 被举报人</th><th>消息内容</th><th>举报理由</th><th>违规次数</th><th>处理结果</th><th>时间</th><th>操作</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr v-for="item in filteredChatReports" :key="item.Id">
+                            <td>
+                                <span class="issueTag">{{ chatReportStatusText(item.Status) }}</span>
+                                <div class="issueStatus">#{{ item.Id }}</div>
+                            </td>
+                            <td>
+                                <div>举报人：{{ item.ReporterName }}（ID:{{ item.ReporterUserId }}）</div>
+                                <div class="issueUser">被举报人：{{ item.TargetName }}（ID:{{ item.TargetUserId }}）</div>
+                                <div class="issueUser">类型：{{ item.MessageKind === 2 ? '组内群发' : '私聊' }}<span v-if="item.GroupName"> · {{ item.GroupName }}</span></div>
+                            </td>
+                            <td><div class="chatReportContent">{{ item.Content }}</div></td>
+                            <td><div class="chatReportReason">{{ item.Reason }}</div></td>
+                            <td>
+                                <div>已核实 {{ item.TargetViolationCount }} 次</div>
+                                <div v-if="item.Status === ChatReportStatus.Pending" class="issueUser">本次将为第 {{ item.TargetViolationCount + 1 }} 次</div>
+                                <div v-else-if="item.ViolationCount" class="issueUser">本次为第 {{ item.ViolationCount }} 次</div>
+                            </td>
+                            <td>
+                                <div>{{ item.PunishmentText || '待处理' }}</div>
+                                <div v-if="item.HandledAt" class="issueUser">{{ item.HandledAt }}</div>
+                            </td>
+                            <td class="issueTime">{{ item.Created }}</td>
+                            <td class="issueOps">
+                                <button v-if="item.Status === ChatReportStatus.Pending" @click="handleChatReport(item, true)">核实属实</button>
+                                <button v-if="item.Status === ChatReportStatus.Pending" @click="handleChatReport(item, false)">驳回</button>
+                                <span v-else class="issueUser">已处理</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-else class="issueEmpty">{{ chatReportsLoading ? '加载中…' : '当前没有聊天举报记录' }}</div>
+                </div>
+            </div>
+
             <div v-if="isAdmin" class="card dangerCard">
                 <h2>限制登录</h2>
                 <p class="hint">限制指定用户登录。执行后该用户会立即退出，并且在取消限制前无法重新登录。属于高危操作，需要输入操作者密码确认。</p>
@@ -1693,6 +1809,12 @@ h2{
         white-space: nowrap;
         color: #555;
     }
+}
+.chatReportContent,.chatReportReason{
+    max-width:260px;
+    white-space:pre-wrap;
+    word-break:break-word;
+    line-height:1.5;
 }
 .issueTable{
     width: 100%;

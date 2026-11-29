@@ -27,6 +27,7 @@ import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
 import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage } from '@/models/messages/groupChat';
+import { ChatModerationStatus, ChatReportListResult } from '@/models/messages/chatModeration';
 import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/models/messages/opRecord';
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
@@ -1497,6 +1498,40 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as Blob
+            }
+        },
+        chatModeration:{
+            status: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/ChatModeration/Status", "get"
+                )
+                if(resp.success)
+                    return resp.data as ChatModerationStatus
+            },
+            report: async(messageKind:number, messageId:number, reason:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/ChatModeration/Report", "postRaw",
+                    {MessageKind: messageKind, MessageId: messageId, Reason: reason}
+                )
+                return resp.success
+            },
+            reports: async(status?:number)=>{
+                const query:any = {skip:0, take:100}
+                if(status !== undefined)
+                    query.status = status
+                const resp = await this.httpClient.request(
+                    "/api/ChatModeration/Reports", "get", query
+                )
+                if(resp.success)
+                    return resp.data as ChatReportListResult
+            },
+            handle: async(reportId:number, valid:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/ChatModeration/Handle", "postForm",
+                    {reportId, valid}
+                )
+                if(resp.success)
+                    return resp.data as {Success:boolean, Message:string}
             }
         },
         opRecord:{

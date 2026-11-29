@@ -89,11 +89,13 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     },
                     {
                         Title: "私聊",
-                        Link: "/chat"
+                        Link: "/chat",
+                        MembersOnly: true
                     },
                     {
                         Title: "组内群发",
-                        Link: "/GroupChat"
+                        Link: "/GroupChat",
+                        MembersOnly: true
                     },
                     {
                         Title: "用户组",

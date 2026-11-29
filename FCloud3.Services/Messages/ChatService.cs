@@ -23,6 +23,7 @@ namespace FCloud3.Services.Messages
         WikiItemRepo wikiItemRepo,
         IStorage storage,
         NotificationService notificationService,
+        ChatModerationService chatModerationService,
         IOperatingUserIdProvider operatingUserIdProvider)
     {
         public const int MaxContentLength = 512;
@@ -216,6 +217,8 @@ namespace FCloud3.Services.Messages
         {
             result = null;
             errmsg = null;
+            if (!chatModerationService.TryEnsureCanSend(out errmsg))
+                return false;
             int currentUserId = operatingUserIdProvider.Get();
             if (!ValidateReceiver(receiverId, currentUserId, out errmsg))
                 return false;
@@ -272,6 +275,8 @@ namespace FCloud3.Services.Messages
         {
             result = null;
             errmsg = null;
+            if (!chatModerationService.TryEnsureCanSend(out errmsg))
+                return false;
             int currentUserId = operatingUserIdProvider.Get();
             if (!ValidateReceiver(receiverId, currentUserId, out errmsg))
                 return false;

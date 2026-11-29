@@ -70,6 +70,7 @@ namespace FCloud3.Services
             services.AddScoped<ChatMessageRepo>();
             services.AddScoped<ChatMessageExtraRepo>();
             services.AddScoped<ChatService>();
+            services.AddScoped<ChatModerationService>();
             services.AddScoped<GroupMessageRepo>();
             services.AddScoped<GroupMessageExtraRepo>();
             services.AddScoped<GroupChatService>();

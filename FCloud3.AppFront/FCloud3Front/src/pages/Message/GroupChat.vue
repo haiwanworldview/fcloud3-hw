@@ -15,6 +15,12 @@ import {
 import { ChatAttachmentType, ChatQuoteType } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
 import { userDefaultAvatar } from '@/models/files/material';
+import { UserType } from '@/models/identities/user';
+import {
+    ChatModerationStatus,
+    ChatReportMessageKind
+} from '@/models/messages/chatModeration';
+import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 
 const props = defineProps<{
     groupId?: string
@@ -22,7 +28,7 @@ const props = defineProps<{
 
 const api = injectApi();
 const idenStore = useIdentityInfoStore();
-const { jumpToLogin } = useIdentityRoutesJump();
+const { jumpToLogin, jumpToSelfUserCenter } = useIdentityRoutesJump();
 
 interface SelectedQuote {
     Type: number
@@ -41,6 +47,7 @@ const groupId = computed(() => {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 });
 const loggedIn = computed(() => idenStore.iden.Id > 0);
+const isMember = computed(() => idenStore.iden.Type >= UserType.Member);
 
 const groups = ref<GroupChatGroupItem[]>([]);
 const groupsLoaded = ref(false);
@@ -87,11 +94,25 @@ const composerEl = ref<HTMLTextAreaElement>();
 const fileInputEl = ref<HTMLInputElement>();
 
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
+const showMemberOnly = computed(() => authChecked.value && loggedIn.value && !isMember.value);
+const moderationStatus = ref<ChatModerationStatus>({
+    CanChat: false, Muted: false, MuteUntil: '', ViolationCount: 0
+});
+const isMuted = computed(() => moderationStatus.value.Muted);
+const muteUntilText = computed(() =>
+    moderationStatus.value.MuteUntil || '稍后');
 const isThread = computed(() => groupId.value > 0);
 const canSend = computed(() =>
-    !sending.value && !uploading.value && groupId.value > 0
-    && draft.value.length <= 512
+    !sending.value && !uploading.value && !isMuted.value && isMember.value
+    && groupId.value > 0 && draft.value.length <= 512
     && (draft.value.trim().length > 0 || selectedQuote.value !== null));
+
+const reportOpen = ref(false);
+const reportTitle = ref('');
+const reportDetail = ref('');
+const reportMessageId = ref(0);
+const reportSubmitting = ref(false);
+const reportError = ref('');
 const title = computed(() => history.value?.GroupName || '用户组群发');
 const memberCount = computed(() => history.value?.Members.length ?? 0);
 const mentionCandidates = computed(() => {
@@ -315,7 +336,7 @@ function sortGroups() {
 }
 
 async function loadGroups() {
-    if (!loggedIn.value || groupsLoading.value)
+    if (!isMember.value || groupsLoading.value)
         return;
     groupsLoading.value = true;
     const res = await api.messages.groupChat.groups();
@@ -347,7 +368,7 @@ function resetQuoteState() {
 }
 
 async function loadGroup(initial = true) {
-    if (!loggedIn.value || groupId.value <= 0)
+    if (!isMember.value || groupId.value <= 0)
         return;
     if (initial) {
         history.value = undefined;
@@ -387,7 +408,7 @@ async function loadGroup(initial = true) {
 }
 
 async function refreshNew() {
-    if (!loggedIn.value || groupId.value <= 0 || !historyLoaded.value || loadingNew.value)
+    if (!isMember.value || groupId.value <= 0 || !historyLoaded.value || loadingNew.value)
         return;
     const targetGroupId = groupId.value;
     const lastId = messages.value.length > 0
@@ -444,6 +465,41 @@ async function loadOlder() {
         el.scrollTop = oldTop + (el.scrollHeight - oldHeight);
 }
 
+async function loadModerationStatus() {
+    if (!isMember.value)
+        return;
+    const res = await api.messages.chatModeration.status();
+    if (res)
+        moderationStatus.value = res;
+}
+
+function openReport(m: GroupChatMessage) {
+    if (m.FromMe || !isMember.value)
+        return;
+    reportMessageId.value = m.Id;
+    reportTitle.value = `“${m.SenderName}”在“${title.value}”的群发消息`;
+    reportDetail.value = messagePreview(m);
+    reportError.value = '';
+    reportOpen.value = true;
+}
+
+async function submitReport(reason: string) {
+    if (reportSubmitting.value)
+        return;
+    reportSubmitting.value = true;
+    reportError.value = '';
+    const ok = await api.messages.chatModeration.report(
+        ChatReportMessageKind.Group, reportMessageId.value, reason
+    );
+    reportSubmitting.value = false;
+    if (ok) {
+        reportOpen.value = false;
+        reportMessageId.value = 0;
+        return;
+    }
+    reportError.value = '提交失败，请稍后再试';
+}
+
 async function send() {
     if (!canSend.value)
         return;
@@ -460,6 +516,7 @@ async function send() {
     sending.value = false;
     if (!res) {
         errorText.value = '发送失败，请稍后再试。';
+        void loadModerationStatus();
         return;
     }
     messages.value.push(res);
@@ -656,12 +713,13 @@ function scrollToQuotedMessage(messageId: number) {
 }
 
 async function refreshView() {
-    if (!loggedIn.value) {
+    if (!isMember.value) {
         groups.value = [];
         history.value = undefined;
         groupsLoaded.value = true;
         return;
     }
+    void loadModerationStatus();
     if (isThread.value)
         await loadGroup(true);
     else
@@ -669,7 +727,7 @@ async function refreshView() {
 }
 
 function syncVisibleGroupChat() {
-    if (document.hidden || !loggedIn.value)
+    if (document.hidden || !isMember.value)
         return;
     if (groupId.value > 0) {
         if (historyLoaded.value)
@@ -688,8 +746,8 @@ watch(
 );
 
 watch(
-    () => idenStore.iden.Id,
-    (id) => {
+    [() => idenStore.iden.Id, () => idenStore.iden.Type],
+    ([id]) => {
         if (id > 0) {
             authChecked.value = true;
             refreshView();
@@ -703,14 +761,17 @@ onMounted(() => {
     window.setTimeout(() => {
         authChecked.value = true;
         refreshView();
+        void loadModerationStatus();
     }, 500);
     pollTimer = window.setInterval(() => {
         if (!document.hidden && groupId.value > 0 && historyLoaded.value)
             refreshNew();
     }, 500);
     listTimer = window.setInterval(() => {
-        if (!document.hidden && groupId.value <= 0)
+        if (!document.hidden && groupId.value <= 0) {
             loadGroups();
+            loadModerationStatus();
+        }
     }, 10000);
     document.addEventListener('visibilitychange', syncVisibleGroupChat);
     window.addEventListener('focus', syncVisibleGroupChat);
@@ -739,6 +800,12 @@ onUnmounted(() => {
             <h2>请先登录</h2>
             <p>组内群发需要登录后使用。</p>
             <button class="primaryBtn" @click="jumpToLogin(true)">去登录</button>
+        </div>
+
+        <div v-else-if="showMemberOnly" class="loginBox memberGate">
+            <h2>聊天仅限会员及以上使用</h2>
+            <p>你当前是游客身份，升级为会员后即可使用私聊和组内群发。</p>
+            <button class="primaryBtn" @click="jumpToSelfUserCenter">查看我的用户中心</button>
         </div>
 
         <template v-else-if="!isThread">
@@ -849,6 +916,7 @@ onUnmounted(() => {
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
                                 <span class="messageTime">{{ m.Time }}</span>
                                 <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
+                                <button v-if="!m.FromMe" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                             </div>
                             <div class="bubble" :class="{ attachmentBubble: !!m.Attachment }">
                                 <button
@@ -894,6 +962,9 @@ onUnmounted(() => {
                 </div>
 
                 <div class="composer">
+                    <div v-if="isMuted" class="muteBanner">
+                        🚫 你已被禁言，解除时间：{{ muteUntilText }}。禁言期间可以查看消息，但不能发送。
+                    </div>
                     <div v-if="mentionOpen" class="mentionPanel">
                         <div class="mentionHead">
                             <span>提及成员</span>
@@ -961,9 +1032,9 @@ onUnmounted(() => {
 
                     <div class="composerTools">
                         <div class="toolBtns">
-                            <button class="toolBtn" :class="{ active: mentionOpen }" @click="toggleMention">@ 提及成员</button>
-                            <button class="toolBtn" :class="{ active: quotePanelOpen }" @click="toggleQuotePanel">引用文件 / 素材 / 词条</button>
-                            <button class="toolBtn" :disabled="uploading" @click="chooseFile">
+                            <button class="toolBtn" :class="{ active: mentionOpen }" :disabled="isMuted" @click="toggleMention">@ 提及成员</button>
+                            <button class="toolBtn" :class="{ active: quotePanelOpen }" :disabled="isMuted" @click="toggleQuotePanel">引用文件 / 素材 / 词条</button>
+                            <button class="toolBtn" :disabled="uploading || isMuted" @click="chooseFile">
                                 {{ uploading ? '发送中…' : '发送图片 / 文件' }}
                             </button>
                             <input ref="fileInputEl" class="hiddenFileInput" type="file" @change="sendAttachment" />
@@ -976,7 +1047,8 @@ onUnmounted(() => {
                             v-model="draft"
                             maxlength="512"
                             rows="2"
-                            placeholder="输入群发内容，可附带图片文件或引用内容，输入 @ 可提及成员…"
+                            :disabled="isMuted"
+                            :placeholder="isMuted ? '禁言期间不能发送消息' : '输入群发内容，可附带图片文件或引用内容，输入 @ 可提及成员…'"
                             @input="onComposerInput"
                             @keydown="onKeydown"
                         ></textarea>
@@ -991,6 +1063,15 @@ onUnmounted(() => {
                 </div>
             </div>
         </template>
+
+        <ReportChatDialog
+            v-if="reportOpen"
+            :context-title="reportTitle"
+            :context-detail="reportDetail"
+            :submitting="reportSubmitting"
+            :error-message="reportError"
+            @submit="submitReport"
+            @close="reportOpen = false" />
     </div>
 </template>
 
@@ -1707,6 +1788,12 @@ textarea:focus {
 .quoteAction:hover {
     color: #2563eb;
     opacity: 1;
+}
+.quoteAction.reportAction {
+    color: #b91c1c;
+}
+.quoteAction.reportAction:hover {
+    color: #dc2626;
 }
 .selectedQuote {
     display: flex;

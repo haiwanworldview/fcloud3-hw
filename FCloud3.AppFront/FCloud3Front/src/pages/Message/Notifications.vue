@@ -8,9 +8,11 @@ import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
+import { useRouter } from 'vue-router';
 import { useMessageRoutesJump } from './routes/routesJump';
 
 const api = injectApi();
+const router = useRouter();
 const notifs = ref<NotifViewItem[]>([])
 const loaded = ref(false);
 const totalCount = ref(0);
@@ -86,6 +88,9 @@ async function answerViolation(n:NotifViewItem, accept:boolean){
     if(res){
         await reloadNotifs();
     }
+}
+function jumpToAdminPanel(){
+    router.push('/AdminPanel');
 }
 async function jumpToWiki(id:number){
     const info = await api.wiki.wikiItem.getInfoById(id);
@@ -210,6 +215,21 @@ onUnmounted(()=>{
                 给你发来私聊消息
                 <span class="cmt">“{{ n.P2T }}”</span>
                 <span class="wikiTitle" style="margin-left:8px" @click="markRead(n.Id, ()=>jumpToChat(n.P1))">查看私聊</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.ChatReport">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                提交了聊天举报，请核实
+                <div class="report">{{ n.P2T }}</div>
+                <span class="wikiTitle" @click="markRead(n.Id, jumpToAdminPanel)">去管理面板核实</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.ChatReportResult">
+                你的聊天举报（记录ID:{{ n.P1 }}）处理结果：
+                <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.ChatPunishment">
+                你因聊天内容违规受到处罚：
+                <span class="rejectText">{{ n.P1T }}</span>
+                <span v-if="n.P2T" class="idTag">{{ n.P2T }}</span>
             </div>
             <div v-else-if="n.Type == NotifType.GroupChat">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>

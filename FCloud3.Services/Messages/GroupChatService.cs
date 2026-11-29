@@ -26,6 +26,7 @@ namespace FCloud3.Services.Messages
         IStorage storage,
         NotificationRepo notificationRepo,
         NotificationService notificationService,
+        ChatModerationService chatModerationService,
         IOperatingUserIdProvider operatingUserIdProvider)
     {
         public const int MaxContentLength = 512;
@@ -269,6 +270,8 @@ namespace FCloud3.Services.Messages
         {
             result = null;
             errmsg = null;
+            if (!chatModerationService.TryEnsureCanSend(out errmsg))
+                return false;
             int currentUserId = operatingUserIdProvider.Get();
             var group = ValidateGroupAndMember(groupId, currentUserId, out errmsg);
             if (group is null)
@@ -331,6 +334,8 @@ namespace FCloud3.Services.Messages
         {
             result = null;
             errmsg = null;
+            if (!chatModerationService.TryEnsureCanSend(out errmsg))
+                return false;
             int currentUserId = operatingUserIdProvider.Get();
             var group = ValidateGroupAndMember(groupId, currentUserId, out errmsg);
             if (group is null)
