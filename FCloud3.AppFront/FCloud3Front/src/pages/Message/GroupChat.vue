@@ -603,7 +603,7 @@ onMounted(() => {
     pollTimer = window.setInterval(() => {
         if (!document.hidden && groupId.value > 0 && historyLoaded.value)
             refreshNew();
-    }, 2000);
+    }, 500);
     listTimer = window.setInterval(() => {
         if (!document.hidden && groupId.value <= 0)
             loadGroups();

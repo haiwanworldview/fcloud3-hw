@@ -610,7 +610,7 @@ onMounted(() => {
     activeTimer = window.setInterval(() => {
         if (!document.hidden)
             refreshActive();
-    }, 2000);
+    }, 500);
     document.addEventListener('visibilitychange', syncVisibleChat);
     window.addEventListener('focus', syncVisibleChat);
 });
