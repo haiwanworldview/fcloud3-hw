@@ -16,20 +16,29 @@
         任何人有权下载、使用、修改或再分发本项目的源代码和可执行文件，且无义务保持开源。
     </div>
     <div>
-        <a href="https://gitee.com/au114514/fcloud3" target="_blank">获取源码/反馈问题/提供建议(源原Wiki程序)</a>
+        <a href="https://gitee.com/hw-r/fcloud3-hw/tree/hw/" target="_blank">本站本项目源码(Gitee)</a>
     </div>
     <div>
-        ©源码版权所有：Au 2023-2025<br/>
-        源码贡献者：Au<br/>
-        本项目源码修改者：Au chip127 (按首字母排序)<br/>
+        <a href="https://github.com/haiwanworldview/fcloud3-hw/tree/hw" target="_blank">本站本项目源码(GitHub)</a>
+    </div>
+    <div>
+        ©源码版权所有：Au 2023-2026
+    </div>
+    <div>
+        源码贡献者：Au等
+    </div>
+    <div>
+        本项目源码修改者：Au chip127 (按首字母排序)
     </div>
     <div>
         技术支持(qq群)：798877093<br/>
         本架空世界团队交流群(qq群)：1085107444<br/>
     </div>
     <div>
-        对本项目有支持,疑问,修改意愿者，欢迎联系邮箱：3759403663@qq.com<br/>
-        本项目有计划使用海岏Hic5系统，尽请期待
+        对本项目有支持,疑问,修改意愿者，欢迎联系邮箱：3759403663@qq.com
+    </div>
+    <div>
+        本站远期有计划使用海岏HaiwanInformationController5（Hic5）系统，尽请期待
     </div>
 </div>
 <div class="footer">
