@@ -924,6 +924,41 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("OpRecords");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Messages.RecentActivityViewGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ApprovedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TargetUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ViewerUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ViewerUserId", "TargetUserId")
+                        .IsUnique();
+
+                    b.ToTable("RecentActivityViewGrants");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Sys.LastUpdate", b =>
                 {
                     b.Property<byte>("Type")

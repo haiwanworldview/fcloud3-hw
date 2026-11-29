@@ -27,7 +27,7 @@ import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
 import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage } from '@/models/messages/groupChat';
-import { OpRecordGetRequest, OpRecordViewModel } from '@/models/messages/opRecord';
+import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/models/messages/opRecord';
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
@@ -1482,7 +1482,19 @@ export class Api{
                     "/api/OpRecord/Get", "postRaw", req, undefined, skip>0
                 )
                 if(resp.success)
-                    return resp.data as Array<OpRecordViewModel>
+                    return resp.data as OpRecordViewResult
+            },
+            requestView: async(userId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/OpRecord/RequestView", "postForm", {userId}, undefined, true
+                )
+                return resp.success
+            },
+            answerViewRequest: async(notificationId:number, accept:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/OpRecord/AnswerViewRequest", "postForm", {notificationId, accept}, undefined, true
+                )
+                return resp.success
             },
             getRecordsOfWiki: async(wikiId:number)=>{
                 const resp = await this.httpClient.request(

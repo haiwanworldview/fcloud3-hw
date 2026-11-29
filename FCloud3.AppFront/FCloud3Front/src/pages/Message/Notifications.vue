@@ -75,6 +75,12 @@ async function answerMember(n:NotifViewItem, accept:boolean){
         await reloadNotifs();
     }
 }
+async function answerRecentActivity(n:NotifViewItem, accept:boolean){
+    const res = await api.messages.opRecord.answerViewRequest(n.Id, accept);
+    if(res){
+        await reloadNotifs();
+    }
+}
 async function answerViolation(n:NotifViewItem, accept:boolean){
     const res = await api.etc.wikiViolation.answer(n.Id, accept);
     if(res){
@@ -220,6 +226,21 @@ onUnmounted(()=>{
             </div>
             <div v-else-if="n.Type == NotifType.MemberApplyResult">
                 你申请成为会员的请求
+                <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.RecentActivityRequest">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                申请查看“{{ n.P1T }}”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                的最近动态
+                <div v-if="n.CanAnswer" class="answerBar">
+                    <button class="agreeBtn" @click="answerRecentActivity(n, true)">同意</button>
+                    <button class="rejectBtn" @click="answerRecentActivity(n, false)">拒绝</button>
+                </div>
+                <span v-else class="pendingHint">待站长同意</span>
+            </div>
+            <div v-else-if="n.Type == NotifType.RecentActivityResult">
+                你申请查看“{{ n.P1T }}”<span class="idTag">（ID:{{ n.P1 }}）</span>
+                的最近动态
                 <span :class="n.P2===1 ? 'agreeText' : 'rejectText'">{{ n.P2T }}</span>
             </div>
             <div class="right">

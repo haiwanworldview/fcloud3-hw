@@ -162,6 +162,23 @@ namespace FCloud3.Services.Messages
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         0, "", x.Param2, accept ? "已同意" : "已拒绝");
                 }
+                if (x.Type == NotifType.RecentActivityRequest)
+                {
+                    var targetUserId = x.Param1;
+                    var targetName = UserName(targetUserId);
+                    //站长本人处理最近动态查看申请
+                    bool canAnswer = curType == UserType.StationMaster;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        targetUserId, targetName, x.Param2, "", canAnswer);
+                }
+                if (x.Type == NotifType.RecentActivityResult)
+                {
+                    var targetUserId = x.Param1;
+                    var targetName = UserName(targetUserId);
+                    var accept = x.Param2 == 1;
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        targetUserId, targetName, x.Param2, accept ? "已同意" : "已拒绝");
+                }
                 if (x.Type == NotifType.CommentReport)
                 {
                     var wikiId = x.Param1;

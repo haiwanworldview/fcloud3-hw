@@ -1,4 +1,4 @@
-﻿using FCloud3.Entities.Messages;
+using FCloud3.Entities.Messages;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Wiki;
@@ -7,17 +7,23 @@ namespace FCloud3.Services.Messages
 {
     public class OpRecordService(
         OpRecordRepo opRecordRepo,
-        UserRepo userRepo)
+        UserRepo userRepo,
+        RecentActivityAccessService recentActivityAccessService)
     {
 
-        public List<OpRecordViewModel> Get(int skip, int user = -1)
+        public OpRecordViewResult Get(int skip, int user)
         {
-            List<OpRecord> ops;
-            if (user == -1)
-                ops = opRecordRepo.TakeRange(skip).ToList();
-            else
-                ops = opRecordRepo.TakeRange(skip, user).ToList();
-            return ToViewModels(ops);
+            var access = recentActivityAccessService.GetStatus(user);
+            if (!access.CanView)
+                return new OpRecordViewResult(access, []);
+            if (user <= 0)
+            {
+                access.CanView = false;
+                access.Message = "请指定要查看的用户";
+                return new OpRecordViewResult(access, []);
+            }
+            var ops = opRecordRepo.TakeRange(skip, user).ToList();
+            return new OpRecordViewResult(access, ToViewModels(ops));
         }
 
         public List<OpRecordViewModel> GetRecordsOfWiki(int wikiId)
@@ -48,6 +54,18 @@ namespace FCloud3.Services.Messages
                     Time = op.Created.ToString("yyyy-MM-dd HH:mm")
                 };
             }).ToList();
+        }
+
+        public class OpRecordViewResult(RecentActivityAccessService.AccessStatus access, List<OpRecordViewModel> items)
+        {
+            public bool CanView { get; set; } = access.CanView;
+            public bool Approved { get; set; } = access.Approved;
+            public bool CanRequest { get; set; } = access.CanRequest;
+            public bool Pending { get; set; } = access.Pending;
+            public bool IsSelf { get; set; } = access.IsSelf;
+            public bool IsStationMaster { get; set; } = access.IsStationMaster;
+            public string? Message { get; set; } = access.Message;
+            public List<OpRecordViewModel> Items { get; set; } = items;
         }
 
         public class OpRecordViewModel

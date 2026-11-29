@@ -31,6 +31,17 @@ export enum OpRecordTargetType
     User = 41
 }
 
+export interface OpRecordViewResult{
+    CanView: boolean
+    Approved: boolean
+    CanRequest: boolean
+    Pending: boolean
+    IsSelf: boolean
+    IsStationMaster: boolean
+    Message: string | null
+    Items: OpRecordViewModel[]
+}
+
 export interface OpRecordGetRequest{
     Skip: number
     User: number

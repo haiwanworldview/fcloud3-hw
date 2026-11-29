@@ -36,7 +36,9 @@ export enum NotifType
     PasswordReset = 41,
     GroupMention = 50,
     PrivateChat = 51,
-    GroupChat = 52
+    GroupChat = 52,
+    RecentActivityRequest = 60,
+    RecentActivityResult = 61
 }
 
 export interface NotificationGetRequest
