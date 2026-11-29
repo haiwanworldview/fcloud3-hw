@@ -293,7 +293,7 @@ namespace FCloud3.App.Services.Verification
         }
 
         /// <summary>
-        /// 验证成功后的一次性票据，5 分钟内有效，同一张票据只能用于一次登录或注册。
+        /// 验证成功后的一次性票据，5 分钟内有效，同一张票据只能用于一次敏感操作（登录、注册或发送邮箱验证码）。
         /// </summary>
         public bool ConsumeTicket(string ip, string? ticket, out string? errmsg)
         {

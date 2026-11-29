@@ -3,6 +3,7 @@ import { onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { injectApi } from '@/provides';
+import { requestHumanVerification } from '@/utils/humanVerificationGate';
 
 const api = injectApi();
 const { iden } = storeToRefs(useIdentityInfoStore());
@@ -85,7 +86,15 @@ async function sendCode() {
     sendingCode.value = true;
     errText.value = '';
     noticeText.value = '';
-    const ok = await api.identites.user.sendHighRiskActionEmailCode();
+    let ticket: string;
+    try {
+        ticket = await requestHumanVerification('发送高危操作验证码');
+    }
+    catch {
+        sendingCode.value = false;
+        return;
+    }
+    const ok = await api.identites.user.sendHighRiskActionEmailCode(ticket);
     sendingCode.value = false;
     if (ok) {
         emailCode.value = '';

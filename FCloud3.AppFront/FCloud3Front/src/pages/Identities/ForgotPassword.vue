@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import Pop from '@/components/Pop.vue';
 import { injectApi, injectPop } from '@/provides';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
+import { requestHumanVerification } from '@/utils/humanVerificationGate';
 
 const api = injectApi();
 const pop: Ref<InstanceType<typeof Pop>> = injectPop();
@@ -46,7 +47,15 @@ async function sendCode() {
     if (sendingCode.value || cooldown.value > 0) return
     if (!checkNameAndEmail()) return
     sendingCode.value = true
-    const ok = await api.identites.auth.sendPasswordResetCode(userName.value.trim(), email.value.trim())
+    let ticket: string
+    try {
+        ticket = await requestHumanVerification('发送密码重置验证码')
+    }
+    catch {
+        sendingCode.value = false
+        return
+    }
+    const ok = await api.identites.auth.sendPasswordResetCode(userName.value.trim(), email.value.trim(), ticket)
     sendingCode.value = false
     if (ok) {
         code.value = ''

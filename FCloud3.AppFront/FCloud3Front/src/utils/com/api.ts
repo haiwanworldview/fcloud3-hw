@@ -62,11 +62,11 @@ export class Api{
                     return res.data["token"] as string;
                 }
             },
-            sendPasswordResetCode: async(userName:string, email:string)=>{
+            sendPasswordResetCode: async(userName:string, email:string, humanVerificationTicket?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/SendPasswordResetCode",
                     "postForm",
-                    {userName, email},
+                    {userName, email, humanVerificationTicket},
                     "验证码已发送，请查收邮件",
                     true)
                 return res.success
@@ -116,11 +116,11 @@ export class Api{
                     undefined,undefined,true)
                 return res.success
             },
-            sendHighRiskActionEmailCode: async()=>{
+            sendHighRiskActionEmailCode: async(humanVerificationTicket?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/SendHighRiskActionEmailCode",
                     "postForm",
-                    {},
+                    {humanVerificationTicket},
                     undefined,
                     undefined,
                     true)
@@ -149,11 +149,11 @@ export class Api{
                     return true
                 }
             },
-            sendBindEmailCode: async(email:string)=>{
+            sendBindEmailCode: async(email:string, humanVerificationTicket?:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/SendBindEmailCode",
                     "postForm",
-                    {email},
+                    {email, humanVerificationTicket},
                     "验证码已发送，请查收邮件",
                     true)
                 return res.success

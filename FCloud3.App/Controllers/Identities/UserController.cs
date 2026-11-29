@@ -92,8 +92,11 @@ namespace FCloud3.App.Controllers.Identities
         /// 自助重置密码：发送邮箱验证码（无需登录）
         /// </summary>
         [RateLimited(slidingWindowMs: 60000, maxCountWithin: 3)]
-        public async Task<IActionResult> SendPasswordResetCode(string? userName, string? email)
+        public async Task<IActionResult> SendPasswordResetCode(string? userName, string? email, string? humanVerificationTicket)
         {
+            var ip = HumanVerificationService.ResolveClientIp(HttpContext);
+            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                return this.ApiFailedResp(verifyErr);
             var (ok, errmsg) = await _userService.SendPasswordResetCode(userName, email);
             if (!ok)
                 return this.ApiFailedResp(errmsg);
@@ -125,8 +128,11 @@ namespace FCloud3.App.Controllers.Identities
         /// 发送绑定邮箱验证码
         /// </summary>
         [Authorize]
-        public async Task<IActionResult> SendBindEmailCode(string? email)
+        public async Task<IActionResult> SendBindEmailCode(string? email, string? humanVerificationTicket)
         {
+            var ip = HumanVerificationService.ResolveClientIp(HttpContext);
+            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                return this.ApiFailedResp(verifyErr);
             var (ok, errmsg) = await _userService.SendBindEmailCode(_user.Id, email);
             if (!ok)
                 return this.ApiFailedResp(errmsg);
@@ -177,8 +183,11 @@ namespace FCloud3.App.Controllers.Identities
         /// </summary>
         [Authorize]
         [RateLimited(slidingWindowMs: 60000, maxCountWithin: 3)]
-        public async Task<IActionResult> SendHighRiskActionEmailCode()
+        public async Task<IActionResult> SendHighRiskActionEmailCode(string? humanVerificationTicket)
         {
+            var ip = HumanVerificationService.ResolveClientIp(HttpContext);
+            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                return this.ApiFailedResp(verifyErr);
             var (ok, errmsg) = await _userService.SendHighRiskActionEmailCode(_user.Id);
             if (!ok)
                 return this.ApiFailedResp(errmsg);

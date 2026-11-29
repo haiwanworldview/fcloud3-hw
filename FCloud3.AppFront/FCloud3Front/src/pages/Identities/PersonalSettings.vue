@@ -14,6 +14,7 @@ import { useNotifCountStore } from '@/utils/globalStores/notifCount';
 import { useRouter } from 'vue-router';
 import { useWikiRoutesJump } from '@/pages/Wiki/routes/routesJump';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
+import { requestHumanVerification } from '@/utils/humanVerificationGate';
 
 const user = ref<User>();
 var api:Api;
@@ -111,7 +112,15 @@ async function sendBindCode(){
     const email = checkedEmail()
     if(!email) return
     sendingCode.value = true
-    const ok = await api.identites.user.sendBindEmailCode(email)
+    let ticket: string
+    try {
+        ticket = await requestHumanVerification('发送绑定邮箱验证码')
+    }
+    catch {
+        sendingCode.value = false
+        return
+    }
+    const ok = await api.identites.user.sendBindEmailCode(email, ticket)
     sendingCode.value = false
     if(ok){
         emailCode.value = ''
