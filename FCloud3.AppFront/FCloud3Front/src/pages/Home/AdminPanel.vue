@@ -1039,7 +1039,7 @@ onUnmounted(()=>{
                     <h2>聊天记录查看</h2>
                     <span class="issueTag">仅站长 · 只读</span>
                 </div>
-                <p class="hint">仅站长可查看全部私聊和用户组群聊记录。只能查看，不能发送、修改或删除消息；日期不填表示查看全部聊天记录。</p>
+                <p class="hint">仅站长可查看全部私聊和用户组群聊记录。聊天记录完整保留，管理端也不提供发送、修改或删除功能；日期不填表示查看全部聊天记录。</p>
                 <div class="queryType">
                     <label><input type="radio" value="private" v-model="chatLogMode" @change="resetChatLog"/> 私聊记录</label>
                     <label><input type="radio" value="group" v-model="chatLogMode" @change="resetChatLog"/> 群聊记录</label>

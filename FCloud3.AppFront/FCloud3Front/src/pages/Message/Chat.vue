@@ -779,6 +779,7 @@ onUnmounted(() => {
             <div>
                 <h1>私聊</h1>
                 <div class="subtitle">{{ isMember ? '与团队成员一对一交流' : (loggedIn ? '聊天仅限会员及以上使用' : '登录后可与其他成员一对一交流') }}</div>
+                <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
             </div>
             <RouterLink class="userListLink" to="/UserList">查看用户列表</RouterLink>
         </div>
@@ -1054,6 +1055,17 @@ h1 {
     margin-top: 4px;
     color: #64748b;
     font-size: 13px;
+}
+.retentionNote {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 7px;
+    padding: 3px 8px;
+    border: 1px solid #dbeafe;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
 }
 .userListLink {
     flex-shrink: 0;

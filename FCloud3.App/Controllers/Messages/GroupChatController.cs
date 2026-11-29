@@ -93,6 +93,11 @@ namespace FCloud3.App.Controllers.Messages
             return File(result!.Stream, result.MimeType, result.DownloadName);
         }
 
+        [HttpDelete]
+        [UserTypeRestricted]
+        public IActionResult Delete(int messageId)
+            => this.ApiFailedResp("聊天记录消息不可删除，以保留完整记录");
+
         public class GroupChatSendRequest
         {
             public int GroupId { get; set; }

@@ -813,6 +813,7 @@ onUnmounted(() => {
                 <div>
                     <h1>用户组群发</h1>
                     <div class="subtitle">向所在用户组的全部成员发送消息，支持图片文件与内容引用，输入 @ 可提及成员</div>
+                    <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
                 </div>
                 <RouterLink class="userListLink" to="/UserGroup">我的用户组</RouterLink>
             </div>
@@ -867,6 +868,7 @@ onUnmounted(() => {
                 <div class="threadTitle">
                     <h1>{{ title }}</h1>
                     <div class="subtitle">{{ history ? `${memberCount} 名成员 · 组内群发` : '仅组内正式成员可见' }}</div>
+                    <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
                 </div>
                 <RouterLink class="groupDetailLink" :to="`/UserGroup/${groupId}`">用户组详情</RouterLink>
             </div>
@@ -1099,6 +1101,17 @@ onUnmounted(() => {
 .subtitle {
     color: #94a3b8;
     font-size: 13px;
+}
+.retentionNote {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 7px;
+    padding: 3px 8px;
+    border: 1px solid #dbeafe;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
 }
 .userListLink, .groupDetailLink {
     flex: 0 0 auto;
