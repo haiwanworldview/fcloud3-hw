@@ -21,6 +21,7 @@ namespace FCloud3.Services.Etc
             public string OperatorName { get; set; } = "";
             public int TargetUserId { get; set; }
             public string TargetUserName { get; set; } = "";
+            public string Detail { get; set; } = "";
             public string Time { get; set; } = "";
         }
 
@@ -55,7 +56,7 @@ namespace FCloud3.Services.Etc
             File.WriteAllText(FilePath, JsonSerializer.Serialize(_cache ?? new()));
         }
 
-        private static void Record(string action, int operatorId, string? operatorName, int targetUserId = 0, string? targetUserName = "")
+        private static void Record(string action, int operatorId, string? operatorName, int targetUserId = 0, string? targetUserName = "", string? detail = "")
         {
             lock (FileLock)
             {
@@ -70,6 +71,7 @@ namespace FCloud3.Services.Etc
                     OperatorName = (operatorName ?? "").Trim(),
                     TargetUserId = targetUserId,
                     TargetUserName = (targetUserName ?? "").Trim(),
+                    Detail = (detail ?? "").Trim(),
                     Time = now.ToString("yyyy-MM-dd HH:mm:ss")
                 });
                 Save();
@@ -87,6 +89,10 @@ namespace FCloud3.Services.Etc
 
         public static void RecordHumanVerification(int operatorId, string? operatorName, bool enabled)
             => Record("humanVerification", operatorId, operatorName, 0, enabled ? "启用" : "禁用");
+
+        public static void RecordEmailSettings(int operatorId, string? operatorName, bool enabled, string? smtpHost, string? fromAddress)
+            => Record("emailSettings", operatorId, operatorName, 0, enabled ? "启用" : "停用",
+                $"SMTP {smtpHost?.Trim()}；发件地址 {fromAddress?.Trim()}");
 
         public static List<Entry> List(DateTime day)
         {

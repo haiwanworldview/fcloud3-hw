@@ -32,7 +32,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1775,6 +1775,33 @@ export class Api{
                     true
                 )
                 return resp.success
+            },
+            emailSettings: async()=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/EmailSettings", "get")
+                if(resp.success){
+                    return resp.data as EmailSettingsData
+                }
+            },
+            saveEmailSettings: async(data:{
+                enabled:boolean
+                smtpHost:string
+                smtpPort:number
+                enableSsl:boolean
+                userName:string
+                password:string
+                fromAddress:string
+                fromDisplayName:string
+            }, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/AdminQuery/SaveEmailSettings",
+                    "postForm",
+                    {...data, verifyPwd},
+                    data.enabled ? "邮件服务已启用" : "邮件服务配置已保存",
+                    true
+                )
+                if(resp.success){
+                    return resp.data as EmailSettingsData
+                }
             },
             remindWiki: async(wikiId:number, content:string)=>{
                 const resp = await this.httpClient.request(

@@ -29,6 +29,7 @@ namespace FCloud3.Services
         public static IServiceCollection AddFCloudServices(this IServiceCollection services, IConfiguration config)
         {
             services.AddScoped<UserService>();
+            services.AddSingleton<EmailSettingsService>();
             services.AddSingleton<EmailSenderService>();
             services.AddSingleton<EmailBindCodeService>();
             services.AddSingleton<PasswordResetCodeService>();

@@ -8,10 +8,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FCloud3.App.Controllers.Identities
 {
-    public class AdminQueryController(AdminQueryService adminQueryService, DailyLogService dailyLogService, HttpUserInfoService userInfo) : Controller
+    public class AdminQueryController(AdminQueryService adminQueryService, DailyLogService dailyLogService, EmailSettingsService emailSettingsService, HttpUserInfoService userInfo) : Controller
     {
         private readonly AdminQueryService _adminQueryService = adminQueryService;
         private readonly DailyLogService _dailyLogService = dailyLogService;
+        private readonly EmailSettingsService _emailSettingsService = emailSettingsService;
         private readonly HttpUserInfoService _userInfo = userInfo;
 
         [Authorize]
@@ -88,6 +89,49 @@ namespace FCloud3.App.Controllers.Identities
                 return this.ApiFailedResp(errmsg);
             SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, enabled);
             return this.ApiResp(new { enabled });
+        }
+
+        /// <summary>
+        /// 查看邮件服务配置（管理端）。密码只返回是否已设置，不回传明文。
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult EmailSettings()
+        {
+            return this.ApiResp(_emailSettingsService.GetView());
+        }
+
+        /// <summary>
+        /// 保存邮件服务配置。授权码留空表示保持原值。
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult SaveEmailSettings(
+            bool enabled,
+            string? smtpHost,
+            int smtpPort,
+            bool enableSsl,
+            string? userName,
+            string? password,
+            string? fromAddress,
+            string? fromDisplayName)
+        {
+            var input = new EmailSettingsService.SaveInput
+            {
+                Enabled = enabled,
+                SmtpHost = smtpHost,
+                SmtpPort = smtpPort,
+                EnableSsl = enableSsl,
+                UserName = userName,
+                FromAddress = fromAddress,
+                FromDisplayName = fromDisplayName
+            };
+            if (!_emailSettingsService.Save(input, password, _userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordEmailSettings(_userInfo.Id, _userInfo.Name, enabled,
+                smtpHost?.Trim(), fromAddress?.Trim());
+            return this.ApiResp(_emailSettingsService.GetView());
         }
 
         [Authorize]

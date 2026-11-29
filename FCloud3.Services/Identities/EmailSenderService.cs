@@ -1,28 +1,21 @@
 using System.Net;
 using System.Net.Mail;
 using System.Text;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace FCloud3.Services.Identities
 {
     /// <summary>
-    /// 发送站内邮箱验证码，SMTP 参数来自 appsettings 的 Email 节
+    /// 发送站内邮箱验证码。SMTP 参数优先使用管理面板保存的运行时配置，
+    /// 没有运行时配置时回退到 appsettings 的 Email 节。
     /// </summary>
-    public class EmailSenderService(IConfiguration config, ILogger<EmailSenderService> logger)
+    public class EmailSenderService(EmailSettingsService emailSettings, ILogger<EmailSenderService> logger)
     {
-        private readonly IConfiguration _config = config;
+        private readonly EmailSettingsService _emailSettings = emailSettings;
         private readonly ILogger<EmailSenderService> _logger = logger;
 
         public bool IsConfigured()
-        {
-            if (!_config.GetValue<bool>("Email:Enabled"))
-                return false;
-            return !string.IsNullOrWhiteSpace(_config["Email:SmtpHost"])
-                && !string.IsNullOrWhiteSpace(_config["Email:UserName"])
-                && !string.IsNullOrWhiteSpace(_config["Email:Password"])
-                && !string.IsNullOrWhiteSpace(_config["Email:FromAddress"]);
-        }
+            => _emailSettings.GetEffective().IsConfigured;
 
         public async Task<bool> SendBindCodeAsync(string toEmail, string userName, string code)
         {
@@ -50,19 +43,20 @@ namespace FCloud3.Services.Identities
 
         private async Task<bool> SendAsync(string toEmail, string subject, string body, string logKind)
         {
-            if (!IsConfigured())
+            var settings = _emailSettings.GetEffective();
+            if (!settings.IsConfigured)
             {
-                _logger.LogWarning("{kind}验证码发送失败：Email 配置不完整", logKind);
+                _logger.LogWarning("{kind}验证码发送失败：邮件服务未配置或未启用", logKind);
                 return false;
             }
 
-            string host = _config["Email:SmtpHost"]!;
-            int port = _config.GetValue("Email:SmtpPort", 587);
-            bool enableSsl = _config.GetValue("Email:EnableSsl", true);
-            string smtpUser = _config["Email:UserName"]!;
-            string smtpPwd = _config["Email:Password"]!;
-            string fromAddress = _config["Email:FromAddress"]!;
-            string fromName = _config["Email:FromDisplayName"] ?? "海岏团队";
+            string host = settings.SmtpHost;
+            int port = settings.SmtpPort;
+            bool enableSsl = settings.EnableSsl;
+            string smtpUser = settings.UserName;
+            string smtpPwd = settings.Password;
+            string fromAddress = settings.FromAddress;
+            string fromName = settings.FromDisplayName;
 
             try
             {

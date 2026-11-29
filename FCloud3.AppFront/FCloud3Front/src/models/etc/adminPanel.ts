@@ -150,3 +150,18 @@ export interface InviteCodeItem {
     Created: string
     Active: boolean
 }
+
+export interface EmailSettingsData {
+    Enabled: boolean
+    SmtpHost: string
+    SmtpPort: number
+    EnableSsl: boolean
+    UserName: string
+    FromAddress: string
+    FromDisplayName: string
+    PasswordSet: boolean
+    Source: string
+    Updated: string
+    UpdatedBy: number
+    UpdatedByName: string
+}

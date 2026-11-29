@@ -295,19 +295,25 @@ namespace FCloud3.Services.Identities
                     "restrict" => "限制用户登录",
                     "unrestrict" => "取消限制登录",
                     "humanVerification" => "人机验证开关",
+                    "emailSettings" => "邮件服务配置",
                     _ => "安全操作"
                 };
                 string target = a.Action == "logoutAll"
                     ? "全站所有用户"
                     : a.Action == "humanVerification"
                         ? $"全站用户：{a.TargetUserName}"
-                        : $"{a.TargetUserName}（用户ID:{a.TargetUserId}）";
+                        : a.Action == "emailSettings"
+                            ? $"全站邮件服务：{a.TargetUserName}"
+                            : $"{a.TargetUserName}（用户ID:{a.TargetUserId}）";
                 string detail = a.Action switch
                 {
                     "logoutAll" => "使全站此前签发的登录凭证全部失效",
                     "restrict" => "目标用户立即退出，取消限制前无法登录",
                     "unrestrict" => "恢复目标用户的登录权限",
                     "humanVerification" => "控制登录、注册、找回密码和高危操作是否需要人机验证",
+                    "emailSettings" => string.IsNullOrWhiteSpace(a.Detail)
+                        ? "修改 SMTP 邮件服务配置"
+                        : a.Detail,
                     _ => ""
                 };
                 items.Add(new LogItem

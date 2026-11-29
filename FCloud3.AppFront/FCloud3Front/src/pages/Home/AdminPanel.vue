@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData } from '@/models/etc/adminPanel';
 import { applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
@@ -329,6 +329,79 @@ async function toggleHvEnabled(){
     }
 }
 
+/** 邮件服务配置 */
+const emailSetting = ref<EmailSettingsData|null>(null)
+const emailLoading = ref(false)
+const emailSaving = ref(false)
+const emailForm = ref({
+    Enabled: false,
+    SmtpHost: '',
+    SmtpPort: 587,
+    EnableSsl: true,
+    UserName: '',
+    Password: '',
+    FromAddress: '',
+    FromDisplayName: '海岏团队'
+})
+async function loadEmailSetting(){
+    emailLoading.value = true
+    try{
+        const data: EmailSettingsData | undefined = await api.etc.adminQuery.emailSettings()
+        if(data){
+            emailSetting.value = data
+            emailForm.value = {
+                Enabled: data.Enabled,
+                SmtpHost: data.SmtpHost,
+                SmtpPort: data.SmtpPort,
+                EnableSsl: data.EnableSsl,
+                UserName: data.UserName,
+                Password: '',
+                FromAddress: data.FromAddress,
+                FromDisplayName: data.FromDisplayName
+            }
+        }
+    }
+    finally{
+        emailLoading.value = false
+    }
+}
+async function saveEmailSetting(){
+    const form = emailForm.value
+    if(form.Enabled){
+        if(!form.SmtpHost.trim() || !form.UserName.trim() || !form.FromAddress.trim()){
+            pop.value?.show('启用邮件服务前，请填写 SMTP 服务器、发信账号和发件地址','warning')
+            return
+        }
+        if(!form.Password && !emailSetting.value?.PasswordSet){
+            pop.value?.show('请填写邮箱客户端授权码','warning')
+            return
+        }
+    }
+    const pwd = await getAdminPwd(form.Enabled ? '启用邮件服务' : '保存邮件服务配置')
+    if(!pwd) return
+    emailSaving.value = true
+    try{
+        const data = await api.etc.adminQuery.saveEmailSettings({
+            enabled: form.Enabled,
+            smtpHost: form.SmtpHost.trim(),
+            smtpPort: form.SmtpPort,
+            enableSsl: form.EnableSsl,
+            userName: form.UserName.trim(),
+            password: form.Password,
+            fromAddress: form.FromAddress.trim(),
+            fromDisplayName: form.FromDisplayName.trim()
+        }, pwd)
+        if(data){
+            emailSetting.value = data
+            emailForm.value.Password = ''
+            await loadDailyLogs()
+        }
+    }
+    finally{
+        emailSaving.value = false
+    }
+}
+
 async function reloadQuery(){
     if(userRes.value || wikiRes.value || materialRes.value || fileRes.value)
         await doQuery();
@@ -581,6 +654,7 @@ watch(isAdmin, (v)=>{
         loadDailyLogs();
         loadHvFailures();
         loadHvSetting();
+        loadEmailSetting();
     }
 }, {immediate:true})
 onUnmounted(()=>{
@@ -832,7 +906,7 @@ onUnmounted(()=>{
                     <button class="collapseBtn" @click="dailyLogCollapsed=!dailyLogCollapsed">{{ dailyLogCollapsed ? '展开' : '收起' }}</button>
                 </div>
                 <div v-show="!dailyLogCollapsed">
-                <p class="hint">默认查看当天，可切换任意日期。汇总写入类操作：词条与文件操作记录、评论和举报、账号注册、邀请码添加/更改/删除与邀请码注册、邮箱绑定、自助重置密码、公告保存与清除、素材上传修改、用户组操作，以及人机验证开关、全部退出登录、限制/取消限制登录等安全操作。</p>
+                <p class="hint">默认查看当天，可切换任意日期。汇总写入类操作：词条与文件操作记录、评论和举报、账号注册、邀请码添加/更改/删除与邀请码注册、邮箱绑定、自助重置密码、公告保存与清除、素材上传修改、用户组操作，以及人机验证开关、邮件服务配置、全部退出登录、限制/取消限制登录等安全操作。</p>
                 <div class="dailyLogToolbar">
                     <input type="date" v-model="dailyLogDate" @change="changeDailyLogDate"/>
                     <button @click="goToday">今天</button>
@@ -866,6 +940,55 @@ onUnmounted(()=>{
                     <div v-else class="issueEmpty">{{ dailyLogLoading ? '加载中…' : '当天没有操作记录' }}</div>
                 </div>
                 </div>
+            </div>
+
+            <div class="card">
+                <div class="cardHeader">
+                    <h2>邮件服务</h2>
+                    <span class="issueTag">{{ emailLoading ? '读取中…' : (emailSetting?.Enabled ? '已启用' : '未启用') }}</span>
+                </div>
+                <p class="hint">用于邮箱绑定、密码重置和高危操作的邮箱验证码。当前生效来源：{{ emailSetting?.Source === 'admin' ? '管理面板' : 'appsettings 配置' }}。授权码加密保存，不会回传明文。</p>
+                <div class="mailGrid">
+                    <div class="formRow mailCheckRow">
+                        <label>启用</label>
+                        <input class="mailCheck" type="checkbox" v-model="emailForm.Enabled"/>
+                    </div>
+                    <div class="formRow mailCheckRow">
+                        <label>SSL</label>
+                        <input class="mailCheck" type="checkbox" v-model="emailForm.EnableSsl"/>
+                    </div>
+                    <div class="formRow">
+                        <label>SMTP 服务器</label>
+                        <input v-model="emailForm.SmtpHost" placeholder="smtp.sina.com" autocomplete="off"/>
+                    </div>
+                    <div class="formRow">
+                        <label>端口</label>
+                        <input v-model.number="emailForm.SmtpPort" type="number" min="1" max="65535"/>
+                    </div>
+                    <div class="formRow">
+                        <label>发信账号</label>
+                        <input v-model="emailForm.UserName" placeholder="完整邮箱账号" autocomplete="off"/>
+                    </div>
+                    <div class="formRow">
+                        <label>授权码</label>
+                        <input v-model="emailForm.Password" type="password" :placeholder="emailSetting?.PasswordSet ? '已设置，留空不修改' : '邮箱客户端授权码'" autocomplete="new-password"/>
+                    </div>
+                    <div class="formRow">
+                        <label>发件地址</label>
+                        <input v-model="emailForm.FromAddress" placeholder="应与发信账号一致" autocomplete="off"/>
+                    </div>
+                    <div class="formRow">
+                        <label>发件人名称</label>
+                        <input v-model="emailForm.FromDisplayName" placeholder="海岏团队"/>
+                    </div>
+                </div>
+                <p class="hint">授权码不是邮箱登录密码；新浪邮箱需在网页版设置中开启 SMTP 服务并生成客户端授权码。新浪 SMTP 建议先用 587 端口，失败再试 465。</p>
+                <div class="queryRow">
+                    <button class="saveBtn" :disabled="emailLoading || emailSaving" @click="saveEmailSetting">
+                        {{ emailSaving ? '保存中…' : '保存邮件服务配置' }}
+                    </button>
+                </div>
+                <p v-if="emailSetting?.Updated" class="hint">最后修改：{{ emailSetting.Updated }}<span v-if="emailSetting.UpdatedByName">（{{ emailSetting.UpdatedByName }}）</span></p>
             </div>
 
             <div class="card">
@@ -1453,6 +1576,24 @@ h2{
         color: #b91c1c;
         border-radius: 3px;
         cursor: pointer;
+    }
+}
+.mailGrid{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 18px;
+}
+.mailGrid .formRow{
+    margin-bottom: 10px;
+}
+.mailCheckRow input.mailCheck{
+    flex: none;
+    width: auto;
+    margin-top: 7px;
+}
+@media (max-width: 760px){
+    .mailGrid{
+        grid-template-columns: 1fr;
     }
 }
 .dangerBtn{
