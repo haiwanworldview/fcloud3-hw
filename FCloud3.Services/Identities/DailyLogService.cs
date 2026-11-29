@@ -19,7 +19,8 @@ namespace FCloud3.Services.Identities
         MaterialRepo materialRepo,
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
-        WikiItemRepo wikiItemRepo)
+        WikiItemRepo wikiItemRepo,
+        ChatReportRepo chatReportRepo)
     {
         public class LogItem
         {
@@ -284,7 +285,66 @@ namespace FCloud3.Services.Identities
                 });
             }
 
-            // 6. 高危安全操作（全部退出登录、限制登录、取消限制登录）
+            // 6. 聊天举报提交与审核
+            var chatReports = chatReportRepo.All
+                .Where(x => (x.Created >= start && x.Created < end)
+                    || (x.HandledAt != null && x.HandledAt >= start && x.HandledAt < end))
+                .ToList();
+            foreach (var r in chatReports)
+            {
+                string reportTarget = r.GroupId > 0
+                    ? $"群组：{GroupName(r.GroupId)} → {UserName(r.TargetUserId)}（用户ID:{r.TargetUserId}）"
+                    : $"私聊：{UserName(r.TargetUserId)}（用户ID:{r.TargetUserId}）";
+                string reason = (r.Reason ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+                string snapshot = (r.ContentSnapshot ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+                if (snapshot.Length > 160)
+                    snapshot = snapshot[..160] + "…";
+                if (r.Created >= start && r.Created < end)
+                {
+                    items.Add(new LogItem
+                    {
+                        Time = r.Created.ToString("HH:mm:ss"),
+                        SortKey = r.Created.Ticks,
+                        UserId = r.ReporterUserId,
+                        UserName = UserName(r.ReporterUserId),
+                        Category = "chatreport",
+                        CategoryText = "聊天举报",
+                        Action = "提交聊天举报",
+                        Target = $"举报#{r.Id} · {reportTarget}",
+                        Detail = $"理由：{reason}；消息：{snapshot}"
+                    });
+                }
+                if (r.HandledAt is null || r.HandledAt < start || r.HandledAt >= end)
+                    continue;
+                string action = r.Status switch
+                {
+                    ChatReportStatus.Valid => "核实聊天举报",
+                    ChatReportStatus.Invalid => "驳回聊天举报",
+                    ChatReportStatus.Duplicate => "聊天举报标为重复",
+                    _ => "处理聊天举报"
+                };
+                string detail = r.Status switch
+                {
+                    ChatReportStatus.Valid => $"处罚：{r.PunishmentText ?? "已执行"}；累计第{r.ViolationCount}次违规",
+                    ChatReportStatus.Invalid => "举报未通过",
+                    ChatReportStatus.Duplicate => "该消息已有有效处罚，本次未重复处罚",
+                    _ => r.PunishmentText ?? ""
+                };
+                items.Add(new LogItem
+                {
+                    Time = r.HandledAt.Value.ToString("HH:mm:ss"),
+                    SortKey = r.HandledAt.Value.Ticks,
+                    UserId = r.HandlerUserId,
+                    UserName = UserName(r.HandlerUserId),
+                    Category = "chatreport",
+                    CategoryText = "聊天举报",
+                    Action = action,
+                    Target = $"举报#{r.Id} · {reportTarget}",
+                    Detail = detail
+                });
+            }
+
+            // 7. 高危安全操作（全部退出登录、限制登录、取消限制登录）
             foreach (var a in SecurityActionLogService.List(day))
             {
                 if (!DateTime.TryParse(a.Time, out var time))
