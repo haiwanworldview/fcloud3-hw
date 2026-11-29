@@ -47,10 +47,17 @@ namespace FCloud3.App.Services.Middlewares
                 }
                 Incre(ip, 1);
             }
-            await _next(context);
-            if (ip is not null)
+            try
             {
-                Incre(ip, -1);
+                await _next(context);
+            }
+            finally
+            {
+                // 即使后续中间件或控制器抛异常，也必须释放并发计数，避免该 IP 被永久判定为阻塞
+                if (ip is not null)
+                {
+                    Incre(ip, -1);
+                }
             }
         }
     }
