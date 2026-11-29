@@ -1421,6 +1421,12 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as number
+            },
+            setPinned: async(userId:number, pinned:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/SetPinned", "postForm", {userId, pinned}
+                )
+                return resp.success
             }
         },
         groupChat:{
@@ -1451,6 +1457,12 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as number
+            },
+            setPinned: async(groupId:number, pinned:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/SetPinned", "postForm", {groupId, pinned}
+                )
+                return resp.success
             },
             send: async(groupId:number, content:string, quoteType = 0, quoteTargetId = 0)=>{
                 const resp = await this.httpClient.request(

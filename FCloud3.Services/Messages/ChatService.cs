@@ -1,10 +1,12 @@
 ﻿using FCloud3.Entities.Files;
 using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
+using FCloud3.Entities.Sys;
 using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Sys;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.Json.Serialization;
@@ -15,6 +17,7 @@ namespace FCloud3.Services.Messages
         ChatMessageRepo messageRepo,
         ChatMessageExtraRepo extraRepo,
         UserRepo userRepo,
+        UserConfigRepo userConfigRepo,
         FileItemRepo fileItemRepo,
         MaterialRepo materialRepo,
         WikiItemRepo wikiItemRepo,
@@ -69,6 +72,7 @@ namespace FCloud3.Services.Messages
                 .ToList();
 
             var extras = extraRepo.GetByMessageIds(recentMessages.Select(x => x.Id));
+            var pinnedUserIds = userConfigRepo.GetIntList(UserConfigType.PinnedChats);
 
             var conversations = recentMessages
                 .GroupBy(x => x.CreatorUserId == currentUserId ? x.ReceiverId : x.CreatorUserId)
@@ -84,10 +88,10 @@ namespace FCloud3.Services.Messages
                         "",
                         Preview(last.Content, extras.GetValueOrDefault(last.Id)),
                         last.Created,
-                        unread);
+                        unread,
+                        pinnedUserIds.Contains(x.Key));
                 })
                 .OrderByDescending(x => x.LastTimeValue)
-                .Take(100)
                 .ToList();
 
             var peerIds = conversations.Select(x => x.UserId).Distinct().ToList();
@@ -116,7 +120,34 @@ namespace FCloud3.Services.Messages
                 conversation.Avatar = AvatarUrl(
                     avatarPaths.FirstOrDefault(x => x.Id == user.AvatarMaterialId)?.StorePathName);
             }
-            return conversations;
+            return conversations
+                .OrderByDescending(x => x.Pinned)
+                .ThenByDescending(x => x.LastTimeValue)
+                .Take(100)
+                .ToList();
+        }
+
+        public bool TrySetPinned(int peerUserId, bool pinned, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (peerUserId <= 0 || peerUserId == currentUserId)
+            {
+                errmsg = "请选择有效的聊天对象";
+                return false;
+            }
+            var peer = userRepo.GetById(peerUserId);
+            if (peer is null)
+            {
+                errmsg = "找不到该用户，或该账户已注销";
+                return false;
+            }
+            if (!userConfigRepo.TogglePin(UserConfigType.PinnedChats, peerUserId, pinned))
+            {
+                errmsg = "置顶状态保存失败";
+                return false;
+            }
+            return true;
         }
 
         public bool TryGetHistory(int peerUserId, int beforeId, int afterId, out ChatHistoryResult? result, out string? errmsg)
@@ -609,13 +640,15 @@ namespace FCloud3.Services.Messages
             string userName,
             string lastContent,
             DateTime lastTimeValue,
-            int unreadCount)
+            int unreadCount,
+            bool pinned)
         {
             public int UserId { get; set; } = userId;
             public string UserName { get; set; } = userName;
             public string LastContent { get; set; } = lastContent;
             public string LastTime { get; set; } = lastTimeValue.ToString("yyyy-MM-dd HH:mm");
             public int UnreadCount { get; set; } = unreadCount;
+            public bool Pinned { get; set; } = pinned;
             public string Avatar { get; set; } = User.defaultAvatar;
             [JsonIgnore]
             public DateTime LastTimeValue { get; set; } = lastTimeValue;

@@ -1,10 +1,12 @@
 ﻿using FCloud3.Entities.Files;
 using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
+using FCloud3.Entities.Sys;
 using FCloud3.Entities.Wiki;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Sys;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.RegularExpressions;
@@ -17,6 +19,7 @@ namespace FCloud3.Services.Messages
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
         UserRepo userRepo,
+        UserConfigRepo userConfigRepo,
         FileItemRepo fileItemRepo,
         MaterialRepo materialRepo,
         WikiItemRepo wikiItemRepo,
@@ -84,6 +87,7 @@ namespace FCloud3.Services.Messages
                 });
 
             var items = new List<GroupChatGroupItem>();
+            var pinnedGroupIds = userConfigRepo.GetIntList(UserConfigType.PinnedGroupChats);
             foreach (var group in groups)
             {
                 var last = groupMessageRepo.LastOfGroup(group.Id);
@@ -98,12 +102,36 @@ namespace FCloud3.Services.Messages
                     Preview(last?.Content, lastExtra),
                     last?.Created.ToString("yyyy-MM-dd HH:mm") ?? "",
                     unread?.Count ?? 0,
-                    unread?.Mentions ?? 0));
+                    unread?.Mentions ?? 0,
+                    pinnedGroupIds.Contains(group.Id)));
             }
             return items
-                .OrderByDescending(x => x.LastTime)
+                .OrderByDescending(x => x.Pinned)
+                .ThenByDescending(x => x.LastTime)
                 .ThenBy(x => x.Name)
                 .ToList();
+        }
+
+        public bool TrySetPinned(int groupId, bool pinned, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (groupId <= 0 || userGroupRepo.GetById(groupId) is null)
+            {
+                errmsg = "用户组不存在";
+                return false;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能置顶群聊";
+                return false;
+            }
+            if (!userConfigRepo.TogglePin(UserConfigType.PinnedGroupChats, groupId, pinned))
+            {
+                errmsg = "置顶状态保存失败";
+                return false;
+            }
+            return true;
         }
 
         public bool TryGetHistory(int groupId, int beforeId, int afterId,
@@ -733,7 +761,7 @@ namespace FCloud3.Services.Messages
 
     public class GroupChatGroupItem(
         int groupId, string name, int memberCount, string lastMessage, string lastTime,
-        int unreadCount, int mentionCount)
+        int unreadCount, int mentionCount, bool pinned)
     {
         public int GroupId { get; set; } = groupId;
         public string Name { get; set; } = name;
@@ -742,6 +770,7 @@ namespace FCloud3.Services.Messages
         public string LastTime { get; set; } = lastTime;
         public int UnreadCount { get; set; } = unreadCount;
         public int MentionCount { get; set; } = mentionCount;
+        public bool Pinned { get; set; } = pinned;
     }
 
     public class GroupChatHistoryResult(

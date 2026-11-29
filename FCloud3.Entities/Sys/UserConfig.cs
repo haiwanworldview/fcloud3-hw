@@ -24,6 +24,8 @@ namespace FCloud3.Entities.Sys
     public enum UserConfigType:byte
     {
         WikiStyle = 11,
-        WikiCCLicense = 12
+        WikiCCLicense = 12,
+        PinnedChats = 13,
+        PinnedGroupChats = 14
     }
 }

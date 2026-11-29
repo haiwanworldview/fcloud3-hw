@@ -42,6 +42,16 @@ namespace FCloud3.App.Controllers.Messages
 
         [UserTypeRestricted]
         [UserActiveOperation]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 30)]
+        public IActionResult SetPinned(int groupId, bool pinned)
+        {
+            if (!_groupChatService.TrySetPinned(groupId, pinned, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(true);
+        }
+
+        [UserTypeRestricted]
+        [UserActiveOperation]
         [RateLimited(slidingWindowMs: 60000, maxCountWithin: 20)]
         public IActionResult Send([FromBody] GroupChatSendRequest req)
         {

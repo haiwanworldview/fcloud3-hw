@@ -8,6 +8,7 @@ export interface GroupChatGroupItem {
     LastTime: string
     UnreadCount: number
     MentionCount: number
+    Pinned: boolean
 }
 
 export interface GroupChatHistory {

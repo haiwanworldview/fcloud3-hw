@@ -4,6 +4,7 @@
     LastContent: string
     LastTime: string
     UnreadCount: number
+    Pinned: boolean
     Avatar: string
 }
 

@@ -237,6 +237,12 @@ async function downloadAttachment(m: ChatMessage) {
         jsfd(blob, m.Attachment.DisplayName);
 }
 
+function sortConversations() {
+    conversations.value.sort((a, b) =>
+        Number(b.Pinned) - Number(a.Pinned)
+        || b.LastTime.localeCompare(a.LastTime));
+}
+
 async function loadConversations() {
     if (!loggedIn.value || refreshingConversations)
         return;
@@ -245,10 +251,23 @@ async function loadConversations() {
         const res = await api.messages.chat.conversations();
         if (res) {
             conversations.value = res;
+            sortConversations();
             listLoaded.value = true;
         }
     } finally {
         refreshingConversations = false;
+    }
+}
+
+async function toggleConversationPin(conv: ChatConversation) {
+    const next = !conv.Pinned;
+    conv.Pinned = next;
+    sortConversations();
+    const ok = await api.messages.chat.setPinned(conv.UserId, next);
+    if (!ok) {
+        conv.Pinned = !next;
+        sortConversations();
+        errorText.value = '置顶状态保存失败';
     }
 }
 
@@ -445,7 +464,7 @@ function updateConversationAfterSend(targetId: number, res: ChatMessage) {
     if (conv) {
         conv.LastContent = preview;
         conv.LastTime = res.Time;
-        conversations.value = [conv, ...conversations.value.filter(x => x.UserId !== targetId)];
+        sortConversations();
     } else {
         conversations.value.unshift({
             UserId: targetId,
@@ -453,7 +472,8 @@ function updateConversationAfterSend(targetId: number, res: ChatMessage) {
             Avatar: activeUserAvatar.value || userDefaultAvatar,
             LastContent: preview,
             LastTime: res.Time,
-            UnreadCount: 0
+            UnreadCount: 0,
+            Pinned: false
         });
     }
 }
@@ -731,6 +751,17 @@ onUnmounted(() => {
                             <span class="convPreview">{{ c.LastContent || '暂无消息' }}</span>
                         </span>
                         <span v-if="c.UnreadCount > 0" class="unreadBadge" :title="`${c.UnreadCount} 条未读`">{{ c.UnreadCount > 9 ? '9+' : c.UnreadCount }}</span>
+                        <span
+                            class="convPin"
+                            :class="{ pinned: c.Pinned }"
+                            role="button"
+                            tabindex="0"
+                            :aria-label="c.Pinned ? `取消置顶 ${c.UserName}` : `置顶 ${c.UserName}`"
+                            :title="c.Pinned ? '取消置顶' : '置顶会话'"
+                            @click.stop="toggleConversationPin(c)"
+                            @keydown.enter.stop.prevent="toggleConversationPin(c)"
+                            @keydown.space.stop.prevent="toggleConversationPin(c)"
+                        >📌</span>
                     </button>
                 </div>
             </aside>
@@ -1102,6 +1133,30 @@ h1 {
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+.convPin {
+    flex: 0 0 auto;
+    padding: 2px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0.3;
+    filter: grayscale(1);
+    transition: 0.15s;
+}
+.convPin:hover,
+.convPin:focus-visible {
+    opacity: 0.8;
+    filter: none;
+}
+.convPin.pinned {
+    opacity: 1;
+    filter: none;
+}
+.conversation:hover .convPin {
+    opacity: 0.75;
+}
+.conversation:hover .convPin.pinned {
+    opacity: 1;
 }
 .unreadBadge {
     display: inline-flex;

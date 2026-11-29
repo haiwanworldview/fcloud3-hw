@@ -307,6 +307,13 @@ async function markGroupRead() {
     await api.messages.groupChat.markRead(groupId.value);
 }
 
+function sortGroups() {
+    groups.value.sort((a, b) =>
+        Number(b.Pinned) - Number(a.Pinned)
+        || b.LastTime.localeCompare(a.LastTime)
+        || a.Name.localeCompare(b.Name, 'zh-CN'));
+}
+
 async function loadGroups() {
     if (!loggedIn.value || groupsLoading.value)
         return;
@@ -314,7 +321,20 @@ async function loadGroups() {
     const res = await api.messages.groupChat.groups();
     groupsLoading.value = false;
     groups.value = res ?? [];
+    sortGroups();
     groupsLoaded.value = true;
+}
+
+async function toggleGroupPin(group: GroupChatGroupItem) {
+    const next = !group.Pinned;
+    group.Pinned = next;
+    sortGroups();
+    const ok = await api.messages.groupChat.setPinned(group.GroupId, next);
+    if (!ok) {
+        group.Pinned = !next;
+        sortGroups();
+        errorText.value = '置顶状态保存失败';
+    }
 }
 
 function resetQuoteState() {
@@ -749,7 +769,20 @@ onUnmounted(() => {
                         <div class="lastMessage">{{ g.LastMessage || '暂无群发消息' }}</div>
                     </div>
                     <div class="groupRight">
-                        <div class="lastTime">{{ g.LastTime }}</div>
+                        <div class="groupRightHead">
+                            <span class="lastTime">{{ g.LastTime }}</span>
+                            <span
+                                class="groupPin"
+                                :class="{ pinned: g.Pinned }"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="g.Pinned ? `取消置顶 ${g.Name}` : `置顶 ${g.Name}`"
+                                :title="g.Pinned ? '取消置顶' : '置顶群聊'"
+                                @click.prevent.stop="toggleGroupPin(g)"
+                                @keydown.enter.prevent.stop="toggleGroupPin(g)"
+                                @keydown.space.prevent.stop="toggleGroupPin(g)"
+                            >📌</span>
+                        </div>
                         <div class="enter">进入 ›</div>
                         <span
                             v-if="g.UnreadCount > 0"
@@ -1105,6 +1138,35 @@ onUnmounted(() => {
     text-align: right;
     color: #94a3b8;
     font-size: 12px;
+}
+.groupRightHead {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.groupPin {
+    padding: 1px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0.3;
+    filter: grayscale(1);
+    transition: 0.15s;
+}
+.groupPin:hover,
+.groupPin:focus-visible {
+    opacity: 0.8;
+    filter: none;
+}
+.groupPin.pinned {
+    opacity: 1;
+    filter: none;
+}
+.groupCard:hover .groupPin {
+    opacity: 0.75;
+}
+.groupCard:hover .groupPin.pinned {
+    opacity: 1;
 }
 .enter {
     margin-top: 8px;
