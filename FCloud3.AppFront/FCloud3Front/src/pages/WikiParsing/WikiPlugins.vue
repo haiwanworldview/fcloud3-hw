@@ -46,7 +46,7 @@ onUnmounted(() => {
         <code v-for="trigger in plugin.triggers" :key="trigger" class="trigger">{{ trigger }}</code>
       </div>
       <div v-if="plugin.docs" class="docs">
-        <a :href="plugin.docs" target="_blank">
+        <a :href="plugin.docs" target="_blank" rel="noopener noreferrer">
           <button class="ok">查看文档</button>
         </a>
       </div>

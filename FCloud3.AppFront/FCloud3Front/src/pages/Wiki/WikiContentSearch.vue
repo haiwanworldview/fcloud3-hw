@@ -69,7 +69,7 @@ const api = injectApi();
     <span v-if="!data" class="hint">暂不支持直接跳转到位置，请在词条页面使用浏览器的页面内搜素功能</span>
     <div class="result" v-if="data">
         <div v-for="i,wIdx in data.WikiItems" class="w">
-            <a class="wTitle" :href="`/#/w/${i.WikiUrlPathName}`" target="_blank">{{ i.WikiTitle }}</a>
+            <a class="wTitle" :href="`/#/w/${i.WikiUrlPathName}`" target="_blank" rel="noopener noreferrer">{{ i.WikiTitle }}</a>
             <div v-for="p,pIdx in i.Paras" class="p">
                 <div class="pTitle">{{ p.ParaTitle }}</div>
                 <div v-for="t,tIdx in p.Took" :id="domId(wIdx, pIdx, tIdx)">

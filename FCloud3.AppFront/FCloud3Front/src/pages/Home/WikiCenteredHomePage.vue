@@ -81,7 +81,7 @@ onMounted(async()=>{
             <div v-for="w in model.LatestWikis" :key="w.Path" class="cardItem">
                 <img :src="w.Avt" class="avt">
                 <div class="cardItemText">
-                    <a v-if="isExternal(w.Path)" :href="w.Path" target="_blank" class="cardItemLink">
+                    <a v-if="isExternal(w.Path)" :href="w.Path" target="_blank" rel="noopener noreferrer" class="cardItemLink">
                         {{ w.Title }}
                         <img class="externalLinkIcon" :src="externalLinkIcon"/>
                     </a>

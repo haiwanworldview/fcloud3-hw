@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import Footer from '@/components/Footer.vue'
 </script>
 
 
@@ -29,14 +28,11 @@ import Footer from '@/components/Footer.vue'
         ④该页面丢失或与您建立链接失败，请刷新重试。
     </div>
     <div>
-        <a href="http://hwr.whjmctshb.com/#/HomePage/" target="_blank">点我退回至主页</a>
+        <a href="/#/HomePage/" target="_blank" rel="noopener noreferrer">点我退回至主页</a>
     </div>
     <div>
-        <a href="http://hwr.whjmctshb.com/#/w/notice-20261025/" target="_blank">点我查看私服修改通知查询相关事宜</a>
+        <a href="/#/w/notice-20261025" target="_blank" rel="noopener noreferrer">点我查看私服修改通知查询相关事宜</a>
     </div>
-</div>
-<div class="footer">
-    <Footer></Footer>
 </div>
 </template>
 
@@ -74,13 +70,5 @@ img{
 }
 a{
     text-decoration: underline;
-}
-.footer{
-    background-color: white;
-    position: fixed;
-    bottom: 0px;
-    left: 0px;
-    right: 0px;
-    box-shadow: 0px 0px 5px 0px #ccc;
 }
 </style>

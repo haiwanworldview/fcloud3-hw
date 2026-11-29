@@ -17,12 +17,12 @@ defineExpose({display})
     <div class="footerInner">
         <div class="vital" v-if="model && model.linksLeft.length>=1">
             <div v-for="item in model?.linksLeft">
-                <a :href="item.url||'/'" target="_blank">{{ item.text }}</a>
+                <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
             </div>
         </div>
         <div class="others">
             <div v-for="item in model?.linksRight">
-                <a :href="item.url||'/'" target="_blank">{{ item.text }}</a>
+                <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
             </div>
         </div>
     </div>

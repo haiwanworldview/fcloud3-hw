@@ -101,12 +101,12 @@ const { infoType } = storeToRefs(useDirInfoTypeStore())
         <div class="iconName">
             <div class="icon" :style="getFileIconStyle(item.Name)">{{ getFileExt(item.Name) }}</div>
             <div class="name">
-                <a :href="item.Url" target="_blank">{{ item.Name }}</a> 
+                <a :href="item.Url" target="_blank" rel="noopener noreferrer">{{ item.Name }}</a>
             </div>
             <Functions x-align="left" y-align="up" :entry-size="20">
                 <button class="minor" @click="toClipBoard($event,item,'fileItem')">移动</button>
                 <button @click="editFile(item)">设置</button>
-                <a :href="fileDownloadLink(item.Id)" download target="_blank" class="downloadBtn">下载</a>
+                <a :href="fileDownloadLink(item.Id)" download target="_blank" rel="noopener noreferrer" class="downloadBtn">下载</a>
             </Functions>
         </div>
         <div class="dirSysInfo">

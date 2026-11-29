@@ -169,7 +169,7 @@ onUnmounted(()=>{
         <div class="login">
             <button @click="Login" class="confirm">登&nbsp;录</button>
             <span class="sep">|</span>
-            <a class="qqLogin" href="http://hwr.whjmctshb.com/#/qqlogin/" target="_blank">
+            <a class="qqLogin" href="http://hwr.whjmctshb.com/#/qqlogin/" target="_blank" rel="noopener noreferrer">
                 <img src="/login_230X48.png" alt="QQ登录">
             </a>
         </div>

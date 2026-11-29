@@ -197,7 +197,7 @@ onUnmounted(()=>{
             :style="{width:widthStyle, height:heightStyle}">
             <img :src="i.imgUrl"/>
             <div class="swiperText">
-                <div class="swiperTextTitle"><a :href="i.link" target="_blank">{{ i.title }}</a></div>
+                <div class="swiperTextTitle"><a :href="i.link" target="_blank" rel="noopener noreferrer">{{ i.title }}</a></div>
                 <div>{{ i.desc }}</div>
             </div>
         </div>

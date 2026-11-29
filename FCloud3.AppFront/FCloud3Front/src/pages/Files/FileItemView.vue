@@ -45,7 +45,7 @@ function jumpToLocation(){
         <div class="loc" @click="jumpToLocation">
             文件位置: {{ fileLocationShow(fileInfo.DirFriendlyPath) }}
         </div>
-        <a :href="fileDownloadLink(fileInfo.ItemInfo.Id)" download target="_blank" class="downloadBtn">下载</a>
+        <a :href="fileDownloadLink(fileInfo.ItemInfo.Id)" download target="_blank" rel="noopener noreferrer" class="downloadBtn">下载</a>
     </div>
     <Loading v-else-if="!failed"></Loading>
     <div v-if="failed">可能原因：操作记录在旧版记录，无法自动跳转</div>

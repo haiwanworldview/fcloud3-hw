@@ -249,7 +249,7 @@ namespace FCloud3.App.Services.Verification
                     _ => false
                 };
 
-                _challenges.Remove(token);
+                _challenges.Remove(token!);
                 if (!passed)
                 {
                     state.FailCount++;

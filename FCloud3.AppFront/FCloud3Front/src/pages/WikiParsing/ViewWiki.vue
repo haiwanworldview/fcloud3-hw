@@ -768,7 +768,7 @@ onUnmounted(()=>{
                     </div>
                     <div v-else class="filePara">
                         <span class="fileHint">点击查看文件：</span>
-                        <a :href="p.Content" target="_blank">{{ p.Title }}</a>
+                        <a :href="p.Content" target="_blank" rel="noopener noreferrer">{{ p.Title }}</a>
                     </div>
                 </div>
             </div>

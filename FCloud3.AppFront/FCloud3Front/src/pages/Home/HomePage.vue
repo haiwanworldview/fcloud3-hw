@@ -132,7 +132,7 @@ onMounted(async()=>{
                     <div class="sloganMain">海岏团队</div>
                     <div class="sloganSub">Wiki</div>
                     <div class="sloganDesc">以铿锵的步伐，迈向全新征程，探索光辉海岏</div>
-                    <div class="sloganDesc"><a class="noticeLink" href="http://hwr.whjmctshb.com/#/w/notice-20261025/" target="_blank">点我查看重要通知（所有人必须知悉）</a></div>
+                    <div class="sloganDesc"><a class="noticeLink" href="/#/w/notice-20261025" target="_blank" rel="noopener noreferrer">点我查看重要通知（所有人必须知悉）</a></div>
                 </div>
 
                 <div class="heroCard">

@@ -80,8 +80,10 @@ namespace FCloud3.Services.Identities
             _ => "对象"
         };
 
-        private static string InviteCodeTarget(string content)
+        private static string InviteCodeTarget(string? content)
         {
+            if (string.IsNullOrWhiteSpace(content))
+                return "邀请码";
             var match = Regex.Match(content, @"邀请码\s+([A-Z0-9_-]{4,32})", RegexOptions.IgnoreCase);
             return match.Success ? $"邀请码 {match.Groups[1].Value.ToUpperInvariant()}" : "邀请码";
         }

@@ -14,16 +14,29 @@ namespace FCloud3.App.Services.Middlewares
         private const int maxProcessing = 10;
         private static Dictionary<IPAddress, int> record = [];
         private static object lockObj = new();
-        private static int Incre(IPAddress ip, int by)
+        private static bool TryBegin(IPAddress ip)
         {
             lock (lockObj)
             {
                 record.TryGetValue(ip, out int processing);
-                if (by == 0)
-                    return processing;
-                processing += by;
-                record[ip] = processing;
-                return processing;
+                if (processing >= maxProcessing)
+                    return false;
+                record[ip] = processing + 1;
+                return true;
+            }
+        }
+
+        private static void End(IPAddress ip)
+        {
+            lock (lockObj)
+            {
+                if (!record.TryGetValue(ip, out int processing))
+                    return;
+                processing--;
+                if (processing <= 0)
+                    record.Remove(ip);
+                else
+                    record[ip] = processing;
             }
         }
 
@@ -36,16 +49,11 @@ namespace FCloud3.App.Services.Middlewares
                 return;
             }
             var ip = context.Connection.RemoteIpAddress;
-            if (ip is not null)
+            if (ip is not null && !TryBegin(ip))
             {
-                var processing = Incre(ip, 0);
-                if (processing >= maxProcessing)
-                {
-                    var resp = new ApiResponse(null, false, "服务阻塞，请联系管理员");
-                    await context.Response.WriteAsJsonAsync(resp);
-                    return;
-                }
-                Incre(ip, 1);
+                var resp = new ApiResponse(null, false, "服务阻塞，请联系管理员");
+                await context.Response.WriteAsJsonAsync(resp);
+                return;
             }
             try
             {
@@ -56,7 +64,7 @@ namespace FCloud3.App.Services.Middlewares
                 // 即使后续中间件或控制器抛异常，也必须释放并发计数，避免该 IP 被永久判定为阻塞
                 if (ip is not null)
                 {
-                    Incre(ip, -1);
+                    End(ip);
                 }
             }
         }
