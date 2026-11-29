@@ -1,4 +1,6 @@
 using FCloud3.Repos;
+using FCloud3.DbContexts;
+using Microsoft.EntityFrameworkCore;
 using FCloud3.Repos.Identities;
 using FCloud3.App.Services;
 using FCloud3.App.Services.Logging;
@@ -42,6 +44,20 @@ try
     builder.SetupFicKitTransportPaint();
 
     var app = builder.Build();
+
+    // 启动时自动补齐数据库迁移，避免部署新版本后因缺列导致页面报错
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            scope.ServiceProvider.GetRequiredService<FCloudContext>().Database.Migrate();
+            Log.Information("主数据库迁移检查完成");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "主数据库迁移检查失败，请手动执行初始化接口");
+        }
+    }
 
     // 保证本站有且只有 admin 一个站长
     using (var scope = app.Services.CreateScope())
