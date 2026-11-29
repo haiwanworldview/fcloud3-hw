@@ -93,6 +93,7 @@ const mentionCandidates = computed(() => {
 });
 
 let pollTimer: number | undefined;
+let listTimer: number | undefined;
 let highlightTimer: number | undefined;
 
 function escapeRegExp(value: string) {
@@ -287,35 +288,49 @@ async function loadGroup(initial = true) {
 }
 
 async function refreshNew() {
-    if (!loggedIn.value || groupId.value <= 0 || loadingNew.value)
+    if (!loggedIn.value || groupId.value <= 0 || !historyLoaded.value || loadingNew.value)
         return;
+    const targetGroupId = groupId.value;
     const lastId = messages.value.length > 0
         ? messages.value[messages.value.length - 1].Id
         : 0;
     loadingNew.value = true;
-    const res = await api.messages.groupChat.messages(groupId.value, 0, lastId);
-    loadingNew.value = false;
-    if (!res || res.Items.length === 0)
-        return;
-    const shouldScroll = isNearBottom();
-    history.value = res;
-    messages.value.push(...res.Items);
-    queueImageLoads(res.Items);
-    if (shouldScroll)
-        await scrollBottom(true);
+    try {
+        const res = await api.messages.groupChat.messages(targetGroupId, 0, lastId);
+        if (!res || targetGroupId !== groupId.value || !historyLoaded.value)
+            return;
+        const incoming = res.Items.filter(x => !messages.value.some(m => m.Id === x.Id));
+        if (incoming.length === 0)
+            return;
+        const shouldScroll = isNearBottom();
+        if (history.value) {
+            history.value.GroupName = res.GroupName;
+            history.value.OwnerId = res.OwnerId;
+            history.value.Members = res.Members;
+        } else {
+            history.value = res;
+        }
+        messages.value.push(...incoming);
+        queueImageLoads(incoming);
+        if (shouldScroll)
+            await scrollBottom(true);
+    } finally {
+        loadingNew.value = false;
+    }
 }
 
 async function loadOlder() {
     if (!history.value || !history.value.HasMore || loadingOlder.value || messages.value.length === 0)
         return;
+    const targetGroupId = groupId.value;
     const firstId = messages.value[0].Id;
     const el = messagesEl.value;
     const oldHeight = el?.scrollHeight ?? 0;
     const oldTop = el?.scrollTop ?? 0;
     loadingOlder.value = true;
-    const res = await api.messages.groupChat.messages(groupId.value, firstId, 0);
+    const res = await api.messages.groupChat.messages(targetGroupId, firstId, 0);
     loadingOlder.value = false;
-    if (!res)
+    if (!res || targetGroupId !== groupId.value)
         return;
     history.value = res;
     messages.value.unshift(...res.Items);
@@ -549,6 +564,17 @@ async function refreshView() {
         await loadGroups();
 }
 
+function syncVisibleGroupChat() {
+    if (document.hidden || !loggedIn.value)
+        return;
+    if (groupId.value > 0) {
+        if (historyLoaded.value)
+            void refreshNew();
+    } else {
+        void loadGroups();
+    }
+}
+
 watch(
     () => props.groupId,
     () => {
@@ -577,13 +603,23 @@ onMounted(() => {
     pollTimer = window.setInterval(() => {
         if (!document.hidden && groupId.value > 0 && historyLoaded.value)
             refreshNew();
-    }, 6000);
+    }, 2000);
+    listTimer = window.setInterval(() => {
+        if (!document.hidden && groupId.value <= 0)
+            loadGroups();
+    }, 10000);
+    document.addEventListener('visibilitychange', syncVisibleGroupChat);
+    window.addEventListener('focus', syncVisibleGroupChat);
 });
 
 onUnmounted(() => {
     document.body.classList.remove('chatPageOpen');
+    document.removeEventListener('visibilitychange', syncVisibleGroupChat);
+    window.removeEventListener('focus', syncVisibleGroupChat);
     if (pollTimer)
         window.clearInterval(pollTimer);
+    if (listTimer)
+        window.clearInterval(listTimer);
     if (highlightTimer)
         window.clearTimeout(highlightTimer);
     clearImageUrls();

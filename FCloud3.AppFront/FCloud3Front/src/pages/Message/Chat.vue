@@ -78,6 +78,8 @@ let conversationTimer: number | undefined;
 let activeTimer: number | undefined;
 let highlightTimer: number | undefined;
 let loadToken = 0;
+let refreshingConversations = false;
+let refreshingActive = false;
 
 function parseUserId(raw: unknown): number {
     const value = Array.isArray(raw) ? raw[0] : raw;
@@ -190,12 +192,17 @@ async function downloadAttachment(m: ChatMessage) {
 }
 
 async function loadConversations() {
-    if (!loggedIn.value)
+    if (!loggedIn.value || refreshingConversations)
         return;
-    const res = await api.messages.chat.conversations();
-    if (res) {
-        conversations.value = res;
-        listLoaded.value = true;
+    refreshingConversations = true;
+    try {
+        const res = await api.messages.chat.conversations();
+        if (res) {
+            conversations.value = res;
+            listLoaded.value = true;
+        }
+    } finally {
+        refreshingConversations = false;
     }
 }
 
@@ -329,24 +336,29 @@ async function startConversation() {
 }
 
 async function refreshActive() {
-    if (activeUserId.value <= 0 || !historyLoaded.value || loadingHistory.value)
+    if (activeUserId.value <= 0 || !historyLoaded.value || loadingHistory.value || refreshingActive)
         return;
     const targetId = activeUserId.value;
     const token = loadToken;
     const lastId = messages.value.length ? messages.value[messages.value.length - 1].Id : 0;
     const wasNearBottom = isNearBottom();
-    const res = await api.messages.chat.messages(targetId, 0, lastId);
-    if (!res || token !== loadToken || activeUserId.value !== targetId)
-        return;
-    const incoming = res.Items.filter(x => !messages.value.some(m => m.Id === x.Id));
-    if (incoming.length === 0)
-        return;
-    messages.value.push(...incoming);
-    activeUserName.value = res.UserName;
-    activeUserAvatar.value = res.Avatar || userDefaultAvatar;
-    queueImageLoads(incoming);
-    await markActiveRead();
-    await scrollToBottom(wasNearBottom);
+    refreshingActive = true;
+    try {
+        const res = await api.messages.chat.messages(targetId, 0, lastId);
+        if (!res || token !== loadToken || activeUserId.value !== targetId)
+            return;
+        const incoming = res.Items.filter(x => !messages.value.some(m => m.Id === x.Id));
+        if (incoming.length === 0)
+            return;
+        messages.value.push(...incoming);
+        activeUserName.value = res.UserName;
+        activeUserAvatar.value = res.Avatar || userDefaultAvatar;
+        queueImageLoads(incoming);
+        await markActiveRead();
+        await scrollToBottom(wasNearBottom);
+    } finally {
+        refreshingActive = false;
+    }
 }
 
 async function loadOlder() {
@@ -570,6 +582,13 @@ function scrollToQuotedMessage(messageId: number) {
     }, 1600);
 }
 
+function syncVisibleChat() {
+    if (document.hidden)
+        return;
+    void loadConversations();
+    void refreshActive();
+}
+
 watch(
     [() => idenStore.iden.Id, () => route.query.userto],
     () => {
@@ -585,17 +604,21 @@ onMounted(() => {
         authChecked.value = true;
     }, 600);
     conversationTimer = window.setInterval(() => {
-        if (!document.hidden && activeUserId.value > 0)
+        if (!document.hidden && loggedIn.value)
             loadConversations();
-    }, 20000);
+    }, 10000);
     activeTimer = window.setInterval(() => {
         if (!document.hidden)
             refreshActive();
-    }, 6000);
+    }, 2000);
+    document.addEventListener('visibilitychange', syncVisibleChat);
+    window.addEventListener('focus', syncVisibleChat);
 });
 
 onUnmounted(() => {
     document.body.classList.remove('chatPageOpen');
+    document.removeEventListener('visibilitychange', syncVisibleChat);
+    window.removeEventListener('focus', syncVisibleChat);
     if (conversationTimer)
         window.clearInterval(conversationTimer);
     if (activeTimer)
