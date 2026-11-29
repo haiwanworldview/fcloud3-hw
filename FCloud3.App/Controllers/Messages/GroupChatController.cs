@@ -35,6 +35,12 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        public IActionResult UnreadCount()
+        {
+            return this.ApiResp(_groupChatService.UnreadCount());
+        }
+
+        [UserTypeRestricted]
         [UserActiveOperation]
         [RateLimited(slidingWindowMs: 60000, maxCountWithin: 20)]
         public IActionResult Send([FromBody] GroupChatSendRequest req)

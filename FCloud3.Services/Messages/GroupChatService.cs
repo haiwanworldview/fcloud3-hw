@@ -227,6 +227,14 @@ namespace FCloud3.Services.Messages
             return true;
         }
 
+        public int UnreadCount()
+        {
+            if (operatingUserIdProvider.Get() <= 0)
+                return 0;
+            return notificationRepo.MineUnread
+                .Count(x => x.Type == NotifType.GroupChat || x.Type == NotifType.GroupMention);
+        }
+
         public bool TrySend(int groupId, string? content,
             ChatQuoteType quoteType, int quoteTargetId,
             out GroupChatMessageItem? result, out string? errmsg)

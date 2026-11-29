@@ -2,15 +2,65 @@
 import foldImg from '@/assets/fold.svg';
 import { useRouter } from 'vue-router';
 import { TopbarModel, TopbarModelItem } from './topbarModel';
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { SwipeListener } from '@/utils/eventListeners/swipeListener'
 import { useMessageRoutesJump } from '@/pages/Message/routes/routesJump';
 import { useNotifCountStore } from '@/utils/globalStores/notifCount';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { injectApi } from '@/provides';
 import { storeToRefs } from 'pinia';
 
 const router = useRouter();
+const api = injectApi();
+const idenStore = useIdentityInfoStore();
 const { unreadNotifCount } = storeToRefs(useNotifCountStore())
 const { jumpToNotifs } = useMessageRoutesJump();
+const privateUnread = ref(0);
+const groupUnread = ref(0);
+let unreadTimer: number | undefined;
+
+function badgeText(count: number) {
+    return count > 9 ? '9+' : String(count);
+}
+function subItemUnread(title: string) {
+    if (title === '私聊')
+        return privateUnread.value;
+    if (title === '组内群发')
+        return groupUnread.value;
+    return 0;
+}
+function topItemUnread(item: TopbarModelItem) {
+    return item.Title === '用户' ? privateUnread.value + groupUnread.value : 0;
+}
+async function refreshChatUnread() {
+    if (idenStore.iden.Id <= 0) {
+        privateUnread.value = 0;
+        groupUnread.value = 0;
+        return;
+    }
+    try {
+        const [privateCount, groupCount] = await Promise.all([
+            api.messages.chat.unreadCount(),
+            api.messages.groupChat.unreadCount()
+        ]);
+        privateUnread.value = privateCount ?? 0;
+        groupUnread.value = groupCount ?? 0;
+    } catch {
+        // 侧栏计数失败不影响其他功能，下一轮轮询会重试
+    }
+}
+onMounted(() => {
+    window.setTimeout(() => { void refreshChatUnread(); }, 1000);
+    unreadTimer = window.setInterval(() => {
+        if (!document.hidden)
+            void refreshChatUnread();
+    }, 10000);
+});
+onUnmounted(() => {
+    if (unreadTimer)
+        window.clearInterval(unreadTimer);
+});
+watch(() => idenStore.iden.Id, () => { void refreshChatUnread(); });
 const props = defineProps<{
     data: TopbarModel
 }>();
@@ -77,11 +127,13 @@ let swl: SwipeListener|undefined
     <div v-for="i in data.Items" class="topbarItem">
         <div class="topbarText" @click="clickHandler(i)">
             <span>{{ i.Title }}</span>
+            <span v-if="topItemUnread(i) > 0" class="topbarUnreadBadge">{{ badgeText(topItemUnread(i)) }}</span>
             <img v-show="i.SubItems" :src="foldImg" :class="{activeSubFoldImg:i.IsActive}"/>
         </div>
         <div v-if="i.SubItems && (i.IsActive || activeItemTitle === i.Title)" class="topbarSubItemList">
             <div v-for="si in i.SubItems" @click="navigate(si.Link);toggleFold('fold')">
-                {{ si.Title }}
+                <span>{{ si.Title }}</span>
+                <span v-if="subItemUnread(si.Title) > 0" class="subUnreadBadge">{{ badgeText(subItemUnread(si.Title)) }}</span>
             </div>
         </div>
     </div>
@@ -139,6 +191,10 @@ $topbar-body-vert-width: 200px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    > span:first-child{
+        flex: 1;
+        min-width: 0;
+    }
     img{
         width: 14px;
         height: 14px;
@@ -149,6 +205,25 @@ $topbar-body-vert-width: 200px;
     img.activeSubFoldImg{
         transform: rotate(0deg);
     }
+}
+.topbarUnreadBadge,
+.subUnreadBadge{
+    display: inline-flex;
+    min-width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+}
+.topbarUnreadBadge{
+    margin-right: 8px;
 }
 .topbarItem{
     position: relative;
@@ -167,6 +242,10 @@ $topbar-body-vert-width: 200px;
     font-size: 14px;
     margin: 8px 0px 0px 8px;
     div{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         border-top: 1px solid gv.$slate-100;
         padding: 10px 12px;
         color: gv.$slate-500;

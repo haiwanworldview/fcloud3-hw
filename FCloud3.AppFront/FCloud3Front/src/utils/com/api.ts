@@ -1445,6 +1445,13 @@ export class Api{
                 if(resp.success)
                     return true
             },
+            unreadCount: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/UnreadCount", "get"
+                )
+                if(resp.success)
+                    return resp.data as number
+            },
             send: async(groupId:number, content:string, quoteType = 0, quoteTargetId = 0)=>{
                 const resp = await this.httpClient.request(
                     "/api/GroupChat/Send", "postRaw",
