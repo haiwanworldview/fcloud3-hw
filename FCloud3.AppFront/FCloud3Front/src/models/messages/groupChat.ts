@@ -6,6 +6,8 @@ export interface GroupChatGroupItem {
     MemberCount: number
     LastMessage: string
     LastTime: string
+    UnreadCount: number
+    MentionCount: number
 }
 
 export interface GroupChatHistory {
@@ -15,6 +17,11 @@ export interface GroupChatHistory {
     Members: GroupChatMember[]
     Items: GroupChatMessage[]
     HasMore: boolean
+    UnreadCount: number
+    UnreadImageCount: number
+    UnreadFileCount: number
+    UnreadMentionCount: number
+    FirstUnreadMessageId: number
 }
 
 export interface GroupChatMember {

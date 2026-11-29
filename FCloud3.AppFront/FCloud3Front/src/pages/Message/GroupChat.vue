@@ -73,6 +73,15 @@ const imageLoading = ref<Record<number, boolean>>({});
 const imageErrors = ref<Record<number, boolean>>({});
 const highlightedMessageId = ref(0);
 
+interface UnreadSummary {
+    Count: number
+    Images: number
+    Files: number
+    Mentions: number
+}
+const unreadSummary = ref<UnreadSummary | null>(null);
+const firstUnreadId = ref(0);
+
 const messagesEl = ref<HTMLElement>();
 const composerEl = ref<HTMLTextAreaElement>();
 const fileInputEl = ref<HTMLInputElement>();
@@ -239,6 +248,65 @@ async function scrollBottom(force = false) {
         el.scrollTop = el.scrollHeight;
 }
 
+function resetUnreadSummary() {
+    unreadSummary.value = null;
+    firstUnreadId.value = 0;
+}
+
+function applyServerUnreadSummary(res: GroupChatHistory) {
+    if (res.UnreadCount <= 0) {
+        resetUnreadSummary();
+        return;
+    }
+    unreadSummary.value = {
+        Count: res.UnreadCount,
+        Images: res.UnreadImageCount,
+        Files: res.UnreadFileCount,
+        Mentions: res.UnreadMentionCount
+    };
+    firstUnreadId.value = res.FirstUnreadMessageId;
+}
+
+function collectUnread(items: GroupChatMessage[]) {
+    const incoming = items.filter(x => !x.FromMe);
+    if (incoming.length === 0)
+        return;
+    if (!unreadSummary.value)
+        unreadSummary.value = { Count: 0, Images: 0, Files: 0, Mentions: 0 };
+    const summary = unreadSummary.value;
+    summary.Count += incoming.length;
+    for (const m of incoming) {
+        if (m.Attachment?.Type === ChatAttachmentType.Image)
+            summary.Images++;
+        else if (m.Attachment?.Type === ChatAttachmentType.File)
+            summary.Files++;
+        if (m.Mentions.some(x => x.UserId === idenStore.iden.Id))
+            summary.Mentions++;
+    }
+    if (firstUnreadId.value === 0)
+        firstUnreadId.value = Math.min(...incoming.map(x => x.Id));
+}
+
+function scrollToFirstUnread() {
+    void nextTick(() => {
+        const area = messagesEl.value;
+        if (!area || firstUnreadId.value <= 0)
+            return;
+        const target = document.getElementById(`group-message-${firstUnreadId.value}`);
+        if (!target)
+            return;
+        const areaRect = area.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        area.scrollTop += targetRect.top - areaRect.top - 58;
+    });
+}
+
+async function markGroupRead() {
+    if (groupId.value <= 0)
+        return;
+    await api.messages.groupChat.markRead(groupId.value);
+}
+
 async function loadGroups() {
     if (!loggedIn.value || groupsLoading.value)
         return;
@@ -268,6 +336,7 @@ async function loadGroup(initial = true) {
         historyError.value = '';
         clearImageUrls();
         resetQuoteState();
+        resetUnreadSummary();
         mentionOpen.value = false;
     }
     const res = await api.messages.groupChat.messages(groupId.value);
@@ -283,8 +352,18 @@ async function loadGroup(initial = true) {
     messages.value = res.Items;
     historyLoaded.value = true;
     historyError.value = '';
+    if (initial)
+        applyServerUnreadSummary(res);
     queueImageLoads(res.Items);
-    await scrollBottom(true);
+    if (initial) {
+        await markGroupRead();
+        if (firstUnreadId.value > 0)
+            scrollToFirstUnread();
+        else
+            await scrollBottom(true);
+    } else {
+        await scrollBottom(true);
+    }
 }
 
 async function refreshNew() {
@@ -303,6 +382,9 @@ async function refreshNew() {
         if (incoming.length === 0)
             return;
         const shouldScroll = isNearBottom();
+        const hasPeerMessage = incoming.some(x => !x.FromMe);
+        if (hasPeerMessage && shouldScroll)
+            resetUnreadSummary();
         if (history.value) {
             history.value.GroupName = res.GroupName;
             history.value.OwnerId = res.OwnerId;
@@ -311,7 +393,9 @@ async function refreshNew() {
             history.value = res;
         }
         messages.value.push(...incoming);
+        collectUnread(incoming);
         queueImageLoads(incoming);
+        await markGroupRead();
         if (shouldScroll)
             await scrollBottom(true);
     } finally {
@@ -667,6 +751,11 @@ onUnmounted(() => {
                     <div class="groupRight">
                         <div class="lastTime">{{ g.LastTime }}</div>
                         <div class="enter">进入 ›</div>
+                        <span
+                            v-if="g.UnreadCount > 0"
+                            class="unreadBadge"
+                            :title="`${g.UnreadCount} 条未读${g.MentionCount > 0 ? `，其中 ${g.MentionCount} 条 @我` : ''}`"
+                        >{{ g.UnreadCount > 9 ? '9+' : g.UnreadCount }}</span>
                     </div>
                 </RouterLink>
             </div>
@@ -689,6 +778,18 @@ onUnmounted(() => {
             <div v-else-if="!historyLoaded" class="loadingWrap"><Loading></Loading></div>
             <div v-else class="threadBody">
                 <div ref="messagesEl" class="messageList">
+                    <button
+                        v-if="unreadSummary && unreadSummary.Count > 0"
+                        class="unreadGuide"
+                        title="跳到本次新消息开始处"
+                        @click="scrollToFirstUnread"
+                    >
+                        <span class="unreadGuideMain">{{ unreadSummary.Count }} 条新消息</span>
+                        <span v-if="unreadSummary.Images > 0" class="unreadGuideChip">{{ unreadSummary.Images }} 张新图片</span>
+                        <span v-if="unreadSummary.Files > 0" class="unreadGuideChip">{{ unreadSummary.Files }} 个新文件</span>
+                        <span v-if="unreadSummary.Mentions > 0" class="unreadGuideChip mentionChip">@我 {{ unreadSummary.Mentions }} 条</span>
+                        <span class="unreadGuideMore">查看 ›</span>
+                    </button>
                     <div v-if="history?.HasMore" class="olderBar">
                         <button :disabled="loadingOlder" @click="loadOlder">
                             {{ loadingOlder ? '加载中…' : '加载更早的消息' }}
@@ -701,9 +802,14 @@ onUnmounted(() => {
                         v-for="m in messages"
                         :id="`group-message-${m.Id}`"
                         :key="m.Id"
-                        class="messageRow"
-                        :class="{ mine: m.FromMe, quotedHighlight: highlightedMessageId === m.Id }"
                     >
+                        <div v-if="firstUnreadId > 0 && m.Id === firstUnreadId" class="unreadDivider">
+                            <span>以下是新消息</span>
+                        </div>
+                        <div
+                            class="messageRow"
+                            :class="{ mine: m.FromMe, quotedHighlight: highlightedMessageId === m.Id }"
+                        >
                         <img class="messageAvatar" :src="m.SenderAvatar || userDefaultAvatar" :alt="m.SenderName + ' 头像'" :title="m.SenderName"/>
                         <div class="messageMain">
                             <div class="messageMeta">
@@ -750,6 +856,7 @@ onUnmounted(() => {
                                 </div>
                             </div>
                         </div>
+                    </div>
                     </div>
                 </div>
 
@@ -1002,6 +1109,86 @@ onUnmounted(() => {
 .enter {
     margin-top: 8px;
     color: #2563eb;
+}
+.unreadBadge {
+    display: inline-flex;
+    min-width: 19px;
+    height: 19px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 7px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+}
+.unreadGuide {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: rgba(239, 246, 255, .96);
+    color: #1d4ed8;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+}
+.unreadGuide:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+.unreadGuideMain {
+    color: #dc2626;
+    font-size: 14px;
+    font-weight: 700;
+}
+.unreadGuideChip {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #2563eb;
+    font-size: 11px;
+}
+.mentionChip {
+    background: #fee2e2;
+    color: #dc2626;
+}
+.unreadGuideMore {
+    margin-left: auto;
+    color: #2563eb;
+    font-size: 11px;
+}
+.unreadDivider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 12px;
+    color: #dc2626;
+    font-size: 11px;
+    text-align: center;
+}
+.unreadDivider::before, .unreadDivider::after {
+    height: 1px;
+    flex: 1;
+    background: #fecaca;
+    content: '';
+}
+.unreadDivider span {
+    flex: 0 0 auto;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #fee2e2;
 }
 .threadHead {
     align-items: center;

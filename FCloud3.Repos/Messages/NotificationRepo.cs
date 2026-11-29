@@ -30,6 +30,16 @@ namespace FCloud3.Repos.Messages
                 .SetProperty(n => n.Updated, DateTime.Now));
             AfterDataChange();
         }
+        public void MarkGroupChatRead(int groupId)
+        {
+            MineUnread
+                .Where(x => x.Param1 == groupId
+                    && (x.Type == NotifType.GroupChat || x.Type == NotifType.GroupMention))
+                .ExecuteUpdate(x => x
+                    .SetProperty(n => n.Read, true)
+                    .SetProperty(n => n.Updated, DateTime.Now));
+            AfterDataChange();
+        }
 
         public IQueryable<Notification> Mine => Existing.Where(x => x.Receiver == _userIdProvider.Get());
         public IQueryable<Notification> MineUnread => Mine.Where(x => !x.Read);

@@ -68,6 +68,15 @@ const imageLoading = ref<Record<number, boolean>>({});
 const imageErrors = ref<Record<number, boolean>>({});
 const highlightedMessageId = ref(0);
 
+interface UnreadSummary {
+    Count: number
+    Images: number
+    Files: number
+    Mentions: number
+}
+const unreadSummary = ref<UnreadSummary | null>(null);
+const firstUnreadId = ref(0);
+
 const loggedIn = computed(() => idenStore.iden.Id > 0);
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
 const canSend = computed(() =>
@@ -106,6 +115,43 @@ async function scrollToBottom(force = false) {
     if (!shouldScroll || !messagesEl.value)
         return;
     messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
+}
+
+function scrollToFirstUnread() {
+    void nextTick(() => {
+        const area = messagesEl.value;
+        if (!area || firstUnreadId.value <= 0)
+            return;
+        const target = document.getElementById(`chat-message-${firstUnreadId.value}`);
+        if (!target)
+            return;
+        const areaRect = area.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        area.scrollTop += targetRect.top - areaRect.top - 58;
+    });
+}
+
+function resetUnreadSummary() {
+    unreadSummary.value = null;
+    firstUnreadId.value = 0;
+}
+
+function collectUnread(items: ChatMessage[], append = false) {
+    const incoming = items.filter(x => !x.FromMe && !x.Read);
+    if (incoming.length === 0)
+        return;
+    if (!append || !unreadSummary.value)
+        unreadSummary.value = { Count: 0, Images: 0, Files: 0, Mentions: 0 };
+    const summary = unreadSummary.value;
+    summary.Count += incoming.length;
+    for (const m of incoming) {
+        if (m.Attachment?.Type === ChatAttachmentType.Image)
+            summary.Images++;
+        else if (m.Attachment?.Type === ChatAttachmentType.File)
+            summary.Files++;
+    }
+    if (firstUnreadId.value === 0)
+        firstUnreadId.value = Math.min(...incoming.map(x => x.Id));
 }
 
 function formatSize(bytes: number): string {
@@ -219,6 +265,7 @@ async function loadConversation(userId: number, token: number) {
     loadingHistory.value = true;
     historyLoaded.value = false;
     errorText.value = '';
+    resetUnreadSummary();
     clearImageUrls();
     const res = await api.messages.chat.messages(userId, 0, 0);
     if (token !== loadToken)
@@ -237,9 +284,13 @@ async function loadConversation(userId: number, token: number) {
     messages.value = res.Items;
     hasMore.value = res.HasMore;
     historyLoaded.value = true;
+    collectUnread(res.Items);
     queueImageLoads(res.Items);
     await markActiveRead();
-    await scrollToBottom(true);
+    if (firstUnreadId.value > 0)
+        scrollToFirstUnread();
+    else
+        await scrollToBottom(true);
 }
 
 async function openConversation(userId: number) {
@@ -269,6 +320,7 @@ async function syncFromRoute() {
         errorText.value = '';
         clearImageUrls();
         clearSelectedQuote();
+        resetUnreadSummary();
         return;
     }
     if (target === activeUserId.value && historyLoaded.value)
@@ -350,9 +402,13 @@ async function refreshActive() {
         const incoming = res.Items.filter(x => !messages.value.some(m => m.Id === x.Id));
         if (incoming.length === 0)
             return;
+        const hasPeerMessage = incoming.some(x => !x.FromMe);
+        if (hasPeerMessage && wasNearBottom)
+            resetUnreadSummary();
         messages.value.push(...incoming);
         activeUserName.value = res.UserName;
         activeUserAvatar.value = res.Avatar || userDefaultAvatar;
+        collectUnread(incoming, true);
         queueImageLoads(incoming);
         await markActiveRead();
         await scrollToBottom(wasNearBottom);
@@ -674,7 +730,7 @@ onUnmounted(() => {
                             </span>
                             <span class="convPreview">{{ c.LastContent || '暂无消息' }}</span>
                         </span>
-                        <span v-if="c.UnreadCount > 0" class="unreadBadge">{{ c.UnreadCount > 99 ? '99+' : c.UnreadCount }}</span>
+                        <span v-if="c.UnreadCount > 0" class="unreadBadge" :title="`${c.UnreadCount} 条未读`">{{ c.UnreadCount > 9 ? '9+' : c.UnreadCount }}</span>
                     </button>
                 </div>
             </aside>
@@ -695,6 +751,16 @@ onUnmounted(() => {
                     <div v-if="loadingHistory" class="centerHint">正在加载聊天记录...</div>
                     <template v-else>
                         <button
+                            v-if="unreadSummary && unreadSummary.Count > 0"
+                            class="unreadGuide"
+                            title="跳到本次新消息开始处"
+                            @click="scrollToFirstUnread">
+                            <span class="unreadGuideMain">{{ unreadSummary.Count }} 条新消息</span>
+                            <span v-if="unreadSummary.Images > 0" class="unreadGuideChip">{{ unreadSummary.Images }} 张新图片</span>
+                            <span v-if="unreadSummary.Files > 0" class="unreadGuideChip">{{ unreadSummary.Files }} 个新文件</span>
+                            <span class="unreadGuideMore">查看 ›</span>
+                        </button>
+                        <button
                             v-if="hasMore"
                             class="loadOlderBtn"
                             :disabled="loadingOlder"
@@ -706,6 +772,9 @@ onUnmounted(() => {
                         </div>
                         <template v-for="(m, index) in messages" :key="m.Id">
                             <div v-if="newDay(index)" class="dayLabel">{{ m.Time.slice(0, 10) }}</div>
+                            <div v-if="firstUnreadId > 0 && m.Id === firstUnreadId" class="unreadDivider">
+                                <span>以下是新消息</span>
+                            </div>
                             <div
                                 :id="`chat-message-${m.Id}`"
                                 class="messageRow"
@@ -1047,6 +1116,68 @@ h1 {
     color: #fff;
     font-size: 11px;
     font-weight: 600;
+}
+.unreadGuide {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: rgba(239, 246, 255, .96);
+    color: #1d4ed8;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+}
+.unreadGuide:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+.unreadGuideMain {
+    color: #dc2626;
+    font-size: 14px;
+    font-weight: 700;
+}
+.unreadGuideChip {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #2563eb;
+    font-size: 11px;
+}
+.unreadGuideMore {
+    margin-left: auto;
+    color: #2563eb;
+    font-size: 11px;
+}
+.unreadDivider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 14px;
+    color: #dc2626;
+    font-size: 11px;
+    text-align: center;
+}
+.unreadDivider::before, .unreadDivider::after {
+    height: 1px;
+    flex: 1;
+    background: #fecaca;
+    content: '';
+}
+.unreadDivider span {
+    flex: 0 0 auto;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #fee2e2;
 }
 .thread {
     display: flex;

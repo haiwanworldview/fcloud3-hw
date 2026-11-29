@@ -21,6 +21,7 @@ namespace FCloud3.Services.Messages
         MaterialRepo materialRepo,
         WikiItemRepo wikiItemRepo,
         IStorage storage,
+        NotificationRepo notificationRepo,
         NotificationService notificationService,
         IOperatingUserIdProvider operatingUserIdProvider)
     {
@@ -69,6 +70,19 @@ namespace FCloud3.Services.Messages
                 .Select(x => new { x.Id, x.Name, x.OwnerUserId })
                 .ToList();
 
+            var unreadRows = notificationRepo.MineUnread
+                .Where(x => (x.Type == NotifType.GroupChat || x.Type == NotifType.GroupMention)
+                    && groupIds.Contains(x.Param1))
+                .Select(x => new { x.Param1, x.Type })
+                .ToList();
+            var unreadByGroup = unreadRows
+                .GroupBy(x => x.Param1)
+                .ToDictionary(x => x.Key, x => new
+                {
+                    Count = x.Count(),
+                    Mentions = x.Count(y => y.Type == NotifType.GroupMention)
+                });
+
             var items = new List<GroupChatGroupItem>();
             foreach (var group in groups)
             {
@@ -76,12 +90,15 @@ namespace FCloud3.Services.Messages
                 var lastExtra = last is null
                     ? null
                     : groupMessageExtraRepo.GetByMessageId(last.Id);
+                var unread = unreadByGroup.GetValueOrDefault(group.Id);
                 items.Add(new GroupChatGroupItem(
                     group.Id,
                     group.Name ?? "",
                     userToGroupRepo.GetMembers(group.Id).Count,
                     Preview(last?.Content, lastExtra),
-                    last?.Created.ToString("yyyy-MM-dd HH:mm") ?? ""));
+                    last?.Created.ToString("yyyy-MM-dd HH:mm") ?? "",
+                    unread?.Count ?? 0,
+                    unread?.Mentions ?? 0));
             }
             return items
                 .OrderByDescending(x => x.LastTime)
@@ -141,6 +158,72 @@ namespace FCloud3.Services.Messages
                 .ToList();
             result = new GroupChatHistoryResult(
                 group.Id, group.Name ?? "", group.OwnerUserId, members, items, hasMore);
+            if (afterId == 0 && beforeId == 0)
+                FillUnreadSummary(result, groupId, messages);
+            return true;
+        }
+
+        /// <summary>
+        /// 用当前用户尚未读掉的群聊通知统计本次打开前的新消息概况。
+        /// 通知一消息一条，被 @ 的成员只收到 GroupMention，不会被重复计数。
+        /// </summary>
+        private void FillUnreadSummary(GroupChatHistoryResult result, int groupId,
+            List<GroupMessage> visibleMessages)
+        {
+            var unreadNotifications = notificationRepo.MineUnread
+                .Where(x => x.Param1 == groupId
+                    && (x.Type == NotifType.GroupChat || x.Type == NotifType.GroupMention))
+                .Select(x => new { x.Param2, x.Type })
+                .ToList();
+            var messageIds = unreadNotifications
+                .Select(x => x.Param2)
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+            if (messageIds.Count == 0)
+                return;
+
+            var existingIds = groupMessageRepo.Existing
+                .Where(x => x.GroupId == groupId && messageIds.Contains(x.Id))
+                .Select(x => x.Id)
+                .ToList();
+            if (existingIds.Count == 0)
+                return;
+
+            var existingIdSet = existingIds.ToHashSet();
+            var extras = groupMessageExtraRepo.GetByMessageIds(existingIds);
+            result.UnreadCount = existingIds.Count;
+            result.UnreadImageCount = extras.Values
+                .Count(x => x.AttachmentType == ChatAttachmentType.Image);
+            result.UnreadFileCount = extras.Values
+                .Count(x => x.AttachmentType == ChatAttachmentType.File);
+            result.UnreadMentionCount = unreadNotifications
+                .Where(x => x.Type == NotifType.GroupMention && existingIdSet.Contains(x.Param2))
+                .Select(x => x.Param2)
+                .Distinct()
+                .Count();
+            result.FirstUnreadMessageId = visibleMessages
+                .Where(x => existingIdSet.Contains(x.Id))
+                .Select(x => x.Id)
+                .DefaultIfEmpty(0)
+                .Min();
+        }
+
+        public bool TryMarkRead(int groupId, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (groupId <= 0 || userGroupRepo.GetById(groupId) is null)
+            {
+                errmsg = "用户组不存在";
+                return false;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能标记群聊已读";
+                return false;
+            }
+            notificationRepo.MarkGroupChatRead(groupId);
             return true;
         }
 
@@ -641,13 +724,16 @@ namespace FCloud3.Services.Messages
     }
 
     public class GroupChatGroupItem(
-        int groupId, string name, int memberCount, string lastMessage, string lastTime)
+        int groupId, string name, int memberCount, string lastMessage, string lastTime,
+        int unreadCount, int mentionCount)
     {
         public int GroupId { get; set; } = groupId;
         public string Name { get; set; } = name;
         public int MemberCount { get; set; } = memberCount;
         public string LastMessage { get; set; } = lastMessage;
         public string LastTime { get; set; } = lastTime;
+        public int UnreadCount { get; set; } = unreadCount;
+        public int MentionCount { get; set; } = mentionCount;
     }
 
     public class GroupChatHistoryResult(
@@ -660,6 +746,11 @@ namespace FCloud3.Services.Messages
         public List<GroupChatMemberItem> Members { get; set; } = members;
         public List<GroupChatMessageItem> Items { get; set; } = items;
         public bool HasMore { get; set; } = hasMore;
+        public int UnreadCount { get; set; }
+        public int UnreadImageCount { get; set; }
+        public int UnreadFileCount { get; set; }
+        public int UnreadMentionCount { get; set; }
+        public int FirstUnreadMessageId { get; set; }
     }
 
     public class GroupChatMemberItem(int id, string name, string avatar, bool isOwner)

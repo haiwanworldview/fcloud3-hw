@@ -1438,6 +1438,13 @@ export class Api{
                 if(resp.success)
                     return resp.data as GroupChatHistory
             },
+            markRead: async(groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/MarkRead", "postForm", {groupId}
+                )
+                if(resp.success)
+                    return true
+            },
             send: async(groupId:number, content:string, quoteType = 0, quoteTargetId = 0)=>{
                 const resp = await this.httpClient.request(
                     "/api/GroupChat/Send", "postRaw",
