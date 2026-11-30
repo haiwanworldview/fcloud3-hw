@@ -830,7 +830,10 @@ onUnmounted(() => {
                     class="groupCard"
                     :to="`/GroupChat/${g.GroupId}`"
                 >
-                    <div class="groupAvatar">{{ g.Name.slice(0, 1) }}</div>
+                    <div class="groupAvatar">
+                        <img v-if="g.Avatar" :src="g.Avatar" :alt="g.Name + ' 头像'"/>
+                        <span v-else>{{ g.Name.slice(0, 1) }}</span>
+                    </div>
                     <div class="groupInfo">
                         <div class="groupName">{{ g.Name }}</div>
                         <div class="groupMeta">{{ g.MemberCount }} 名成员</div>
@@ -865,6 +868,10 @@ onUnmounted(() => {
         <template v-else>
             <div class="threadHead">
                 <RouterLink class="backToGroups" to="/GroupChat">‹ 用户组群发</RouterLink>
+                <div class="threadAvatar">
+                    <img v-if="history?.GroupAvatar" :src="history.GroupAvatar" :alt="title + ' 头像'"/>
+                    <span v-else>{{ title.slice(0, 1) }}</span>
+                </div>
                 <div class="threadTitle">
                     <h1>{{ title }}</h1>
                     <div class="subtitle">{{ history ? `${memberCount} 名成员 · 组内群发` : '仅组内正式成员可见' }}</div>
@@ -1204,6 +1211,34 @@ onUnmounted(() => {
     width: 46px;
     height: 46px;
     font-size: 20px;
+    overflow: hidden;
+}
+.groupAvatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.threadAvatar {
+    flex: 0 0 auto;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+    color: #1d4ed8;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.threadAvatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 .groupInfo {
     flex: 1;

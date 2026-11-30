@@ -102,6 +102,10 @@ onUnmounted(()=>{
                 <tr v-for="g in data.InvitingMe" :class="{selected:lookingDetail==g.Id}" :key="g.Id">
                     <td>
                         <div class="groupBox">
+                            <div class="groupAvatar">
+                                <img v-if="g.Avatar" :src="g.Avatar" :alt="g.Name + ' 头像'"/>
+                                <span v-else>{{ g.Name.slice(0, 1) }}</span>
+                            </div>
                             <div class="groupName" @click="lookDetail(g.Id)">
                                 {{ g.Name }}
                             </div>
@@ -120,6 +124,10 @@ onUnmounted(()=>{
                 <tr v-for="g in data.MeIn" :class="{selected:lookingDetail==g.Id}" :key="g.Id">
                     <td>
                         <div class="groupBox">
+                            <div class="groupAvatar">
+                                <img v-if="g.Avatar" :src="g.Avatar" :alt="g.Name + ' 头像'"/>
+                                <span v-else>{{ g.Name.slice(0, 1) }}</span>
+                            </div>
                             <div class="groupName" @click="lookDetail(g.Id)">
                                 {{ g.Name }}
                             </div>
@@ -134,6 +142,10 @@ onUnmounted(()=>{
                 <tr v-for="g in data.Others" :class="{selected:lookingDetail==g.Id}" :key="g.Id">
                     <td>
                         <div class="groupBox">
+                            <div class="groupAvatar">
+                                <img v-if="g.Avatar" :src="g.Avatar" :alt="g.Name + ' 头像'"/>
+                                <span v-else>{{ g.Name.slice(0, 1) }}</span>
+                            </div>
                             <div class="groupName" @click="lookDetail(g.Id)">
                                 {{ g.Name }}
                             </div>
@@ -201,7 +213,29 @@ h1{
     flex-direction: column;
     align-items: center;
     min-width: 200px;
-    gap: 1px;
+    gap: 3px;
+}
+.groupAvatar{
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+    color: #1d4ed8;
+    font-weight: 700;
+    font-size: 18px;
+}
+.groupAvatar img{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.selected .groupAvatar{
+    box-shadow: 0 0 0 2px rgba(255,255,255,.85);
 }
 .groupName{
     min-width: 200px;

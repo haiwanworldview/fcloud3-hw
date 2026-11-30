@@ -1,6 +1,7 @@
 export interface UserGroup{
     Id:number,
     Name:string,
+    AvatarMaterialId?:number,
 }
 export type UserToGroupRelation = "Inviting"|"Member"
 
@@ -12,12 +13,14 @@ export interface UserGroupListResult{
 export interface UserGroupListResultItem{
     Id:number,
     Name:string,
+    Avatar?:string,
     MemberCount:number
 }
 
 export interface UserGroupDetailResult{
     Id:number,
     Name:string,
+    Avatar?:string,
     Owner?:string,
     OwnerId:number,
     CanEdit:boolean,

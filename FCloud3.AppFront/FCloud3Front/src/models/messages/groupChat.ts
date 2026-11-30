@@ -3,6 +3,7 @@ import { ChatQuote } from './chat'
 export interface GroupChatGroupItem {
     GroupId: number
     Name: string
+    Avatar?: string | null
     MemberCount: number
     LastMessage: string
     LastTime: string
@@ -14,6 +15,7 @@ export interface GroupChatGroupItem {
 export interface GroupChatHistory {
     GroupId: number
     GroupName: string
+    GroupAvatar?: string | null
     OwnerId: number
     Members: GroupChatMember[]
     Items: GroupChatMessage[]

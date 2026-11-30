@@ -15,6 +15,7 @@ namespace FCloud3.Entities.Identities
         [MaxLength(10)]
         public string? Name { get; set; }
         public int OwnerUserId { get; set; }
+        public int AvatarMaterialId { get; set; }
 
         public int CreatorUserId { get; set; }
         public DateTime Created { get;set; }

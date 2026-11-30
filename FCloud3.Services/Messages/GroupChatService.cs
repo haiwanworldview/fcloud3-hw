@@ -71,7 +71,13 @@ namespace FCloud3.Services.Messages
 
             var groups = userGroupRepo.Existing
                 .Where(x => groupIds.Contains(x.Id))
-                .Select(x => new { x.Id, x.Name, x.OwnerUserId })
+                .Select(x => new { x.Id, x.Name, x.OwnerUserId, x.AvatarMaterialId })
+                .ToList();
+            var groupAvatarMaterialIds = groups.Select(x => x.AvatarMaterialId)
+                .Where(x => x > 0).Distinct().ToList();
+            var groupAvatarPaths = materialRepo.Existing
+                .Where(x => groupAvatarMaterialIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.StorePathName })
                 .ToList();
 
             var unreadRows = notificationRepo.MineUnread
@@ -99,6 +105,7 @@ namespace FCloud3.Services.Messages
                 items.Add(new GroupChatGroupItem(
                     group.Id,
                     group.Name ?? "",
+                    AvatarUrl(groupAvatarPaths.FirstOrDefault(x => x.Id == group.AvatarMaterialId)?.StorePathName),
                     userToGroupRepo.GetMembers(group.Id).Count,
                     Preview(last?.Content, lastExtra),
                     last?.Created.ToString("yyyy-MM-dd HH:mm") ?? "",
@@ -185,8 +192,9 @@ namespace FCloud3.Services.Messages
             var items = messages
                 .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id)))
                 .ToList();
+            var groupAvatarPath = materialRepo.GetById(group.AvatarMaterialId)?.StorePathName;
             result = new GroupChatHistoryResult(
-                group.Id, group.Name ?? "", group.OwnerUserId, members, items, hasMore);
+                group.Id, group.Name ?? "", AvatarUrl(groupAvatarPath), group.OwnerUserId, members, items, hasMore);
             if (afterId == 0 && beforeId == 0)
                 FillUnreadSummary(result, groupId, messages);
             return true;
@@ -480,9 +488,9 @@ namespace FCloud3.Services.Messages
             return mentioned.Count == 0 ? null : string.Join(",", mentioned);
         }
 
-        private string AvatarUrl(string? storePathName)
+        private string? AvatarUrl(string? storePathName)
         {
-            return string.IsNullOrEmpty(storePathName) ? User.defaultAvatar : storage.FullUrl(storePathName);
+            return string.IsNullOrEmpty(storePathName) ? null : storage.FullUrl(storePathName);
         }
 
         private List<GroupChatMemberItem> Members(int groupId, int ownerId)
@@ -508,7 +516,7 @@ namespace FCloud3.Services.Messages
                         : (user.Deleted ? $"{user.Name}（已注销）" : (user.Name ?? $"用户{id}"));
                     var avatar = user is null
                         ? User.defaultAvatar
-                        : AvatarUrl(avatarPaths.FirstOrDefault(x => x.Id == user.AvatarMaterialId)?.StorePathName);
+                        : (AvatarUrl(avatarPaths.FirstOrDefault(x => x.Id == user.AvatarMaterialId)?.StorePathName) ?? User.defaultAvatar);
                     return new GroupChatMemberItem(id, name, avatar, id == ownerId);
                 })
                 .OrderByDescending(x => x.IsOwner)
@@ -765,11 +773,12 @@ namespace FCloud3.Services.Messages
     }
 
     public class GroupChatGroupItem(
-        int groupId, string name, int memberCount, string lastMessage, string lastTime,
+        int groupId, string name, string? avatar, int memberCount, string lastMessage, string lastTime,
         int unreadCount, int mentionCount, bool pinned)
     {
         public int GroupId { get; set; } = groupId;
         public string Name { get; set; } = name;
+        public string? Avatar { get; set; } = avatar;
         public int MemberCount { get; set; } = memberCount;
         public string LastMessage { get; set; } = lastMessage;
         public string LastTime { get; set; } = lastTime;
@@ -779,11 +788,12 @@ namespace FCloud3.Services.Messages
     }
 
     public class GroupChatHistoryResult(
-        int groupId, string groupName, int ownerId,
+        int groupId, string groupName, string? groupAvatar, int ownerId,
         List<GroupChatMemberItem> members, List<GroupChatMessageItem> items, bool hasMore)
     {
         public int GroupId { get; set; } = groupId;
         public string GroupName { get; set; } = groupName;
+        public string? GroupAvatar { get; set; } = groupAvatar;
         public int OwnerId { get; set; } = ownerId;
         public List<GroupChatMemberItem> Members { get; set; } = members;
         public List<GroupChatMessageItem> Items { get; set; } = items;

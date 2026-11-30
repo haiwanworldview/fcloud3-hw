@@ -19,6 +19,9 @@ const { jumpToAiInstanceList } = useAiRoutesJump();
 const data = ref<UserGroupDetailResult>();
 const meShowItsLabel = ref(false);
 const info = ref<UserGroup>();
+const groupAvatarInput = useTemplateRef('groupAvatarInput');
+const groupAvatarFile = ref<File | null>(null);
+const uploadingGroupAvatar = ref(false);
 async function loadData(){
     if(props.id==0){return;}
     var timer = setTimeout(()=>{
@@ -57,6 +60,37 @@ async function dissolveGroup() {
     var res = await api.identites.userGroup.dissolve(props.id, verifyPwd);
     if(res){
         emit('dissolved');
+    }
+}
+function onGroupAvatarChange() {
+    const input = groupAvatarInput.value;
+    groupAvatarFile.value = input?.files?.[0] ?? null;
+}
+async function uploadGroupAvatar() {
+    if (!groupAvatarFile.value) {
+        return;
+    }
+    uploadingGroupAvatar.value = true;
+    try {
+        const materialId = await api.files.material.add(
+            `用户组头像_${Date.now()}`,
+            "",
+            groupAvatarFile.value
+        );
+        if (!materialId) {
+            return;
+        }
+        const res = await api.identites.userGroup.replaceAvatar(props.id, materialId);
+        if (res) {
+            groupAvatarFile.value = null;
+            if (groupAvatarInput.value) {
+                groupAvatarInput.value.value = "";
+            }
+            await loadData();
+            emit('needRefresh');
+        }
+    } finally {
+        uploadingGroupAvatar.value = false;
     }
 }
 async function editInfo() {
@@ -129,9 +163,23 @@ watch(props,async ()=>{
     <div v-if="props.id!==0" class="userGroupDetail">
         <div v-if="data" class="items">
             <div class="info">
-                <div class="name">{{ data.Name }}</div>
-                <div>组长: <RouterLink :to="`/u/${data.Owner}`">{{ data.Owner }}</RouterLink></div>
-                <div>人数: {{ data.FormalMembers.length }}</div>
+                <div class="groupIdentity">
+                    <div class="groupAvatarBig">
+                        <img v-if="data.Avatar" :src="data.Avatar" :alt="data.Name + ' 头像'"/>
+                        <span v-else>{{ data.Name.slice(0, 1) }}</span>
+                    </div>
+                    <div class="groupIdentityText">
+                        <div class="name">{{ data.Name }}</div>
+                        <div>组长: <RouterLink :to="`/u/${data.Owner}`">{{ data.Owner }}</RouterLink></div>
+                        <div>人数: {{ data.FormalMembers.length }}</div>
+                        <div v-if="data.CanEdit" class="groupAvatarEdit">
+                            <input ref="groupAvatarInput" type="file" accept="image/*" @change="onGroupAvatarChange"/>
+                            <button :disabled="!groupAvatarFile || uploadingGroupAvatar" @click="uploadGroupAvatar">
+                                {{ uploadingGroupAvatar ? '上传中…' : '更换组头像' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
                 <RouterLink v-if="data.IsMember" class="groupChatBtn" :to="`/GroupChat/${data.Id}`">进入组内群发</RouterLink>
                 <div v-if="data.IsMember" class="showLabel">
                     <input type="checkbox" v-model="meShowItsLabel" @click="setShowLabel"> 词条中显示本组名称为头衔(词条拥有者小绿标)
@@ -201,6 +249,52 @@ watch(props,async ()=>{
 </template>
 
 <style scoped>
+.groupIdentity{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+}
+.groupAvatarBig{
+    flex: 0 0 auto;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+    color: #1d4ed8;
+    font-size: 30px;
+    font-weight: 700;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, .14);
+}
+.groupAvatarBig img{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.groupIdentityText{
+    min-width: 0;
+}
+.groupAvatarEdit{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-size: 12px;
+}
+.groupAvatarEdit input[type=file]{
+    max-width: 210px;
+    font-size: 12px;
+}
+.groupAvatarEdit button{
+    padding: 4px 10px;
+    font-size: 12px;
+}
 .groupChatBtn{
     display: inline-block;
     margin-top: 8px;

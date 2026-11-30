@@ -57,6 +57,14 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp();
         }
         [UserTypeRestricted]
+        public IActionResult ReplaceAvatar(int id, int materialId)
+        {
+            var res = _userGroupService.ReplaceAvatar(id, materialId, out string? errmsg);
+            if (!res)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+        [UserTypeRestricted]
         public IActionResult SetShowLabel(int id, bool showLabel)
         {
             var res = _userGroupService.SetShowLabel(id, showLabel, out string? errmsg);

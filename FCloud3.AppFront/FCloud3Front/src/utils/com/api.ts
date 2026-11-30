@@ -318,6 +318,16 @@ export class Api{
                 )
                 return resp.success;
             },
+            replaceAvatar:async(id:number, materialId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/UserGroup/ReplaceAvatar",
+                    "postForm",
+                    {id, materialId},
+                    "头像已更新",
+                    true
+                )
+                return resp.success
+            },
             setShowLabel:async(id:number, showLabel:boolean)=>{
                 const resp = await this.httpClient.request(
                     "/api/userGroup/setShowLabel",

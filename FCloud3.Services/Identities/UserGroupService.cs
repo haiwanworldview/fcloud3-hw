@@ -1,7 +1,10 @@
+using FCloud3.Entities.Files;
 using FCloud3.Entities.Identities;
+using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
 using System.Linq;
 using FCloud3.Services.Etc;
+using FCloud3.Services.Files.Storage.Abstractions;
 using FCloud3.Services.Messages;
 
 namespace FCloud3.Services.Identities
@@ -11,6 +14,8 @@ namespace FCloud3.Services.Identities
         private readonly UserGroupRepo _userGroupRepo;
         private readonly UserToGroupRepo _userToGroupRepo;
         private readonly UserRepo _userRepo;
+        private readonly MaterialRepo _materialRepo;
+        private readonly IStorage _storage;
         private readonly int _userId;
         private readonly NotificationService _notificationService;
 
@@ -19,11 +24,15 @@ namespace FCloud3.Services.Identities
             UserGroupRepo userGroupRepo,
             UserToGroupRepo userToGroupRepo,
             UserRepo userRepo,
+            MaterialRepo materialRepo,
+            IStorage storage,
             NotificationService notificationService) 
         {
             _userGroupRepo = userGroupRepo;
             _userToGroupRepo = userToGroupRepo;
             _userRepo = userRepo;
+            _materialRepo = materialRepo;
+            _storage = storage;
             _userId = userIdProvider.Get();
             _notificationService = notificationService;
         }
@@ -53,7 +62,7 @@ namespace FCloud3.Services.Identities
                     from r in _userToGroupRepo.Existing
                     where g.Name != null && g.Name.Contains(searchGroupName??"")
                     where r.GroupId == g.Id
-                    group new { r.UserId, r.Type } by new { g.Id, g.Name }
+                    group new { r.UserId, r.Type } by new { g.Id, g.Name, g.AvatarMaterialId }
                     ).ToList();
             List<UserGroupListResult.UserGroupListResultItem> invitingMe = new();
             List<UserGroupListResult.UserGroupListResultItem> meIn = new();
@@ -64,6 +73,7 @@ namespace FCloud3.Services.Identities
                 {
                     Id = grouping.Key.Id,
                     Name = grouping.Key.Name,
+                    Avatar = AvatarUrl(grouping.Key.AvatarMaterialId),
                     MemberCount = grouping.Where(x=>x.Type.IsFormalMember()).Count()
                 };
                 var relatingMe = grouping.FirstOrDefault(x => x.UserId == _userId);
@@ -134,6 +144,7 @@ namespace FCloud3.Services.Identities
             {
                 Id = id,
                 Name = group.Name,
+                Avatar = AvatarUrl(group.AvatarMaterialId),
                 Owner = owner?.Name,
                 OwnerId = group.OwnerUserId,
                 CanEdit = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
@@ -146,6 +157,34 @@ namespace FCloud3.Services.Identities
             };
             errmsg = null;
             return res;
+        }
+        public bool ReplaceAvatar(int id, int materialId, out string? errmsg)
+        {
+            var g = _userGroupRepo.GetById(id);
+            if (g is null)
+            {
+                errmsg = "找不到指定群组";
+                return false;
+            }
+            if (g.OwnerUserId != _userId)
+            {
+                errmsg = "只有组长可以设置用户组头像";
+                return false;
+            }
+            if (materialId > 0 && _materialRepo.GetById(materialId) is null)
+            {
+                errmsg = "找不到指定的素材";
+                return false;
+            }
+            g.AvatarMaterialId = materialId > 0 ? materialId : 0;
+            return _userGroupRepo.TryUpdate(g, out errmsg);
+        }
+        private string? AvatarUrl(int materialId)
+        {
+            if (materialId <= 0)
+                return null;
+            var storePathName = _materialRepo.GetById(materialId)?.StorePathName;
+            return string.IsNullOrWhiteSpace(storePathName) ? null : _storage.FullUrl(storePathName);
         }
         public bool EditInfo(int id,string? name,out string? errmsg)
         {
@@ -257,6 +296,7 @@ namespace FCloud3.Services.Identities
             {
                 public int Id { get; set; }
                 public string? Name { get; set; }
+                public string? Avatar { get; set; }
                 public int MemberCount { get; set; }
             }
         }
@@ -264,6 +304,7 @@ namespace FCloud3.Services.Identities
         {
             public int Id { get; set; }
             public string? Name { get; set; }
+            public string? Avatar { get; set; }
             public string? Owner { get; set; }
             public int OwnerId { get; set; }
             public bool CanEdit { get; set; }
