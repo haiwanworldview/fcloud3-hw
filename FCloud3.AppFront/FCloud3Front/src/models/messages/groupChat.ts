@@ -47,6 +47,7 @@ export interface GroupChatMessage {
     FromMe: boolean
     Attachment?: GroupChatAttachment | null
     Quote?: ChatQuote | null
+    ForwardFrom?: string | null
 }
 
 export interface GroupChatAttachment {

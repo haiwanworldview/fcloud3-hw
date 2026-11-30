@@ -25,6 +25,7 @@ export interface ChatMessage {
     Read: boolean
     Attachment?: ChatAttachment | null
     Quote?: ChatQuote | null
+    ForwardFrom?: string | null
 }
 
 export interface ChatAttachment {

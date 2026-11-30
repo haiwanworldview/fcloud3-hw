@@ -561,7 +561,10 @@ namespace FCloud3.Services.Messages
                 mentions,
                 message.CreatorUserId == currentUserId,
                 attachment,
-                quote);
+                quote)
+            {
+                ForwardFrom = message.ForwardFrom
+            };
         }
 
         private GroupChatQuoteView BuildQuoteView(ChatQuoteType type, int targetId,
@@ -831,6 +834,7 @@ namespace FCloud3.Services.Messages
         public bool FromMe { get; set; } = fromMe;
         public GroupChatAttachmentView? Attachment { get; set; } = attachment;
         public GroupChatQuoteView? Quote { get; set; } = quote;
+        public string? ForwardFrom { get; set; }
     }
 
     public class GroupChatMentionItem(int userId, string name)

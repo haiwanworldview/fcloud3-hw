@@ -832,6 +832,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.Property<bool>("Deleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ForwardFrom")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("GroupId")
                         .HasColumnType("INTEGER");
 
@@ -923,6 +927,10 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.Property<bool>("Deleted")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ForwardFrom")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("Read")
                         .HasColumnType("INTEGER");

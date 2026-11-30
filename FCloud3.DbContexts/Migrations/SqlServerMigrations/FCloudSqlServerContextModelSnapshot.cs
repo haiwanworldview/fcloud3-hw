@@ -873,6 +873,10 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
                     b.Property<bool>("Deleted")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ForwardFrom")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("GroupId")
                         .HasColumnType("int");
 
@@ -968,6 +972,10 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
 
                     b.Property<bool>("Deleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("ForwardFrom")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("Read")
                         .HasColumnType("bit");

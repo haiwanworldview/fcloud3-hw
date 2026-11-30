@@ -527,7 +527,8 @@ namespace FCloud3.Services.Messages
                 message.Read)
             {
                 Attachment = attachment,
-                Quote = quote
+                Quote = quote,
+                ForwardFrom = message.ForwardFrom
             };
         }
 
@@ -688,6 +689,7 @@ namespace FCloud3.Services.Messages
             public bool Read { get; set; } = read;
             public ChatAttachmentView? Attachment { get; set; }
             public ChatQuoteView? Quote { get; set; }
+            public string? ForwardFrom { get; set; }
         }
 
         public class ChatAttachmentView(

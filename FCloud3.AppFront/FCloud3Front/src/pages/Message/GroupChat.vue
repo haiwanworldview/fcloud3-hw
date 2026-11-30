@@ -22,6 +22,8 @@ import {
     ChatReportMessageKind
 } from '@/models/messages/chatModeration';
 import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
+import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
+import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 
 const props = defineProps<{
     groupId?: string
@@ -125,6 +127,10 @@ const canSend = computed(() =>
     !sending.value && !uploading.value && !isMuted.value && isMember.value
     && groupId.value > 0 && draft.value.length <= 512
     && (draft.value.trim().length > 0 || selectedQuote.value !== null));
+
+const forwardOpen = ref(false);
+const forwardMessageId = ref(0);
+const forwardContext = ref('');
 
 const reportOpen = ref(false);
 const reportTitle = ref('');
@@ -490,6 +496,14 @@ async function loadModerationStatus() {
     const res = await api.messages.chatModeration.status();
     if (res)
         moderationStatus.value = res;
+}
+
+function openForward(m: GroupChatMessage) {
+    if(!isMember.value || isMuted.value)
+        return;
+    forwardMessageId.value = m.Id;
+    forwardContext.value = `“${title.value}”的群聊消息`;
+    forwardOpen.value = true;
 }
 
 function openReport(m: GroupChatMessage) {
@@ -1001,9 +1015,11 @@ onUnmounted(() => {
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
                                 <span class="messageTime">{{ m.Time }}</span>
                                 <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
+                                <button class="quoteAction" :disabled="isMuted" @click="openForward(m)">转发</button>
                                 <button v-if="!m.FromMe && m.SenderType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                             </div>
                             <div class="bubble" :class="{ attachmentBubble: !!m.Attachment }">
+                                <div v-if="m.ForwardFrom" class="forwardTag">本消息转发自 {{ m.ForwardFrom }}</div>
                                 <button
                                     v-if="m.Quote"
                                     class="quoteCard"
@@ -1184,6 +1200,14 @@ onUnmounted(() => {
                 </div>
             </div>
         </div>
+
+        <ForwardChatDialog
+            v-if="forwardOpen"
+            :source-kind="ChatForwardSourceKind.Group"
+            :source-message-id="forwardMessageId"
+            :context-title="forwardContext"
+            :exclude-group-id="groupId"
+            @close="forwardOpen = false" />
 
         <ReportChatDialog
             v-if="reportOpen"
@@ -1609,6 +1633,29 @@ onUnmounted(() => {
 .mine .messageAvatar {
     background: transparent;
     color: #15803d;
+}
+.forwardTag {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 7px;
+    padding: 3px 8px;
+    border: 1px solid #ddd6fe;
+    border-radius: 7px;
+    background: #f5f3ff;
+    color: #6d28d9;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+}
+.mine .forwardTag {
+    border-color: #c4b5fd;
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+.quoteAction:disabled {
+    cursor: default;
+    opacity: .45;
 }
 .messageAvatar.actionable {
     cursor: pointer;

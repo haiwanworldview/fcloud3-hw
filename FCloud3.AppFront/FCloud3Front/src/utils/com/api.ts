@@ -28,6 +28,7 @@ import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notif
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
 import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage } from '@/models/messages/groupChat';
 import { ChatDirectMuteResult, ChatModerationStatus, ChatReportListResult } from '@/models/messages/chatModeration';
+import { ChatForwardResult } from '@/models/messages/chatForward';
 import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/models/messages/opRecord';
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
@@ -1508,6 +1509,16 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as Blob
+            }
+        },
+        chatForward:{
+            forward: async(sourceKind:number, sourceMessageId:number, targetKind:number, targetId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/ChatForward/Forward", "postForm",
+                    {sourceKind, sourceMessageId, targetKind, targetId}
+                )
+                if(resp.success)
+                    return resp.data as ChatForwardResult
             }
         },
         chatModeration:{

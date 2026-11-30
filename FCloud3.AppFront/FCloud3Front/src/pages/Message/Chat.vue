@@ -20,6 +20,8 @@ import {
     ChatReportMessageKind
 } from '@/models/messages/chatModeration';
 import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
+import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
+import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 
 const api = injectApi();
 const route = useRoute();
@@ -98,6 +100,10 @@ const canSend = computed(() =>
     !sending.value && !isMuted.value && isMember.value && activeUserId.value > 0
     && draft.value.length <= 512
     && (draft.value.trim().length > 0 || selectedQuote.value !== null));
+
+const forwardOpen = ref(false);
+const forwardMessageId = ref(0);
+const forwardContext = ref('');
 
 const reportOpen = ref(false);
 const reportTitle = ref('');
@@ -514,6 +520,14 @@ async function loadModerationStatus() {
         moderationStatus.value = res;
 }
 
+function openForward(m: ChatMessage) {
+    if(!isMember.value || isMuted.value)
+        return;
+    forwardMessageId.value = m.Id;
+    forwardContext.value = `你与“${activeUserName.value}”的私聊消息`;
+    forwardOpen.value = true;
+}
+
 function openReport(m: ChatMessage) {
     if (m.FromMe || !isMember.value || activeUserType.value === UserType.StationMaster)
         return;
@@ -892,6 +906,7 @@ onUnmounted(() => {
                                 class="messageRow"
                                 :class="{ fromMe: m.FromMe, highlighted: highlightedMessageId === m.Id }">
                                 <div class="messageBubble" :class="{ attachmentBubble: !!m.Attachment }">
+                                    <div v-if="m.ForwardFrom" class="forwardTag">本消息转发自 {{ m.ForwardFrom }}</div>
                                     <button
                                         v-if="m.Quote"
                                         class="quoteCard"
@@ -935,6 +950,7 @@ onUnmounted(() => {
                                 <div class="messageFooter">
                                     <span class="messageTime">{{ m.Time.slice(11, 16) }}</span>
                                     <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
+                                    <button class="quoteAction" :disabled="isMuted" @click="openForward(m)">转发</button>
                                     <button v-if="!m.FromMe && activeUserType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                                 </div>
                             </div>
@@ -1030,6 +1046,14 @@ onUnmounted(() => {
                 </div>
             </main>
         </div>
+
+        <ForwardChatDialog
+            v-if="forwardOpen"
+            :source-kind="ChatForwardSourceKind.Private"
+            :source-message-id="forwardMessageId"
+            :context-title="forwardContext"
+            :exclude-user-id="activeUserId"
+            @close="forwardOpen = false" />
 
         <ReportChatDialog
             v-if="reportOpen"
@@ -1697,6 +1721,29 @@ h1 {
 }
 .quoteAction.reportAction:hover {
     color: #dc2626;
+}
+.forwardTag {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 7px;
+    padding: 3px 8px;
+    border: 1px solid #ddd6fe;
+    border-radius: 7px;
+    background: #f5f3ff;
+    color: #6d28d9;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+}
+.messageRow.fromMe .forwardTag {
+    border-color: rgba(255, 255, 255, .35);
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+}
+.quoteAction:disabled {
+    cursor: default;
+    opacity: .45;
 }
 :global(body.chatPageOpen .pageBackBtn) {
     display: none;
