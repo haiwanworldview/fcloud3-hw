@@ -31,6 +31,14 @@
 
                     <div v-if="loading" class="targetHint">正在加载可转发目标…</div>
                     <div v-else-if="tab === 'private'" class="targetList">
+                        <div class="directUserBox">
+                            <input v-model="directUserQuery" class="targetSearch" placeholder="输入用户ID或用户名，直接转发给未聊过的用户"
+                                @keyup.enter="findDirectUser"/>
+                            <button class="directUserBtn" :disabled="directLoading || !directUserQuery.trim()" @click="findDirectUser">
+                                {{ directLoading ? '查找中…' : '查找' }}
+                            </button>
+                        </div>
+                        <div v-if="directUserError" class="directUserError">{{ directUserError }}</div>
                         <button
                             v-for="c in filteredConversations"
                             :key="`p-${c.UserId}`"
@@ -96,6 +104,7 @@ import { ChatConversation } from '@/models/messages/chat';
 import { GroupChatGroupItem } from '@/models/messages/groupChat';
 import { ChatForwardTargetKind } from '@/models/messages/chatForward';
 import { userDefaultAvatar } from '@/models/files/material';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 
 const props = defineProps<{
     sourceKind:number
@@ -108,6 +117,7 @@ const emit = defineEmits<{
     (e:'close'):void
 }>()
 const api = injectApi()
+const idenStore = useIdentityInfoStore()
 
 const tab = ref<'private' | 'group'>('private')
 const keyword = ref('')
@@ -119,6 +129,9 @@ const errorText = ref('')
 const successText = ref('')
 const successFrom = ref('')
 const selectedTarget = ref<{ kind:number; id:number; name:string; avatar:string } | null>(null)
+const directUserQuery = ref('')
+const directUserError = ref('')
+const directLoading = ref(false)
 
 const filteredConversations = computed(() => {
     const key = keyword.value.trim().toLowerCase()
@@ -143,6 +156,44 @@ function selectTarget(kind:number, id:number, name:string, avatar:string) {
 function isSelected(kind:number, id:number) {
     return selectedTarget.value?.kind === kind && selectedTarget.value?.id === id
 }
+async function findDirectUser() {
+    const raw = directUserQuery.value.trim()
+    if(!raw || directLoading.value)
+        return
+    directLoading.value = true
+    directUserError.value = ''
+    const isId = /^\d+$/.test(raw)
+    const user = isId
+        ? await api.identites.user.getInfo(Number(raw))
+        : await api.identites.user.getInfoByName(raw)
+    directLoading.value = false
+    if(!user || user.Deactivated) {
+        directUserError.value = '未找到可接收消息的用户'
+        return
+    }
+    if(user.Id === idenStore.iden.Id) {
+        directUserError.value = '不能转发给自己'
+        return
+    }
+    if(user.Id === props.excludeUserId) {
+        directUserError.value = '不能转发到当前私聊会话'
+        return
+    }
+    if(!conversations.value.some(x => x.UserId === user.Id)) {
+        conversations.value.unshift({
+            UserId: user.Id,
+            UserName: user.Name,
+            LastContent: '',
+            LastTime: '',
+            UnreadCount: 0,
+            Pinned: false,
+            Avatar: user.AvatarSrc || userDefaultAvatar
+        })
+    }
+    keyword.value = ''
+    selectTarget(ChatForwardTargetKind.Private, user.Id, user.Name, user.AvatarSrc || userDefaultAvatar)
+}
+
 async function loadTargets() {
     loading.value = true
     errorText.value = ''
@@ -196,6 +247,11 @@ onMounted(loadTargets)
 .targetSearch{box-sizing:border-box;width:100%;border:1px solid #d9e0e9;border-radius:9px;padding:9px 11px;font-size:13px;outline:none}
 .targetSearch:focus{border-color:#4f8cff;box-shadow:0 0 0 3px #4f8cff1a}
 .targetList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:380px;padding-right:2px}
+.directUserBox{display:flex;gap:8px;padding:2px 0 4px}
+.directUserBox .targetSearch{flex:1}
+.directUserBtn{flex:0 0 auto;border:1px solid #bfdbfe;border-radius:9px;background:#eff6ff;color:#1d4ed8;padding:0 14px;font-size:13px;cursor:pointer}
+.directUserBtn:disabled{opacity:.55;cursor:not-allowed}
+.directUserError{color:#c4382f;font-size:12px;padding:2px 0 4px}
 .targetItem{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border:1px solid transparent;border-radius:10px;background:#f8fafc;color:inherit;text-align:left;cursor:pointer}
 .targetItem:hover{background:#f1f5f9}
 .targetItem.selected{border-color:#93c5fd;background:#eff6ff}
