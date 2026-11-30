@@ -500,7 +500,7 @@ namespace FCloud3.Services.Messages
                 memberIds.Add(ownerId);
             var users = userRepo.All
                 .Where(x => memberIds.Contains(x.Id))
-                .Select(x => new { x.Id, x.Name, x.Deleted, x.AvatarMaterialId })
+                .Select(x => new { x.Id, x.Name, x.Deleted, x.AvatarMaterialId, x.Type })
                 .ToList();
             var avatarMatIds = users.Select(x => x.AvatarMaterialId)
                 .Where(x => x > 0).Distinct().ToList();
@@ -517,7 +517,7 @@ namespace FCloud3.Services.Messages
                     var avatar = user is null
                         ? User.defaultAvatar
                         : (AvatarUrl(avatarPaths.FirstOrDefault(x => x.Id == user.AvatarMaterialId)?.StorePathName) ?? User.defaultAvatar);
-                    return new GroupChatMemberItem(id, name, avatar, id == ownerId);
+                    return new GroupChatMemberItem(id, name, avatar, user?.Type ?? UserType.Tourist, id == ownerId);
                 })
                 .OrderByDescending(x => x.IsOwner)
                 .ThenBy(x => x.Name)
@@ -555,6 +555,7 @@ namespace FCloud3.Services.Messages
                 message.CreatorUserId,
                 senderName,
                 sender?.Avatar ?? User.defaultAvatar,
+                sender?.Type ?? UserType.Tourist,
                 message.Content ?? "",
                 message.Created.ToString("yyyy-MM-dd HH:mm"),
                 mentions,
@@ -805,23 +806,25 @@ namespace FCloud3.Services.Messages
         public int FirstUnreadMessageId { get; set; }
     }
 
-    public class GroupChatMemberItem(int id, string name, string avatar, bool isOwner)
+    public class GroupChatMemberItem(int id, string name, string avatar, UserType type, bool isOwner)
     {
         public int Id { get; set; } = id;
         public string Name { get; set; } = name;
         public string Avatar { get; set; } = avatar;
+        public UserType Type { get; set; } = type;
         public bool IsOwner { get; set; } = isOwner;
     }
 
     public class GroupChatMessageItem(
-        int id, int senderId, string senderName, string senderAvatar, string content, string time,
-        List<GroupChatMentionItem> mentions, bool fromMe,
+        int id, int senderId, string senderName, string senderAvatar, UserType senderType,
+        string content, string time, List<GroupChatMentionItem> mentions, bool fromMe,
         GroupChatAttachmentView? attachment, GroupChatQuoteView? quote)
     {
         public int Id { get; set; } = id;
         public int SenderId { get; set; } = senderId;
         public string SenderName { get; set; } = senderName;
         public string SenderAvatar { get; set; } = senderAvatar;
+        public UserType SenderType { get; set; } = senderType;
         public string Content { get; set; } = content;
         public string Time { get; set; } = time;
         public List<GroupChatMentionItem> Mentions { get; set; } = mentions;

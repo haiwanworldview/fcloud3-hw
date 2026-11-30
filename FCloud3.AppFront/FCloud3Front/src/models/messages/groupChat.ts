@@ -31,6 +31,7 @@ export interface GroupChatMember {
     Id: number
     Name: string
     Avatar: string
+    Type: number
     IsOwner: boolean
 }
 
@@ -39,6 +40,7 @@ export interface GroupChatMessage {
     SenderId: number
     SenderName: string
     SenderAvatar: string
+    SenderType: number
     Content: string
     Time: string
     Mentions: GroupChatMention[]

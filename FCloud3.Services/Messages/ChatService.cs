@@ -204,6 +204,7 @@ namespace FCloud3.Services.Messages
 
             result = new ChatHistoryResult(peerUserId, peer.Name ?? $"用户{peerUserId}", items, hasMore);
             result.Avatar = AvatarUrl(peer.AvatarMaterialId);
+            result.PeerType = peer.Type;
             return true;
         }
 
@@ -670,6 +671,7 @@ namespace FCloud3.Services.Messages
             public List<ChatMessageItem> Items { get; set; } = items;
             public bool HasMore { get; set; } = hasMore;
             public string Avatar { get; set; } = User.defaultAvatar;
+            public UserType PeerType { get; set; }
         }
 
         public class ChatMessageItem(

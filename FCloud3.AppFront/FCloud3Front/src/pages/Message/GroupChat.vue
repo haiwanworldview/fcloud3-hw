@@ -474,7 +474,7 @@ async function loadModerationStatus() {
 }
 
 function openReport(m: GroupChatMessage) {
-    if (m.FromMe || !isMember.value)
+    if (m.FromMe || !isMember.value || m.SenderType === UserType.StationMaster)
         return;
     reportMessageId.value = m.Id;
     reportTitle.value = `“${m.SenderName}”在“${title.value}”的群发消息`;
@@ -925,7 +925,7 @@ onUnmounted(() => {
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
                                 <span class="messageTime">{{ m.Time }}</span>
                                 <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
-                                <button v-if="!m.FromMe" class="quoteAction reportAction" @click="openReport(m)">举报</button>
+                                <button v-if="!m.FromMe && m.SenderType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                             </div>
                             <div class="bubble" :class="{ attachmentBubble: !!m.Attachment }">
                                 <button

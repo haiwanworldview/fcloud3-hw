@@ -136,6 +136,11 @@ namespace FCloud3.Services.Messages
                 errmsg = "被举报用户不存在或已注销";
                 return false;
             }
+            if (target.Type == UserType.StationMaster)
+            {
+                errmsg = "站长的聊天不能被举报";
+                return false;
+            }
             if (reportRepo.GetByReporterAndMessage(currentUserId, kind, messageId) is not null)
             {
                 errmsg = "你已经举报过这条消息";
@@ -239,9 +244,9 @@ namespace FCloud3.Services.Messages
                 errmsg = "被举报用户不存在或已注销";
                 return false;
             }
-            if (target.Type >= UserType.SuperAdmin)
+            if (target.Type == UserType.StationMaster)
             {
-                errmsg = "不能处罚超管或站长";
+                errmsg = "站长的聊天不能被举报或惩罚";
                 return false;
             }
 

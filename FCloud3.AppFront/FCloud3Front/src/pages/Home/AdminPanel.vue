@@ -1305,7 +1305,7 @@ onUnmounted(()=>{
                     <button class="collapseBtn" @click="chatReportCollapsed=!chatReportCollapsed">{{ chatReportCollapsed ? '展开' : '收起' }}</button>
                 </div>
                 <div v-show="!chatReportCollapsed">
-                <p class="hint">会员举报私聊或组内群发消息后，由超管及以上核实。核实属实按该用户累计违规次数执行：第1次禁言5分钟、第2次1小时、第3次1天、第4次起转为游客。同一消息只处罚一次。</p>
+                <p class="hint">会员举报私聊或组内群发消息后，由超管及以上核实。核实属实按该用户累计违规次数执行：第1次禁言5分钟、第2次1小时、第3次1天、第4次起转为游客。同一消息只处罚一次。超管聊天可被举报处罚，站长聊天不可举报或处罚。</p>
                 <div class="issueTabs">
                     <button v-for="tab in chatReportTabs" :key="tab.key"
                         :class="{active: chatReportFilter===tab.key}"

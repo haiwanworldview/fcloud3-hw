@@ -43,6 +43,7 @@ const conversations = ref<ChatConversation[]>([]);
 const activeUserId = ref(0);
 const activeUserName = ref('');
 const activeUserAvatar = ref(userDefaultAvatar);
+const activeUserType = ref(0);
 const messages = ref<ChatMessage[]>([]);
 const hasMore = ref(false);
 const listLoaded = ref(false);
@@ -317,6 +318,7 @@ async function loadConversation(userId: number, token: number) {
     if (!res) {
         activeUserName.value = `用户${userId}`;
         activeUserAvatar.value = userDefaultAvatar;
+        activeUserType.value = 0;
         messages.value = [];
         historyLoaded.value = true;
         errorText.value = '无法加载与该用户的私聊，请检查用户ID是否正确';
@@ -324,6 +326,7 @@ async function loadConversation(userId: number, token: number) {
     }
     activeUserName.value = res.UserName;
     activeUserAvatar.value = res.Avatar || userDefaultAvatar;
+    activeUserType.value = res.PeerType;
     messages.value = res.Items;
     hasMore.value = res.HasMore;
     historyLoaded.value = true;
@@ -512,7 +515,7 @@ async function loadModerationStatus() {
 }
 
 function openReport(m: ChatMessage) {
-    if (m.FromMe || !isMember.value)
+    if (m.FromMe || !isMember.value || activeUserType.value === UserType.StationMaster)
         return;
     reportMessageId.value = m.Id;
     reportTitle.value = `你与“${activeUserName.value}”的私聊消息`;
@@ -928,7 +931,7 @@ onUnmounted(() => {
                                 <div class="messageFooter">
                                     <span class="messageTime">{{ m.Time.slice(11, 16) }}</span>
                                     <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
-                                    <button v-if="!m.FromMe" class="quoteAction reportAction" @click="openReport(m)">举报</button>
+                                    <button v-if="!m.FromMe && activeUserType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                                 </div>
                             </div>
                         </template>

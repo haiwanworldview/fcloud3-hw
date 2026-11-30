@@ -12,6 +12,7 @@ export interface ChatHistory {
     UserId: number
     UserName: string
     Avatar: string
+    PeerType: number
     Items: ChatMessage[]
     HasMore: boolean
 }
