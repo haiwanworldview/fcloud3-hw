@@ -815,7 +815,10 @@ onUnmounted(() => {
                     <div class="subtitle">向所在用户组的全部成员发送消息，支持图片文件与内容引用，输入 @ 可提及成员</div>
                     <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
                 </div>
-                <RouterLink class="userListLink" to="/UserGroup">我的用户组</RouterLink>
+                <div class="headActions">
+                    <RouterLink class="privateChatLink" to="/Chat">去私聊</RouterLink>
+                    <RouterLink class="userListLink" to="/UserGroup">我的用户组</RouterLink>
+                </div>
             </div>
 
             <div v-if="groupsLoading" class="loadingWrap"><Loading></Loading></div>
@@ -877,7 +880,10 @@ onUnmounted(() => {
                     <div class="subtitle">{{ history ? `${memberCount} 名成员 · 组内群发` : '仅组内正式成员可见' }}</div>
                     <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
                 </div>
-                <RouterLink class="groupDetailLink" :to="`/UserGroup/${groupId}`">用户组详情</RouterLink>
+                <div class="threadActions">
+                    <RouterLink class="privateChatLink compact" to="/Chat">去私聊</RouterLink>
+                    <RouterLink class="groupDetailLink" :to="`/UserGroup/${groupId}`">用户组详情</RouterLink>
+                </div>
             </div>
 
             <div v-if="historyError" class="emptyBox">
@@ -1118,6 +1124,40 @@ onUnmounted(() => {
     border-radius: 999px;
     background: #eff6ff;
     color: #1d4ed8;
+    font-size: 12px;
+}
+.headActions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.threadActions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.privateChatLink {
+    flex: 0 0 auto;
+    margin-top: 4px;
+    padding: 6px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.privateChatLink:hover {
+    border-color: #93c5fd;
+    background: #dbeafe;
+}
+.privateChatLink.compact {
+    margin-top: 0;
+    padding: 5px 10px;
     font-size: 12px;
 }
 .userListLink, .groupDetailLink {
@@ -2041,10 +2081,15 @@ textarea:focus {
     .threadTitle {
         order: 2;
     }
-    .groupDetailLink {
+    .threadActions {
         order: 3;
-        margin-top: -34px;
-        margin-left: auto;
+        width: 100%;
+        justify-content: flex-end;
+        margin-top: 2px;
+    }
+    .threadActions .groupDetailLink {
+        margin-top: 0;
+        margin-left: 0;
     }
     .messageMain {
         max-width: 84%;

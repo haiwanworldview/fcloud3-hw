@@ -784,7 +784,10 @@ onUnmounted(() => {
                 <div class="subtitle">{{ isMember ? '与团队成员一对一交流' : (loggedIn ? '聊天仅限会员及以上使用' : '登录后可与其他成员一对一交流') }}</div>
                 <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
             </div>
-            <RouterLink class="userListLink" to="/UserList">查看用户列表</RouterLink>
+            <div class="headActions">
+                <RouterLink class="groupChatLink" to="/GroupChat">去群聊</RouterLink>
+                <RouterLink class="userListLink" to="/UserList">查看用户列表</RouterLink>
+            </div>
         </div>
 
         <div v-if="showLogin" class="loginBox">
@@ -853,6 +856,7 @@ onUnmounted(() => {
                             <RouterLink :to="`/u/${activeUserName}`">查看主页</RouterLink>
                         </span>
                     </div>
+                    <RouterLink class="threadSwitchLink" to="/GroupChat">群聊 ›</RouterLink>
                 </header>
 
                 <div ref="messagesEl" class="messageArea">
@@ -1070,11 +1074,47 @@ h1 {
     color: #1d4ed8;
     font-size: 12px;
 }
+.headActions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.groupChatLink {
+    padding: 7px 13px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.groupChatLink:hover {
+    border-color: #93c5fd;
+    background: #dbeafe;
+}
 .userListLink {
     flex-shrink: 0;
     color: #2563eb;
     font-size: 13px;
     text-decoration: none;
+}
+.threadSwitchLink {
+    margin-left: auto;
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    border: 1px solid #dbeafe;
+    border-radius: 9px;
+    background: #f8fbff;
+    color: #2563eb;
+    font-size: 12px;
+    text-decoration: none;
+}
+.threadSwitchLink:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
 }
 .userListLink:hover {
     text-decoration: underline;
@@ -1937,6 +1977,10 @@ h1 {
     .subtitle,
     .userListLink {
         display: none;
+    }
+    .headActions {
+        width: 100%;
+        justify-content: flex-end;
     }
     .chatShell {
         height: calc(100vh - 172px);
