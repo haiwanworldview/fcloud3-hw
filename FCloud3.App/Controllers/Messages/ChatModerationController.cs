@@ -44,6 +44,17 @@ namespace FCloud3.App.Controllers.Messages
             return this.ApiResp(new ChatHandleResult(true, resultText ?? ""));
         }
 
+        [HttpPost]
+        [UserTypeRestricted(UserType.StationMaster)]
+        [UserActiveOperation]
+        public IActionResult DirectMute(string? target, int minutes, string? reason)
+        {
+            if (!service.TryDirectMute(target, minutes, reason,
+                    out ChatDirectMuteResult? result, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(result);
+        }
+
         public class ChatReportRequest
         {
             public ChatReportMessageKind MessageKind { get; set; }

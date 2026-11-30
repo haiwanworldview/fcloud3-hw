@@ -27,7 +27,7 @@ import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
 import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage } from '@/models/messages/groupChat';
-import { ChatModerationStatus, ChatReportListResult } from '@/models/messages/chatModeration';
+import { ChatDirectMuteResult, ChatModerationStatus, ChatReportListResult } from '@/models/messages/chatModeration';
 import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/models/messages/opRecord';
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
@@ -1542,6 +1542,14 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as {Success:boolean, Message:string}
+            },
+            directMute: async(target:string, minutes:number, reason:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/ChatModeration/DirectMute", "postForm",
+                    {target, minutes, reason}
+                )
+                if(resp.success)
+                    return resp.data as ChatDirectMuteResult
             }
         },
         opRecord:{

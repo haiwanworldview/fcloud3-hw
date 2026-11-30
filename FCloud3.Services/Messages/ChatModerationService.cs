@@ -316,6 +316,89 @@ namespace FCloud3.Services.Messages
             return true;
         }
 
+        public bool TryDirectMute(string? target, int minutes, string? reason,
+            out ChatDirectMuteResult? result, out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int operatorId = operatingUserIdProvider.Get();
+            var operatorUser = userRepo.CachedItemById(operatorId);
+            if (operatorUser is null || operatorUser.Type < UserType.StationMaster)
+            {
+                errmsg = "只有站长可以执行直接禁言";
+                return false;
+            }
+            var targetUser = ResolveUser(target, out errmsg);
+            if (targetUser is null)
+                return false;
+            if (targetUser.Id == operatorId)
+            {
+                errmsg = "不能禁言当前登录账号";
+                return false;
+            }
+            if (targetUser.Type >= UserType.StationMaster)
+            {
+                errmsg = "站长不能被直接禁言";
+                return false;
+            }
+            if (targetUser.Type < UserType.Member)
+            {
+                errmsg = "该用户当前没有聊天权限，无需禁言";
+                return false;
+            }
+            if (minutes < 1 || minutes > 43200)
+            {
+                errmsg = "禁言时长需在 1 分钟到 30 天之间";
+                return false;
+            }
+
+            reason = reason?.Trim() ?? "";
+            if (reason.Length > MaxReasonLength)
+                reason = reason[..MaxReasonLength];
+
+            var existing = restrictionRepo.GetByUser(targetUser.Id);
+            var now = DateTime.Now;
+            var requestedUntil = now.AddMinutes(minutes);
+            var muteUntil = existing?.MuteUntil is { } oldUntil && oldUntil > requestedUntil
+                ? oldUntil
+                : requestedUntil;
+            int effectiveMinutes = Math.Max(1, (int)Math.Ceiling((muteUntil - now).TotalMinutes));
+            restrictionRepo.Set(targetUser.Id,
+                existing?.ViolationCount ?? 0,
+                muteUntil);
+            notificationService.ChatDirectMute(targetUser.Id, effectiveMinutes);
+            string reasonText = reason.Length > 0 ? $"；原因：{reason}" : "";
+            opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User,
+                targetUser.Id, 0,
+                $"站长直接禁言{targetUser.Name}（{targetUser.Id}）至{muteUntil:yyyy-MM-dd HH:mm}，私聊与组内群发同时生效{reasonText}");
+            result = new ChatDirectMuteResult(
+                targetUser.Id, targetUser.Name ?? $"用户{targetUser.Id}",
+                muteUntil.ToString("yyyy-MM-dd HH:mm"), effectiveMinutes);
+            return true;
+        }
+
+        private User? ResolveUser(string? target, out string? errmsg)
+        {
+            target = (target ?? "").Trim();
+            if (target.Length == 0)
+            {
+                errmsg = "请输入目标用户ID或用户名";
+                return null;
+            }
+            User? user = null;
+            if (int.TryParse(target, out int id))
+                user = userRepo.All.FirstOrDefault(x => x.Id == id && !x.Deleted);
+            if (user is null && !target.All(char.IsDigit))
+                user = userRepo.All.FirstOrDefault(x => x.Name == target && !x.Deleted);
+            if (user is null)
+            {
+                errmsg = "找不到指定用户";
+                return null;
+            }
+            errmsg = null;
+            return user;
+        }
+
         private bool IsFormalMember(int groupId, int userId)
             => userToGroupRepo.Existing.Any(x => x.GroupId == groupId
                 && x.UserId == userId && x.Type == UserToGroupType.Member);
@@ -357,6 +440,15 @@ namespace FCloud3.Services.Messages
         public List<ChatReportItem> Items { get; set; } = items;
         public int TotalCount { get; set; } = totalCount;
         public int PendingCount { get; set; } = pendingCount;
+    }
+
+    public class ChatDirectMuteResult(
+        int userId, string name, string muteUntil, int minutes)
+    {
+        public int UserId { get; set; } = userId;
+        public string Name { get; set; } = name;
+        public string MuteUntil { get; set; } = muteUntil;
+        public int Minutes { get; set; } = minutes;
     }
 
     public class ChatReportItem(

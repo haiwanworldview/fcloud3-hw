@@ -268,8 +268,11 @@ namespace FCloud3.Services.Messages
                 if (x.Type == NotifType.ChatPunishment)
                 {
                     var report = chatReports.GetValueOrDefault(x.Param1);
-                    var punishment = report?.PunishmentText ?? "聊天违规处罚";
-                    var countText = report is null ? "" : $"（第{report.ViolationCount}次违规）";
+                    var punishment = report?.PunishmentText
+                        ?? (x.Param2 > 0 ? $"直接禁言 {DurationText(x.Param2)}" : "聊天违规处罚");
+                    var countText = report is not null
+                        ? $"（第{report.ViolationCount}次违规）"
+                        : (x.Param2 > 0 ? "（私聊与组内群发同时生效）" : "");
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         x.Param1, punishment, x.Param2, countText);
                 }
@@ -499,6 +502,22 @@ namespace FCloud3.Services.Messages
             });
         }
 
+        public void ChatDirectMute(int targetUserId, int minutes)
+        {
+            var sender = operatingUserIdProvider.Get();
+            if (targetUserId <= 0 || targetUserId == sender)
+                return;
+            notificationRepo.Add(new Notification
+            {
+                Sender = sender,
+                Type = NotifType.ChatPunishment,
+                Receiver = targetUserId,
+                Param1 = 0,
+                Param2 = minutes,
+                Read = false
+            });
+        }
+
         public void ChatPunishment(ChatReport report)
         {
             var sender = operatingUserIdProvider.Get();
@@ -513,6 +532,15 @@ namespace FCloud3.Services.Messages
                 Param2 = report.ViolationCount,
                 Read = false
             });
+        }
+
+        private static string DurationText(int minutes)
+        {
+            if (minutes >= 1440 && minutes % 1440 == 0)
+                return $"{minutes / 1440} 天";
+            if (minutes >= 60 && minutes % 60 == 0)
+                return $"{minutes / 60} 小时";
+            return $"{minutes} 分钟";
         }
 
         private static string Preview(string? content, ChatMessageExtra? extra)

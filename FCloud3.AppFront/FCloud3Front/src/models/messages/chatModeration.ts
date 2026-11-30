@@ -43,3 +43,11 @@ export interface ChatReportListResult {
     TotalCount: number
     PendingCount: number
 }
+
+
+export interface ChatDirectMuteResult {
+    UserId: number
+    Name: string
+    MuteUntil: string
+    Minutes: number
+}

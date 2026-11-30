@@ -718,6 +718,10 @@ const chatReports = ref<ChatReportItem[]>([]);
 const chatReportsLoading = ref(false);
 const chatReportFilter = ref<'all' | 'pending' | 'valid' | 'invalid'>('all');
 const chatReportCollapsed = ref(true);
+const directMuteTarget = ref('');
+const directMuteMinutes = ref(60);
+const directMuteReason = ref('');
+const directMuteLoading = ref(false);
 const filteredChatReports = computed(()=>{
     if(chatReportFilter.value === 'all')
         return chatReports.value;
@@ -771,6 +775,44 @@ async function handleChatReport(item:ChatReportItem, valid:boolean){
     const res = await api.messages.chatModeration.handle(item.Id, valid);
     if(res){
         pop.value?.show(res.Message, 'success');
+        await loadChatReports();
+    }
+}
+
+function muteDurationText(minutes:number){
+    if(minutes >= 1440 && minutes % 1440 === 0)
+        return `${minutes / 1440} 天`;
+    if(minutes >= 60 && minutes % 60 === 0)
+        return `${minutes / 60} 小时`;
+    return `${minutes} 分钟`;
+}
+function fillDirectMute(item:ChatReportItem){
+    directMuteTarget.value = String(item.TargetUserId);
+    if(!directMuteReason.value.trim())
+        directMuteReason.value = `聊天举报#${item.Id}`;
+    document.getElementById('directMuteBox')?.scrollIntoView({ behavior:'smooth', block:'center' });
+    pop.value?.show(`已填入 ${item.TargetName}（ID:${item.TargetUserId}），请选择时长后执行`, 'warning');
+}
+async function directMute(){
+    const target = directMuteTarget.value.trim();
+    if(!target){
+        pop.value?.show('请输入目标用户ID或用户名','warning');
+        return;
+    }
+    if(directMuteMinutes.value < 1 || directMuteMinutes.value > 43200){
+        pop.value?.show('禁言时长需在 1 分钟到 30 天之间','warning');
+        return;
+    }
+    if(!window.confirm(`确定对“${target}”执行禁言 ${muteDurationText(directMuteMinutes.value)}？\n禁言将同时作用于私聊和组内群发。`))
+        return;
+    directMuteLoading.value = true;
+    const res = await api.messages.chatModeration.directMute(
+        target, directMuteMinutes.value, directMuteReason.value.trim());
+    directMuteLoading.value = false;
+    if(res){
+        directMuteTarget.value = '';
+        directMuteReason.value = '';
+        pop.value?.show(`已对 ${res.Name}（ID:${res.UserId}）禁言至 ${res.MuteUntil}`,'success');
         await loadChatReports();
     }
 }
@@ -1305,6 +1347,27 @@ onUnmounted(()=>{
                     <button class="collapseBtn" @click="chatReportCollapsed=!chatReportCollapsed">{{ chatReportCollapsed ? '展开' : '收起' }}</button>
                 </div>
                 <div v-show="!chatReportCollapsed">
+                <div v-if="isStationMaster" id="directMuteBox" class="directMuteBox">
+                    <div class="directMuteHead">
+                        <strong>直接禁言</strong>
+                        <span class="directMuteBadge">站长权限</span>
+                    </div>
+                    <p class="hint">无需经过举报核实，直接对指定用户设置限时禁言，同时作用于私聊和组内群发，不增加违规次数。站长本人和其他站长不能被禁言；若用户已有更长的禁言，将保留更晚的结束时间。</p>
+                    <div class="directMuteForm">
+                        <input v-model="directMuteTarget" class="muteTarget" placeholder="用户ID或用户名" @keyup.enter="directMute"/>
+                        <select v-model.number="directMuteMinutes">
+                            <option :value="5">5 分钟</option>
+                            <option :value="30">30 分钟</option>
+                            <option :value="60">1 小时</option>
+                            <option :value="360">6 小时</option>
+                            <option :value="1440">1 天</option>
+                            <option :value="10080">7 天</option>
+                            <option :value="43200">30 天</option>
+                        </select>
+                        <input v-model="directMuteReason" class="muteReason" placeholder="备注（可选，写入操作记录）" maxlength="200"/>
+                        <button class="dangerBtn" :disabled="directMuteLoading" @click="directMute">{{ directMuteLoading ? '处理中…' : '执行禁言' }}</button>
+                    </div>
+                </div>
                 <p class="hint">会员举报私聊或组内群发消息后，由超管及以上核实。核实属实按该用户累计违规次数执行：第1次禁言5分钟、第2次1小时、第3次1天、第4次起转为游客。同一消息只处罚一次。超管聊天可被举报处罚，站长聊天不可举报或处罚。</p>
                 <div class="issueTabs">
                     <button v-for="tab in chatReportTabs" :key="tab.key"
@@ -1342,7 +1405,8 @@ onUnmounted(()=>{
                             <td class="issueOps">
                                 <button v-if="item.Status === ChatReportStatus.Pending" @click="handleChatReport(item, true)">核实属实</button>
                                 <button v-if="item.Status === ChatReportStatus.Pending" @click="handleChatReport(item, false)">驳回</button>
-                                <span v-else class="issueUser">已处理</span>
+                                <button v-if="isStationMaster && item.TargetType < UserType.StationMaster" @click="fillDirectMute(item)">设为禁言对象</button>
+                                <span v-if="item.Status !== ChatReportStatus.Pending" class="issueUser">已处理</span>
                             </td>
                         </tr>
                     </tbody>
@@ -1811,6 +1875,45 @@ h2{
         color: #555;
     }
 }
+.directMuteBox{
+    margin: 12px 0;
+    padding: 12px 14px;
+    border: 1px solid #fdba74;
+    border-radius: 8px;
+    background: #fff7ed;
+}
+.directMuteHead{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.directMuteBadge{
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #ffedd5;
+    color: #c2410c;
+    font-size: 12px;
+}
+.directMuteForm{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    input,select{
+        padding: 6px 8px;
+        border: 1px solid #d6dbe4;
+        border-radius: 4px;
+        background: #fff;
+    }
+    .muteTarget{
+        width: 180px;
+    }
+    .muteReason{
+        flex: 1;
+        min-width: 200px;
+    }
+}
 .chatReportContent,.chatReportReason{
     max-width:260px;
     white-space:pre-wrap;
@@ -1944,6 +2047,14 @@ h2{
 @media (max-width: 760px){
     .mailGrid{
         grid-template-columns: 1fr;
+    }
+    .directMuteForm{
+        flex-direction: column;
+        align-items: stretch;
+        .muteTarget,.muteReason{
+            width: 100%;
+            min-width: 0;
+        }
     }
 }
 .dangerBtn{
