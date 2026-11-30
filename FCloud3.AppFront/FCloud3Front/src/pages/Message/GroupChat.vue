@@ -4,6 +4,7 @@ import jsfd from 'js-file-download';
 import { injectApi } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
+import { useMessageRoutesJump } from '@/pages/Message/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 import Loading from '@/components/Loading.vue';
 import {
@@ -28,7 +29,8 @@ const props = defineProps<{
 
 const api = injectApi();
 const idenStore = useIdentityInfoStore();
-const { jumpToLogin, jumpToSelfUserCenter } = useIdentityRoutesJump();
+const { jumpToLogin, jumpToSelfUserCenter, jumpToUserCenter } = useIdentityRoutesJump();
+const { jumpToChat } = useMessageRoutesJump();
 
 interface SelectedQuote {
     Type: number
@@ -65,6 +67,23 @@ const errorText = ref('');
 const authChecked = ref(false);
 const mentionOpen = ref(false);
 const mentionFilter = ref('');
+
+interface UserActionTarget {
+    Id: number
+    Name: string
+    Avatar: string
+    Type: number
+    IsOwner: boolean
+}
+const userActionOpen = ref(false);
+const userActionTarget = ref<UserActionTarget | null>(null);
+const userActionIsMember = computed(() => {
+    const target = userActionTarget.value;
+    if(!target)
+        return false;
+    return (history.value?.Members ?? []).some(x => x.Id === target.Id);
+});
+const userActionCanMention = computed(() => userActionIsMember.value && !isMuted.value);
 
 const selectedQuote = ref<SelectedQuote | null>(null);
 const quotePanelOpen = ref(false);
@@ -580,7 +599,7 @@ function onComposerInput() {
     }
 }
 
-async function insertMention(member: GroupChatMember) {
+async function insertMention(member: Pick<GroupChatMember, 'Id' | 'Name'>) {
     const el = composerEl.value;
     const pos = el?.selectionStart ?? draft.value.length;
     const before = draft.value.slice(0, pos);
@@ -593,6 +612,46 @@ async function insertMention(member: GroupChatMember) {
     el?.focus();
     const caret = before.length + token.length;
     el?.setSelectionRange(caret, caret);
+}
+
+function openUserActions(m: GroupChatMessage) {
+    if(m.FromMe)
+        return;
+    const member = history.value?.Members.find(x => x.Id === m.SenderId);
+    userActionTarget.value = {
+        Id: m.SenderId,
+        Name: m.SenderName,
+        Avatar: m.SenderAvatar,
+        Type: m.SenderType,
+        IsOwner: member?.IsOwner ?? false
+    };
+    userActionOpen.value = true;
+    mentionOpen.value = false;
+    quotePanelOpen.value = false;
+}
+function closeUserActions() {
+    userActionOpen.value = false;
+}
+function mentionUserAction() {
+    const target = userActionTarget.value;
+    if(!target || !userActionCanMention.value)
+        return;
+    closeUserActions();
+    insertMention({ Id: target.Id, Name: target.Name });
+}
+function profileUserAction() {
+    const target = userActionTarget.value;
+    if(!target)
+        return;
+    closeUserActions();
+    jumpToUserCenter(target.Name);
+}
+function privateChatUserAction() {
+    const target = userActionTarget.value;
+    if(!target)
+        return;
+    closeUserActions();
+    jumpToChat(target.Id);
 }
 
 function toggleMention() {
@@ -925,7 +984,18 @@ onUnmounted(() => {
                             class="messageRow"
                             :class="{ mine: m.FromMe, quotedHighlight: highlightedMessageId === m.Id }"
                         >
-                        <img class="messageAvatar" :src="m.SenderAvatar || userDefaultAvatar" :alt="m.SenderName + ' 头像'" :title="m.SenderName"/>
+                        <img
+                            class="messageAvatar"
+                            :class="{ actionable: !m.FromMe }"
+                            :src="m.SenderAvatar || userDefaultAvatar"
+                            :alt="m.SenderName + ' 头像'"
+                            :title="m.FromMe ? m.SenderName : '点击头像：提及、查看主页或发起私聊'"
+                            :tabindex="m.FromMe ? undefined : 0"
+                            :role="m.FromMe ? undefined : 'button'"
+                            @click="openUserActions(m)"
+                            @keydown.enter.prevent="openUserActions(m)"
+                            @keydown.space.prevent="openUserActions(m)"
+                        />
                         <div class="messageMain">
                             <div class="messageMeta">
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
@@ -1078,6 +1148,42 @@ onUnmounted(() => {
                 </div>
             </div>
         </template>
+
+        <div v-if="userActionOpen && userActionTarget" class="userActionMask" @click.self="closeUserActions">
+            <div class="userActionCard" role="dialog" aria-modal="true" aria-label="用户操作">
+                <div class="userActionHead">
+                    <img class="userActionAvatar" :src="userActionTarget.Avatar || userDefaultAvatar" :alt="userActionTarget.Name + ' 头像'"/>
+                    <div class="userActionIdentity">
+                        <strong>{{ userActionTarget.Name }}</strong>
+                        <span>ID:{{ userActionTarget.Id }}<template v-if="userActionTarget.IsOwner"> · 组长</template></span>
+                    </div>
+                    <button class="userActionClose" title="关闭" @click="closeUserActions">×</button>
+                </div>
+                <div class="userActionList">
+                    <button class="userActionItem" :disabled="!userActionCanMention" @click="mentionUserAction">
+                        <span class="userActionIcon">@</span>
+                        <span>
+                            <strong>@ 提及 TA</strong>
+                            <small>{{ isMuted ? '禁言期间不能发送消息' : (userActionIsMember ? '插入到当前输入框' : '该用户已不在本用户组') }}</small>
+                        </span>
+                    </button>
+                    <button class="userActionItem" @click="profileUserAction">
+                        <span class="userActionIcon">👤</span>
+                        <span>
+                            <strong>查看个人主页</strong>
+                            <small>打开 {{ userActionTarget.Name }} 的用户主页</small>
+                        </span>
+                    </button>
+                    <button class="userActionItem" @click="privateChatUserAction">
+                        <span class="userActionIcon">💬</span>
+                        <span>
+                            <strong>发起私聊</strong>
+                            <small>进入与 {{ userActionTarget.Name }} 的一对一聊天</small>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
 
         <ReportChatDialog
             v-if="reportOpen"
@@ -1503,6 +1609,137 @@ onUnmounted(() => {
 .mine .messageAvatar {
     background: transparent;
     color: #15803d;
+}
+.messageAvatar.actionable {
+    cursor: pointer;
+    transition: box-shadow .15s, transform .15s;
+}
+.messageAvatar.actionable:hover,
+.messageAvatar.actionable:focus-visible {
+    box-shadow: 0 0 0 2px #93c5fd;
+    transform: scale(1.06);
+    outline: none;
+}
+.userActionMask {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, .34);
+}
+.userActionCard {
+    width: min(360px, calc(100vw - 32px));
+    overflow: hidden;
+    border: 1px solid #dbe3ef;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .24);
+}
+.userActionHead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    border-bottom: 1px solid #eef2f7;
+}
+.userActionAvatar {
+    flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #eff6ff;
+    object-fit: cover;
+}
+.userActionIdentity {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.userActionIdentity strong {
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.userActionIdentity span {
+    color: #94a3b8;
+    font-size: 12px;
+}
+.userActionClose {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+.userActionClose:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+.userActionList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+}
+.userActionItem {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: #fff;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.userActionItem:hover:not(:disabled) {
+    background: #f8fbff;
+}
+.userActionItem:disabled {
+    cursor: default;
+    opacity: .55;
+}
+.userActionIcon {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 18px;
+    font-weight: 700;
+}
+.userActionItem span:last-child {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+.userActionItem strong {
+    color: #1e293b;
+    font-size: 14px;
+}
+.userActionItem small {
+    color: #94a3b8;
+    font-size: 12px;
 }
 .messageMain {
     max-width: min(76%, 620px);
