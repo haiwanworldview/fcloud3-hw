@@ -120,7 +120,8 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     },
                     {
                         Title: "地形飞行",
-                        Link: "/Terraflight"
+                        Link: "/Terraflight",
+                        MembersOnly: true
                     },
                     {
                         Title: "公交电显",
@@ -141,11 +142,13 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     },
                     {
                         Title: "涂装设计",
-                        Link: "/FicKit/TransportPaint"
+                        Link: "/FicKit/TransportPaint",
+                        MembersOnly: true
                     },
                     {
                         Title: "海岏文库",
-                        Link: "/FicKit/Article"
+                        Link: "/FicKit/Article",
+                        MembersOnly: true
                     },
                     {
                         Title: "关于",

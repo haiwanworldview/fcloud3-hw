@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { injectHttp } from '@/provides';
+import MemberOnlyGate from '@/components/Identities/MemberOnlyGate.vue';
 
 // 页面来自 @fickit/transportpaint 包，由 copy:transportpaint 脚本复制到 public/transportpaint
 const props = withDefaults(defineProps<{
@@ -90,9 +91,11 @@ function onIframeLoad() {
 </script>
 
 <template>
-<div class="transport-paint-frame">
-    <iframe ref="tpIframe" :src="pageUrl" :title="pageTitle" @load="onIframeLoad"></iframe>
-</div>
+<MemberOnlyGate title="涂装设计" description="涂装设计器、我的设计与管理后台仅对会员及以上用户开放。">
+    <div class="transport-paint-frame">
+        <iframe ref="tpIframe" :src="pageUrl" :title="pageTitle" @load="onIframeLoad"></iframe>
+    </div>
+</MemberOnlyGate>
 </template>
 
 <style scoped lang="scss">

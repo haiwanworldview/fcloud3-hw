@@ -5,6 +5,7 @@ import { useMainDivDisplayStore } from '@/utils/globalStores/mainDivDisplay';
 import { HomeView, useArticleApiStore } from '@fickit/article';
 import { storeToRefs } from 'pinia';
 import { onMounted, onUnmounted, useTemplateRef } from 'vue';
+import MemberOnlyGate from '@/components/Identities/MemberOnlyGate.vue';
 
 const { iden } = storeToRefs(useIdentityInfoStore())
 const http = injectHttp()
@@ -33,15 +34,17 @@ const heroDesc = '这是海岏文库，同时也欢迎爱好文学的朋友们�
 </script>
 
 <template>
-<div class="fickit-article" ref="articleOuter">
-    <header class="fickitHero">
-        <h1>{{ heroTitle }}</h1>
-        <div class="heroDivider"></div>
-        <p class="heroSubtitle">{{ heroSubtitle }}</p>
-        <p class="heroDesc">{{ heroDesc }}</p>
-    </header>
-    <HomeView :user-id="iden.Id" :user-level="iden.Type" :scroll-container="articleOuter || undefined"></HomeView>
-</div>
+<MemberOnlyGate title="海岏文库" description="海岏文库仅对会员及以上用户开放。">
+    <div class="fickit-article" ref="articleOuter">
+        <header class="fickitHero">
+            <h1>{{ heroTitle }}</h1>
+            <div class="heroDivider"></div>
+            <p class="heroSubtitle">{{ heroSubtitle }}</p>
+            <p class="heroDesc">{{ heroDesc }}</p>
+        </header>
+        <HomeView :user-id="iden.Id" :user-level="iden.Type" :scroll-container="articleOuter || undefined"></HomeView>
+    </div>
+</MemberOnlyGate>
 </template>
 
 <style scoped lang="scss">

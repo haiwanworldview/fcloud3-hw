@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
+import MemberOnlyGate from '@/components/Identities/MemberOnlyGate.vue';
 
 const route = useRoute()
 
@@ -37,9 +38,11 @@ onUnmounted(()=>{
 </script>
 
 <template>
-<div class="terraflight-frame">
-    <iframe :src="pageUrl" :title="pageTitle"></iframe>
-</div>
+<MemberOnlyGate title="地形飞行" description="地形飞行模拟器仅对会员及以上用户开放。">
+    <div class="terraflight-frame">
+        <iframe :src="pageUrl" :title="pageTitle"></iframe>
+    </div>
+</MemberOnlyGate>
 </template>
 
 <style scoped lang="scss">
