@@ -33,7 +33,10 @@ onUnmounted(()=>{
             <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=ZpRBGWNoHNxHwMYbkbm3G8cgqgztF7LENEdIHDHUB%2FDNvhn7DRYm9oKRKVXddujX&busi_data=eyJncm91cENvZGUiOiIxMTA0NjU2NDgxIiwidG9rZW4iOiJQbnc1YTVxZmEwbkZDSVF6SEh2ZFZpV2pobWNOMHpPR0h6alo1OXBCYWp3Rm43YW14T3FjckMrNzJPMnpycVVEIiwidWluIjoiMzg5MTU1ODgzNSJ9&data=1CWlRJ1M1JdypHyru-9nGL0BGEDWGybHj28mAyjBI1AeCM84D0dN9bDpJwYwJAsoZrk0susqFaY1dVn00eSZIg&svctype=4&tempid=h5_group_info" target="_blank" rel="noopener noreferrer">
                 <button class="ok">进入二群</button></a>
         </div>
-        <div class="note">需要QQ账号方可加入</div>
+        <div class="note qqGroupNote">
+            <span>需要QQ账号方可加入</span>
+            <span class="siteChatTip">群聊功能已研发，<RouterLink class="siteChatLink" to="/GroupChat">点我</RouterLink>使用群聊功能</span>
+        </div>
     </div>
     <div class="toolItem">
         <h2>第三代海岏私服APP--海岏之庭</h2>
@@ -298,6 +301,21 @@ onUnmounted(()=>{
         color: plum
     }
     .terraflightInlineLink{
+        text-decoration: underline;
+    }
+    .qqGroupNote{
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 6px 16px;
+        text-align: center;
+    }
+    .siteChatTip{
+        color: #64748b;
+    }
+    .siteChatLink{
+        color: cornflowerblue;
         text-decoration: underline;
     }
 }
