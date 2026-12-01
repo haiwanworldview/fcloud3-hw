@@ -38,7 +38,7 @@ onUnmounted(()=>{
     <div class="toolItem">
         <h2>第三代海岏私服APP--海岏之庭</h2>
         <div class="author">代码贡献 chip127 web-to-app团队</div>
-        <div class="intro">海岏私服的集成式安卓APP，更方便快捷地在您的安卓手机上使用海岏私服，<i>目前已经不再支持最新更新，欢迎期待第四代海岏私服APP</i></div>
+        <div class="intro">海岏私服的集成式安卓APP，更方便快捷地在您的安卓手机上使用海岏私服，目前已经不再支持最新更新，欢迎期待第四代海岏私服APP</div>
         <div class="links">
             <a href="https://github.com/haiwanworldview/Courtyard-Of-Haiwan/releases/">
                 <img class="ghBadge" src="/get-it-on-github.png" alt="Get it on GitHub">
@@ -98,6 +98,17 @@ onUnmounted(()=>{
                 <button class="ok">进入使用</button></a>
             <a href="https://github.com/Unnamed2964/umamichi.moe/" target="_blank" rel="noopener noreferrer">项目源码</a>
         </div>
+    </div>
+    <div class="toolItem">
+        <h2>Railability</h2>
+        <div class="author">代码贡献 Railability</div>
+        <div class="intro">用Railability轻松创作自己的线路图</div>
+        <div class="links">
+            <a href="https://railab.cc/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/JasonXu134590/" target="_blank" rel="noopener noreferrer">项目作者页</a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
         <h2>Terraflight 模块化地形飞行模拟器</h2>
@@ -177,6 +188,37 @@ onUnmounted(()=>{
             <a href="https://imageresizer.com/" target="_blank" rel="noopener noreferrer">
                 <button class="ok">进入使用</button></a>
         </div>
+    </div>
+    <div class="toolItem">
+        <h2>TransitCanvas 轨道工坊</h2>
+        <div class="author">代码贡献 QQ3855166698（邮箱3855166698@qq.com）</div>
+        <div class="intro">用TransitCanvas轨道工坊轻松创作自己的线路图</div>
+        <div class="links">
+            <a href="https://www.metro-designer.com/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
+    <div class="toolItem">
+        <h2>Tennessine</h2>
+        <div class="author">代码贡献 Tennessine（邮箱hello@tennessine.co.uk）</div>
+        <div class="intro">用Tennessine工具自行创作</div>
+        <div class="links">
+            <a href="https://tennessine.co.uk/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
+    <div class="toolItem">
+        <h2>Metro Map Tool</h2>
+        <div class="author">代码贡献 zeenyonug</div>
+        <div class="intro">用Tennessine工具自行创作</div>
+        <div class="links">
+            <a href="https://zeenyonug.github.io/Metro-Line-Map-Drawing-Tool-gw/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/zeenyonug/Metro-Line-Map-Drawing-Tool" target="_blank" rel="noopener noreferrer">项目源码</a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
     </div>
     <div class="toolItem">
         <h2>地名生成器</h2>
