@@ -301,11 +301,10 @@ onUnmounted(()=>{
         color: plum
     }
     .terraflightNote{
-        font-style: italic;
         color: #000;
     }
     .terraflightInlineLink{
-        color: #000;
+        color: #f97316;
         text-decoration: underline;
     }
     .qqGroupNote{
@@ -317,11 +316,10 @@ onUnmounted(()=>{
         text-align: center;
     }
     .siteChatTip{
-        font-style: italic;
         color: #000;
     }
     .siteChatLink{
-        color: #000;
+        color: #f97316;
         text-decoration: underline;
     }
 }
