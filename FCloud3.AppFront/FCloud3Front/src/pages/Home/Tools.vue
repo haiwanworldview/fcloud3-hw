@@ -201,7 +201,7 @@ onUnmounted(()=>{
     </div>
     <div class="toolItem">
         <h2>TransitCanvas 轨道工坊</h2>
-        <div class="author">代码贡献 QQ3855166698（邮箱3855166698@qq.com）</div>
+        <div class="author">代码贡献 TransitCanvas</div>
         <div class="intro">用TransitCanvas轨道工坊轻松创作自己的线路图</div>
         <div class="links">
             <a href="https://www.metro-designer.com/" target="_blank" rel="noopener noreferrer">
@@ -211,7 +211,7 @@ onUnmounted(()=>{
     </div>
     <div class="toolItem">
         <h2>Tennessine</h2>
-        <div class="author">代码贡献 Tennessine（邮箱hello@tennessine.co.uk）</div>
+        <div class="author">代码贡献 Tennessine</div>
         <div class="intro">用Tennessine工具自行创作</div>
         <div class="links">
             <a href="https://tennessine.co.uk/" target="_blank" rel="noopener noreferrer">
@@ -222,7 +222,7 @@ onUnmounted(()=>{
     <div class="toolItem">
         <h2>Metro Map Tool</h2>
         <div class="author">代码贡献 zeenyonug</div>
-        <div class="intro">用Tennessine工具自行创作</div>
+        <div class="intro">在线绘制地铁线路图，可自由编辑线路与车站，并导出图片</div>
         <div class="links">
             <a href="https://zeenyonug.github.io/Metro-Line-Map-Drawing-Tool-gw/" target="_blank" rel="noopener noreferrer">
                 <button class="ok">进入使用</button></a>
