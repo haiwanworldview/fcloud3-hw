@@ -122,6 +122,16 @@ onUnmounted(()=>{
         <div class="note terraflightNote">Terraflight 项目的独立网站已经停止更新，并已整合进入本网站保持更新。欢迎<RouterLink class="terraflightInlineLink" to="/Terraflight">点我</RouterLink>使用站内最新版 Terraflight。</div>
     </div>
     <div class="toolItem">
+        <h2>道路交通标志生成工具</h2>
+        <div class="author">代码贡献 My天际线</div>
+        <div class="intro">创作中国风路牌</div>
+        <div class="links">
+            <a href="https://www.myzhang.site/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+        </div>
+        <div class="note">账户与本站不互通，需要单独注册</div>
+    </div>
+    <div class="toolItem">
         <h2>开放地图编辑器CGoMap</h2>
         <div class="author">代码贡献 CentralGo</div>
         <div class="intro">创作独属于自己的交互式架空/现实地图</div>
