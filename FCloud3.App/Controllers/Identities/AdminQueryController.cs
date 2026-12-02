@@ -269,6 +269,19 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         /// <summary>
+        /// 链接查询：从站内链接解析出对象类型与 ID，前端再按 ID 查询
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult ResolveLink(string? link)
+        {
+            var res = _adminQueryService.ResolveLink(link, out string? errmsg);
+            if (res is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(res);
+        }
+
+        /// <summary>
         /// 站长只读查看两个用户之间的全部私聊记录。date 为空表示不限日期。
         /// </summary>
         [Authorize]

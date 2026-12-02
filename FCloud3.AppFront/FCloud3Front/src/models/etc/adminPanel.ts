@@ -8,6 +8,12 @@ export interface SiteAnnouncementData{
     Created:string
 }
 
+export interface AdminQueryLinkTarget{
+    /** user / group / wiki / material / file */
+    Kind:string
+    Id:number
+}
+
 export interface AdminUserDetail{
     Id:number
     Name:string

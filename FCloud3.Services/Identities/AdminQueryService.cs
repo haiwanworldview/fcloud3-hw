@@ -36,6 +36,162 @@ namespace FCloud3.Services.Identities
         private static string Time(DateTime? t)
             => t is null ? "" : t.Value.ToString("yyyy-MM-dd HH:mm");
 
+        /// <summary>
+        /// 把站内链接解析成“对象类型 + ID”，便于链接查询复用 ID 查询的整套逻辑
+        /// </summary>
+        public LinkTarget? ResolveLink(string? link, out string? errmsg)
+        {
+            errmsg = null;
+            if (string.IsNullOrWhiteSpace(link))
+            {
+                errmsg = "请输入链接";
+                return null;
+            }
+            var path = NormalizeLinkPath(link);
+            var segs = path.Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Uri.UnescapeDataString)
+                .ToList();
+            if (segs.Count == 0)
+            {
+                errmsg = Unrecognized;
+                return null;
+            }
+            //粘贴时可能带上域名但没带协议，例如 hwr.xxx.com/#/w/abc，首个“域名段”去掉
+            if (segs[0].Contains('.') && segs.Count > 1)
+                segs.RemoveAt(0);
+
+            var head = segs[0].ToLowerInvariant();
+            int IdOf(int index) => index < segs.Count && int.TryParse(segs[index], out var v) && v > 0 ? v : 0;
+
+            switch (head)
+            {
+                case "wfromid":
+                case "wikioprecord":
+                    {
+                        var id = IdOf(1);
+                        if (id <= 0)
+                        {
+                            errmsg = "链接中的词条 ID 不正确";
+                            return null;
+                        }
+                        return new LinkTarget() { Kind = "wiki", Id = id };
+                    }
+                case "w":
+                    {
+                        if (segs.Count < 2)
+                            break;
+                        var nameIdx = 1;
+                        // /w/Edit/xxx、/w/Locations/xxx 等编辑类链接，真正的词条路径在下一段
+                        if (segs[1].Equals("Edit", StringComparison.OrdinalIgnoreCase)
+                            || segs[1].Equals("Locations", StringComparison.OrdinalIgnoreCase))
+                            nameIdx = 2;
+                        if (nameIdx >= segs.Count)
+                            break;
+                        var name = segs[nameIdx];
+                        var w = wikiItemRepo.All.FirstOrDefault(x => x.UrlPathName == name);
+                        if (w is null)
+                        {
+                            errmsg = $"找不到路径为“{name}”的词条";
+                            return null;
+                        }
+                        return new LinkTarget() { Kind = "wiki", Id = w.Id };
+                    }
+                case "uid":
+                    {
+                        var id = IdOf(1);
+                        if (id <= 0)
+                        {
+                            errmsg = "链接中的用户 ID 不正确";
+                            return null;
+                        }
+                        return new LinkTarget() { Kind = "user", Id = id };
+                    }
+                case "u":
+                    {
+                        if (segs.Count < 2)
+                            break;
+                        var name = segs[1];
+                        var u = userRepo.All.FirstOrDefault(x => x.Name == name);
+                        if (u is null)
+                        {
+                            errmsg = $"找不到用户名为“{name}”的用户";
+                            return null;
+                        }
+                        return new LinkTarget() { Kind = "user", Id = u.Id };
+                    }
+                case "usergroup":
+                case "groupchat":
+                    {
+                        var id = IdOf(1);
+                        if (id <= 0)
+                        {
+                            errmsg = "链接中的用户组 ID 不正确";
+                            return null;
+                        }
+                        return new LinkTarget() { Kind = "group", Id = id };
+                    }
+                case "viewfileitem":
+                    {
+                        var id = IdOf(1);
+                        if (id <= 0)
+                        {
+                            errmsg = "链接中的文件 ID 不正确";
+                            return null;
+                        }
+                        return new LinkTarget() { Kind = "file", Id = id };
+                    }
+                case "materials":
+                    {
+                        var idSeg = segs.FirstOrDefault(x => x.StartsWith("id=", StringComparison.OrdinalIgnoreCase));
+                        if (idSeg is not null && int.TryParse(idSeg[3..], out var mid) && mid > 0)
+                            return new LinkTarget() { Kind = "material", Id = mid };
+                        break;
+                    }
+            }
+
+            //其余情况按“存储路径”理解：素材/文件的直接访问地址（如 http://域名/upload/xxx.png）
+            for (int skip = 0; skip <= 2 && skip < segs.Count; skip++)
+            {
+                var storePath = string.Join('/', segs.Skip(skip));
+                if (storePath.Length == 0)
+                    continue;
+                var f = fileItemRepo.All.FirstOrDefault(x => x.StorePathName == storePath);
+                if (f is not null)
+                    return new LinkTarget() { Kind = "file", Id = f.Id };
+                var m = materialRepo.All.FirstOrDefault(x => x.StorePathName == storePath);
+                if (m is not null)
+                    return new LinkTarget() { Kind = "material", Id = m.Id };
+            }
+            errmsg = Unrecognized;
+            return null;
+        }
+
+        private const string Unrecognized = "无法从该链接识别出对象，支持词条、用户、用户组、素材、文件的站内链接";
+
+        /// <summary>
+        /// 去掉协议、域名、#号（前端为 hash 路由）与查询串，只留下站内路径
+        /// </summary>
+        private static string NormalizeLinkPath(string link)
+        {
+            var s = link.Trim();
+            var schemeIdx = s.IndexOf("://", StringComparison.Ordinal);
+            if (schemeIdx >= 0)
+            {
+                var rest = s[(schemeIdx + 3)..];
+                var slash = rest.IndexOf('/');
+                s = slash >= 0 ? rest[slash..] : "/";
+            }
+            var hashIdx = s.IndexOf('#');
+            if (hashIdx >= 0)
+                s = s[(hashIdx + 1)..];
+            var queryIdx = s.IndexOf('?');
+            if (queryIdx >= 0)
+                s = s[..queryIdx];
+            if (!s.StartsWith('/'))
+                s = "/" + s;
+            return s;
+        }
+
         public UserDetail? QueryUser(int id, out string? errmsg)
         {
             var u = userRepo.All.FirstOrDefault(x => x.Id == id);
@@ -384,6 +540,13 @@ namespace FCloud3.Services.Identities
                 Sealed = w.Sealed,
                 Deleted = w.Deleted
             };
+        }
+
+        public class LinkTarget
+        {
+            /// <summary>user / group / wiki / material / file</summary>
+            public string Kind { get; set; } = "";
+            public int Id { get; set; }
         }
 
         public class UserDetail

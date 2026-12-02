@@ -141,6 +141,12 @@ async function deleteInviteCode(item:InviteCodeItem){
 const queryType = ref<'user'|'group'|'wiki'|'material'|'file'>('user');
 const queryId = ref<string>('');
 const querying = ref(false);
+/** 链接查询：从链接自动识别对象类型与 ID，结果展示在链接查询卡片里 */
+const queryLink = ref('');
+const linkTarget = ref<{Kind:string, Id:number}|null>(null);
+const resultHost = ref<'id'|'link'>('id');
+const queryTypeText: Record<string,string> = {user:'用户', group:'用户组', wiki:'词条', material:'素材', file:'文件'};
+function kindText(kind:string){ return queryTypeText[kind] ?? kind }
 const userRes = ref<AdminUserDetail|null>(null);
 const groupRes = ref<AdminGroupDetail|null>(null);
 const wikiRes = ref<AdminWikiDetail|null>(null);
@@ -156,6 +162,21 @@ const wikiNewTitle = ref('');
 const wikiNewUrl = ref('');
 const wikiRemindContent = ref('');
 const adminActing = ref(false);
+const linkTargetText = computed(()=>{
+    const t = linkTarget.value
+    if(!t)
+        return ''
+    const name = t.Kind === 'user' ? userRes.value?.Name
+        : t.Kind === 'group' ? groupRes.value?.Name
+        : t.Kind === 'wiki' ? wikiRes.value?.Title
+        : t.Kind === 'material' ? materialRes.value?.Name
+        : fileRes.value?.Name
+    return name ? `${kindText(t.Kind)}“${name}”（ID: ${t.Id}）` : `${kindText(t.Kind)}（ID: ${t.Id}）`
+})
+function onQueryTypeChange(){
+    resetResult();
+    resultHost.value = 'id';
+}
 function resetResult(){
     userRes.value = null;
     groupRes.value = null;
@@ -171,35 +192,67 @@ function openFile(){
     if(fileRes.value?.Src)
         window.open(fileRes.value.Src, '_blank')
 }
-async function doQuery(){
-    const id = Number(queryId.value);
-    if(!id || id <= 0 || !Number.isInteger(id)){
-        pop.value?.show('请输入正确的 ID（正整数）','warning');
-        return;
-    }
+async function runQuery(type:typeof queryType.value, id:number){
     resetResult();
-    querying.value = true;
-    if(queryType.value === 'user'){
+    if(type === 'user'){
         userRes.value = (await api.etc.adminQuery.user(id)) ?? null;
         if(userRes.value){
             userNewName.value = userRes.value.RawName;
             userNewType.value = userRes.value.Type;
             userNewPwd.value = '';
         }
-    }else if(queryType.value === 'group'){
+    }else if(type === 'group'){
         groupRes.value = (await api.etc.adminQuery.group(id)) ?? null;
-    }else if(queryType.value === 'wiki'){
+    }else if(type === 'wiki'){
         wikiRes.value = (await api.etc.adminQuery.wiki(id)) ?? null;
         if(wikiRes.value){
             wikiNewTitle.value = wikiRes.value.Title;
             wikiNewUrl.value = wikiRes.value.UrlPathName;
             wikiRemindContent.value = '';
         }
-    }else if(queryType.value === 'material'){
+    }else if(type === 'material'){
         materialRes.value = (await api.etc.adminQuery.material(id)) ?? null;
     }else{
         fileRes.value = (await api.etc.adminQuery.file(id)) ?? null;
     }
+}
+async function doQuery(){
+    const id = Number(queryId.value);
+    if(!id || id <= 0 || !Number.isInteger(id)){
+        pop.value?.show('请输入正确的 ID（正整数）','warning');
+        return;
+    }
+    resultHost.value = 'id';
+    querying.value = true;
+    await runQuery(queryType.value, id);
+    querying.value = false;
+}
+/** 链接查询：先解析链接，再走和 ID 查询完全一样的查询与展示 */
+async function doLinkQuery(){
+    const link = queryLink.value.trim();
+    if(!link){
+        pop.value?.show('请输入链接','warning');
+        return;
+    }
+    querying.value = true;
+    const target = await api.etc.adminQuery.byLink(link);
+    if(!target){
+        linkTarget.value = null;
+        querying.value = false;
+        return;
+    }
+    const kind = (target.Kind || '').toLowerCase() as typeof queryType.value;
+    if(!queryTypeText[kind]){
+        pop.value?.show('该链接不是可查询的对象','warning');
+        linkTarget.value = null;
+        querying.value = false;
+        return;
+    }
+    queryType.value = kind;
+    queryId.value = String(target.Id);
+    linkTarget.value = { Kind: kind, Id: target.Id };
+    resultHost.value = 'link';
+    await runQuery(kind, target.Id);
     querying.value = false;
 }
 
@@ -474,8 +527,8 @@ async function saveEmailSetting(){
 }
 
 async function reloadQuery(){
-    if(userRes.value || wikiRes.value || materialRes.value || fileRes.value)
-        await doQuery();
+    if(userRes.value || groupRes.value || wikiRes.value || materialRes.value || fileRes.value)
+        await runQuery(queryType.value, Number(queryId.value));
 }
 async function changeUserName(){
     if(!userRes.value) return;
@@ -918,17 +971,18 @@ onUnmounted(()=>{
             <div class="card">
                 <h2>ID 查询详情</h2>
                 <div class="queryType">
-                    <label><input type="radio" value="user" v-model="queryType" @change="resetResult"/> 用户</label>
-                    <label><input type="radio" value="group" v-model="queryType" @change="resetResult"/> 用户组</label>
-                    <label><input type="radio" value="wiki" v-model="queryType" @change="resetResult"/> 词条</label>
-                    <label><input type="radio" value="material" v-model="queryType" @change="resetResult"/> 素材</label>
-                    <label><input type="radio" value="file" v-model="queryType" @change="resetResult"/> 文件</label>
+                    <label><input type="radio" value="user" v-model="queryType" @change="onQueryTypeChange"/> 用户</label>
+                    <label><input type="radio" value="group" v-model="queryType" @change="onQueryTypeChange"/> 用户组</label>
+                    <label><input type="radio" value="wiki" v-model="queryType" @change="onQueryTypeChange"/> 词条</label>
+                    <label><input type="radio" value="material" v-model="queryType" @change="onQueryTypeChange"/> 素材</label>
+                    <label><input type="radio" value="file" v-model="queryType" @change="onQueryTypeChange"/> 文件</label>
                 </div>
                 <div class="queryRow">
                     <input v-model="queryId" type="number" min="1" placeholder="输入 ID" @keyup.enter="doQuery"/>
                     <button :disabled="querying" @click="doQuery">{{ querying ? '查询中…' : '查询' }}</button>
                 </div>
 
+                <template v-if="resultHost==='id'">
                 <table v-if="userRes" class="resultTable"><tbody>
                     <tr><td>用户名称</td><td>{{ userRes.Name }}</td></tr>
                     <tr><td>用户 ID</td><td>{{ userRes.Id }}</td></tr>
@@ -1074,6 +1128,165 @@ onUnmounted(()=>{
                         <button class="dangerBtn" :disabled="adminActing" @click="removeFile">删除文件</button>
                     </div>
                 </div>
+                </template>
+            </div>
+
+            <div class="card">
+                <h2>链接查询详情</h2>
+                <p class="hint">粘贴站内链接即可查询，对象类型会自动识别，查询结果与“ID 查询详情”完全一致。支持词条、用户、用户组、素材、文件的链接。</p>
+                <div class="queryRow queryLinkRow">
+                    <input v-model="queryLink" type="text" placeholder="粘贴站内链接，如 http://hwr.whjmctshb.com/#/w/词条路径" @keyup.enter="doLinkQuery"/>
+                    <button :disabled="querying" @click="doLinkQuery">{{ querying ? '查询中…' : '查询' }}</button>
+                </div>
+                <p v-if="linkTarget && resultHost==='link'" class="hint">已识别为：{{ linkTargetText }}</p>
+
+                <template v-if="resultHost==='link'">
+                <table v-if="userRes" class="resultTable"><tbody>
+                    <tr><td>用户名称</td><td>{{ userRes.Name }}</td></tr>
+                    <tr><td>用户 ID</td><td>{{ userRes.Id }}</td></tr>
+                    <tr><td>等级</td><td>{{ userRes.Level }}</td></tr>
+                    <tr><td>邮箱</td><td>{{ userRes.Email || '未绑定' }}</td></tr>
+                    <tr><td>最后操作</td><td>{{ userRes.LastOperation || '—' }}<span v-if="userRes.LastOperationTime" class="time">（{{ userRes.LastOperationTime }}）</span></td></tr>
+                    <tr><td>最后作品</td><td>{{ userRes.LastWork || '—' }}<span v-if="userRes.LastWorkTime" class="time">（{{ userRes.LastWorkTime }}）</span></td></tr>
+                    <tr><td>最后评论</td><td>{{ userRes.LastComment || '—' }}<span v-if="userRes.LastCommentTime" class="time">（{{ userRes.LastCommentTime }}）</span></td></tr>
+                    <tr><td>加入的用户组</td><td>{{ userRes.Groups || '无' }}</td></tr>
+                    <tr><td>操作</td><td><button @click="jumpToUserCenter(userRes.RawName)">跳转至个人页面</button></td></tr>
+                </tbody></table>
+
+                <table v-else-if="groupRes" class="resultTable"><tbody>
+                    <tr><td>用户组名称</td><td>{{ groupRes.Name }}</td></tr>
+                    <tr><td>用户组 ID</td><td>{{ groupRes.Id }}</td></tr>
+                    <tr><td>最后操作</td><td>{{ groupRes.LastOperation ? groupRes.LastOperation + '（' + groupRes.LastOperationTime + '）' : groupRes.LastOperationTime }}</td></tr>
+                    <tr><td>组长</td><td>{{ groupRes.Owner }}</td></tr>
+                    <tr><td>人数</td><td>{{ groupRes.MemberCount }}</td></tr>
+                    <tr><td>创建时间</td><td>{{ groupRes.Created }}</td></tr>
+                    <tr><td>操作</td><td><button @click="jumpToUserGroup(groupRes.Id)">跳转至用户组页面</button></td></tr>
+                </tbody></table>
+
+                <table v-else-if="wikiRes" class="resultTable"><tbody>
+                    <tr><td>词条名称</td><td>{{ wikiRes.Title }}</td></tr>
+                    <tr><td>词条 ID</td><td>{{ wikiRes.Id }}</td></tr>
+                    <tr><td>创建人</td><td>{{ wikiRes.Creator }}</td></tr>
+                    <tr><td>创建时间</td><td>{{ wikiRes.Created }}</td></tr>
+                    <tr><td>拥有者</td><td>{{ wikiRes.Owner }}</td></tr>
+                    <tr><td>更新者</td><td>{{ wikiRes.Updater }}</td></tr>
+                    <tr><td>最近更新时间</td><td>{{ wikiRes.LastActive }}</td></tr>
+                    <tr><td>被举报次数</td><td>{{ wikiRes.ReportCount }}</td></tr>
+                    <tr><td>状况</td><td>{{ wikiRes.Status }}</td></tr>
+                    <tr><td>操作</td><td><button @click="jumpToViewWiki(wikiRes.UrlPathName)">跳转至词条页面</button></td></tr>
+                </tbody></table>
+
+                <table v-else-if="materialRes" class="resultTable"><tbody>
+                    <tr><td>素材名称</td><td>{{ materialRes.Name || '（无名称）' }}</td></tr>
+                    <tr><td>素材 ID</td><td>{{ materialRes.Id }}</td></tr>
+                    <tr><td>描述</td><td>{{ materialRes.Desc || '—' }}</td></tr>
+                    <tr><td>预览</td><td>
+                        <img v-if="materialRes.Src" class="materialPreview" :src="materialRes.Src"/>
+                        <span v-else>—</span>
+                    </td></tr>
+                    <tr><td>创建人</td><td>{{ materialRes.Creator }}</td></tr>
+                    <tr><td>创建时间</td><td>{{ materialRes.Created }}</td></tr>
+                    <tr><td>最后更新</td><td>{{ materialRes.Updated }}</td></tr>
+                    <tr><td>存储路径</td><td>{{ materialRes.StorePathName || '—' }}</td></tr>
+                    <tr><td>状况</td><td>{{ materialRes.Status }}</td></tr>
+                    <tr><td>操作</td><td><button v-if="materialRes.Src" @click="openMaterialFile">查看素材文件</button><span v-else>—</span></td></tr>
+                </tbody></table>
+
+                <table v-else-if="fileRes" class="resultTable"><tbody>
+                    <tr><td>文件名称</td><td>{{ fileRes.Name || '（无名称）' }}</td></tr>
+                    <tr><td>文件 ID</td><td>{{ fileRes.Id }}</td></tr>
+                    <tr><td>创建人</td><td>{{ fileRes.Creator }}</td></tr>
+                    <tr><td>创建时间</td><td>{{ fileRes.Created }}</td></tr>
+                    <tr><td>最后更新</td><td>{{ fileRes.Updated }}</td></tr>
+                    <tr><td>存储路径</td><td>{{ fileRes.StorePathName || '—' }}</td></tr>
+                    <tr><td>状况</td><td>{{ fileRes.Status }}</td></tr>
+                    <tr><td>操作</td><td><button v-if="fileRes.Src" @click="openFile">查看素材文件</button><span v-else>—</span></td></tr>
+                </tbody></table>
+
+                <div v-if="userRes" class="adminOpsPanel">
+                    <h3>用户管理操作</h3>
+                    <div v-if="userRes.Deleted" class="issueEmpty">该账号已注销，不能执行管理操作</div>
+                    <template v-else>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改用户名</span>
+                            <input v-model="userNewName" placeholder="新用户名"/>
+                            <button :disabled="adminActing" @click="changeUserName">保存用户名</button>
+                        </div>
+                        <div class="adminOpsRow" v-if="userRes.Type < UserType.StationMaster">
+                            <span class="adminOpsLabel">更改密码</span>
+                            <input type="password" v-model="userNewPwd" placeholder="新密码：字母开头，6~18位"/>
+                            <button :disabled="adminActing" @click="changeUserPwd">重置密码</button>
+                        </div>
+                        <div class="adminOpsRow" v-else>
+                            <span class="adminOpsLabel">更改密码</span>
+                            <span class="adminOpsStatus">站长的密码只能由站长本人更改</span>
+                        </div>
+                        <div class="adminOpsRow" v-if="canEditUserType">
+                            <span class="adminOpsLabel">更改等级</span>
+                            <select v-model.number="userNewType">
+                                <option value="0">游客</option>
+                                <option value="1">会员</option>
+                                <option value="8">管理</option>
+                                <option value="9">超管</option>
+                            </select>
+                            <button :disabled="adminActing" @click="changeUserType">保存等级</button>
+                        </div>
+                        <div class="adminOpsRow" v-else>
+                            <span class="adminOpsLabel">更改等级</span>
+                            <span class="adminOpsStatus">{{ editingOwnStationMasterType ? '站长不能更改自己的等级' : '站长等级固定为 admin，不能调整' }}</span>
+                        </div>
+                    </template>
+                </div>
+
+                <div v-if="wikiRes" class="adminOpsPanel">
+                    <h3>词条管理操作</h3>
+                    <div v-if="wikiRes.Deleted" class="issueEmpty">该词条已删除，不能执行管理操作</div>
+                    <template v-else>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">隐藏状态</span>
+                            <span class="adminOpsStatus">当前：{{ wikiRes.Status }}</span>
+                            <button class="dangerBtn" :disabled="adminActing" @click="toggleWikiSealed">{{ wikiRes.Sealed ? '解除隐藏词条' : '隐藏词条' }}</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">提醒词条</span>
+                            <input v-model="wikiRemindContent" placeholder="提醒内容（发送给词条拥有者）"/>
+                            <button :disabled="adminActing" @click="sendWikiReminder">提醒词条</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改词条名</span>
+                            <input v-model="wikiNewTitle" placeholder="新词条名称"/>
+                            <button :disabled="adminActing" @click="changeWikiTitle">保存词条名</button>
+                        </div>
+                        <div class="adminOpsRow">
+                            <span class="adminOpsLabel">更改词条链接</span>
+                            <input v-model="wikiNewUrl" placeholder="新链接路径"/>
+                            <button :disabled="adminActing" @click="changeWikiUrl">保存链接</button>
+                        </div>
+                    </template>
+                </div>
+
+                <div v-if="materialRes" class="adminOpsPanel">
+                    <h3>素材管理操作</h3>
+                    <div v-if="materialRes.Deleted" class="issueEmpty">该素材已删除，不能执行管理操作</div>
+                    <div v-else class="adminOpsRow">
+                        <span class="adminOpsLabel">隐藏状态</span>
+                        <span class="adminOpsStatus">当前：{{ materialRes.Status }}</span>
+                        <button :disabled="adminActing" @click="toggleMaterialHidden">{{ materialRes.Hidden ? '取消隐藏素材' : '隐藏素材' }}</button>
+                        <button class="dangerBtn" :disabled="adminActing" @click="removeMaterial">删除素材</button>
+                    </div>
+                </div>
+
+                <div v-if="fileRes" class="adminOpsPanel">
+                    <h3>文件管理操作</h3>
+                    <div v-if="fileRes.Deleted" class="issueEmpty">该文件已删除，不能执行管理操作</div>
+                    <div v-else class="adminOpsRow">
+                        <span class="adminOpsLabel">隐藏状态</span>
+                        <span class="adminOpsStatus">当前：{{ fileRes.Status }}</span>
+                        <button :disabled="adminActing" @click="toggleFileHidden">{{ fileRes.Hidden ? '取消隐藏文件' : '隐藏文件' }}</button>
+                        <button class="dangerBtn" :disabled="adminActing" @click="removeFile">删除文件</button>
+                    </div>
+                </div>
+                </template>
             </div>
 
             <div v-if="isStationMaster" class="card chatLogCard">
@@ -1570,6 +1783,13 @@ h2{
     input{
         width: 160px;
         padding: 6px 8px;
+    }
+}
+.queryLinkRow{
+    input{
+        width: 100%;
+        max-width: 720px;
+        flex: 1;
     }
 }
 .chatLogUserRow{
