@@ -34,7 +34,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -1815,6 +1815,12 @@ export class Api{
                 if(resp.success){
                     const d = resp.data as any
                     return { Kind: d.Kind ?? d.kind, Id: d.Id ?? d.id } as AdminQueryLinkTarget
+                }
+            },
+            searchByName: async(keyword:string)=>{
+                const resp = await this.httpClient.request("/api/AdminQuery/SearchByName", "get", {keyword})
+                if(resp.success){
+                    return resp.data as AdminQuerySearchItem[]
                 }
             },
             resetUserPwd: async(id:number, pwd:string, verifyPwd:string)=>{

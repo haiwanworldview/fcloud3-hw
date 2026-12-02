@@ -282,6 +282,19 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         /// <summary>
+        /// 名称模糊搜索：返回候选对象（类型 + ID + 名称），前端再按 ID 查询详情
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        public IActionResult SearchByName(string? keyword)
+        {
+            var res = _adminQueryService.SearchByName(keyword, out string? errmsg);
+            if (res.Count == 0)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(res);
+        }
+
+        /// <summary>
         /// 站长只读查看两个用户之间的全部私聊记录。date 为空表示不限日期。
         /// </summary>
         [Authorize]

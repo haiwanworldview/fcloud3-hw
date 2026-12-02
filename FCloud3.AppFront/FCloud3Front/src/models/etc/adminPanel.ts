@@ -14,6 +14,14 @@ export interface AdminQueryLinkTarget{
     Id:number
 }
 
+export interface AdminQuerySearchItem{
+    /** user / group / wiki / material / file */
+    Kind:string
+    Id:number
+    Name:string
+    Extra:string
+}
+
 export interface AdminUserDetail{
     Id:number
     Name:string

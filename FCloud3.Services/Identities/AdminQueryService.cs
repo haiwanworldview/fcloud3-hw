@@ -169,6 +169,102 @@ namespace FCloud3.Services.Identities
         private const string Unrecognized = "无法从该链接识别出对象，支持词条、用户、用户组、素材、文件的站内链接";
 
         /// <summary>
+        /// 按名称模糊搜索用户 / 用户组 / 词条 / 素材 / 文件，供管理端先选对象再查详情
+        /// </summary>
+        public List<SearchItem> SearchByName(string? keyword, out string? errmsg)
+        {
+            errmsg = null;
+            var kw = keyword?.Trim() ?? "";
+            if (kw.Length == 0)
+            {
+                errmsg = "请输入名称关键字";
+                return [];
+            }
+            const int perKind = 10;
+            var res = new List<SearchItem>();
+
+            foreach (var u in userRepo.All
+                .Where(x => x.Name != null && x.Name.Contains(kw))
+                .OrderBy(x => x.Name)
+                .Take(perKind))
+            {
+                res.Add(new SearchItem()
+                {
+                    Kind = "user",
+                    Id = u.Id,
+                    Name = u.Name ?? "",
+                    Extra = u.Deleted ? "已注销" : ""
+                });
+            }
+            foreach (var g in userGroupRepo.All
+                .Where(x => x.Name != null && x.Name.Contains(kw))
+                .OrderBy(x => x.Name)
+                .Take(perKind))
+            {
+                res.Add(new SearchItem()
+                {
+                    Kind = "group",
+                    Id = g.Id,
+                    Name = g.Name ?? "",
+                    Extra = g.Deleted ? "已解散" : ""
+                });
+            }
+            foreach (var w in wikiItemRepo.All
+                .Where(x => (x.Title != null && x.Title.Contains(kw))
+                    || (x.UrlPathName != null && x.UrlPathName.Contains(kw)))
+                .OrderBy(x => x.Title)
+                .Take(perKind))
+            {
+                res.Add(new SearchItem()
+                {
+                    Kind = "wiki",
+                    Id = w.Id,
+                    Name = w.Title ?? "",
+                    Extra = string.IsNullOrWhiteSpace(w.UrlPathName) ? "" : $"/w/{w.UrlPathName}"
+                });
+            }
+            foreach (var m in materialRepo.All
+                .Where(x => x.Name != null && x.Name.Contains(kw))
+                .OrderBy(x => x.Name)
+                .Take(perKind))
+            {
+                res.Add(new SearchItem()
+                {
+                    Kind = "material",
+                    Id = m.Id,
+                    Name = m.Name ?? "",
+                    Extra = m.Deleted ? "已删除" : ""
+                });
+            }
+            foreach (var f in fileItemRepo.All
+                .Where(x => x.DisplayName != null && x.DisplayName.Contains(kw))
+                .OrderBy(x => x.DisplayName)
+                .Take(perKind))
+            {
+                res.Add(new SearchItem()
+                {
+                    Kind = "file",
+                    Id = f.Id,
+                    Name = f.DisplayName ?? "",
+                    Extra = f.Deleted ? "已删除" : ""
+                });
+            }
+            if (res.Count == 0)
+                errmsg = $"没有找到名称包含“{kw}”的用户、用户组、词条、素材或文件";
+            return res;
+        }
+
+        public class SearchItem
+        {
+            /// <summary>user / group / wiki / material / file</summary>
+            public string Kind { get; set; } = "";
+            public int Id { get; set; }
+            public string Name { get; set; } = "";
+            /// <summary>补充信息，如词条路径、已删除标记</summary>
+            public string Extra { get; set; } = "";
+        }
+
+        /// <summary>
         /// 去掉协议、域名、#号（前端为 hash 路由）与查询串，只留下站内路径
         /// </summary>
         private static string NormalizeLinkPath(string link)
