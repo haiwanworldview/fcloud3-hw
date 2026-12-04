@@ -11,6 +11,12 @@ namespace FCloud3.Entities.Identities
     [Index(nameof(OwnerUserId))]
     public class UserGroup : IDbModel
     {
+        /// <summary>
+        /// 本站默认用户组「海岏团队」的固定 id，全体会员及以上自动加入
+        /// </summary>
+        public const int DefaultGroupId = 0;
+        public const string DefaultGroupName = "海岏团队";
+
         public int Id { get; set; }
         [MaxLength(10)]
         public string? Name { get; set; }

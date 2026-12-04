@@ -1,4 +1,4 @@
-using FCloud3.Entities.Files;
+﻿using FCloud3.Entities.Files;
 using FCloud3.Entities.Identities;
 using FCloud3.Repos.Files;
 using FCloud3.Repos.Identities;
@@ -18,6 +18,7 @@ namespace FCloud3.Services.Identities
         private readonly IStorage _storage;
         private readonly int _userId;
         private readonly NotificationService _notificationService;
+        private readonly DefaultUserGroupService _defaultGroup;
 
         public UserGroupService(
             IOperatingUserIdProvider userIdProvider,
@@ -26,7 +27,8 @@ namespace FCloud3.Services.Identities
             UserRepo userRepo,
             MaterialRepo materialRepo,
             IStorage storage,
-            NotificationService notificationService) 
+            NotificationService notificationService,
+            DefaultUserGroupService defaultGroup) 
         {
             _userGroupRepo = userGroupRepo;
             _userToGroupRepo = userToGroupRepo;
@@ -35,9 +37,15 @@ namespace FCloud3.Services.Identities
             _storage = storage;
             _userId = userIdProvider.Get();
             _notificationService = notificationService;
+            _defaultGroup = defaultGroup;
         }
         public bool Create(string name, out string? errmsg)
         {
+            if (name?.Trim() == UserGroup.DefaultGroupName)
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”是本站默认用户组，不能重复创建";
+                return false;
+            }
             var g = new UserGroup()
             {
                 Name = name,
@@ -58,6 +66,8 @@ namespace FCloud3.Services.Identities
         }
         public UserGroupListResult? GetList(string? searchGroupName, out string? errmsg)
         {
+            //默认组成员由等级决定，先按当前用户的实际等级校正，避免升级/降级后显示不一致
+            _defaultGroup.SyncUser(_userId);
             var list = (from g in _userGroupRepo.Existing
                     from r in _userToGroupRepo.Existing
                     where g.Name != null && g.Name.Contains(searchGroupName??"")
@@ -90,6 +100,33 @@ namespace FCloud3.Services.Identities
             invitingMe.Sort((x, y) => y.MemberCount - x.MemberCount);
             meIn.Sort((x, y) => y.MemberCount - x.MemberCount);
             others.Sort((x, y) => y.MemberCount - x.MemberCount);
+            //默认用户组固定展示在最前（会员在上方“我所在的用户组”，其余用户在本站其他用户组）
+            int defaultId = UserGroup.DefaultGroupId;
+            bool searchHitsDefault = string.IsNullOrEmpty(searchGroupName)
+                || UserGroup.DefaultGroupName.Contains(searchGroupName);
+            if (searchHitsDefault)
+            {
+                var defaultItem = meIn.Concat(others).FirstOrDefault(x => x.Id == defaultId);
+                if (defaultItem is null)
+                {
+                    defaultItem = new UserGroupListResult.UserGroupListResultItem()
+                    {
+                        Id = defaultId,
+                        Name = UserGroup.DefaultGroupName,
+                        Avatar = null,
+                        MemberCount = _userToGroupRepo.Existing
+                            .Count(x => x.GroupId == defaultId && x.Type == UserToGroupType.Member)
+                    };
+                }
+                defaultItem.Name = UserGroup.DefaultGroupName;
+                invitingMe.RemoveAll(x => x.Id == defaultId);
+                meIn.RemoveAll(x => x.Id == defaultId);
+                others.RemoveAll(x => x.Id == defaultId);
+                if (_defaultGroup.IsDefaultGroupMember(_userId))
+                    meIn.Insert(0, defaultItem);
+                else
+                    others.Insert(0, defaultItem);
+            }
             UserGroupListResult result = new()
             {
                 InvitingMe = invitingMe,
@@ -101,6 +138,7 @@ namespace FCloud3.Services.Identities
         }
         public UserGroupDetailResult? GetDetail(int id, out string? errmsg)
         {
+            _defaultGroup.SyncUser(_userId);
             var group = _userGroupRepo.GetById(id);
             if (group is null) 
             {
@@ -147,8 +185,10 @@ namespace FCloud3.Services.Identities
                 Avatar = AvatarUrl(group.AvatarMaterialId),
                 Owner = owner?.Name,
                 OwnerId = group.OwnerUserId,
-                CanEdit = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
-                CanInvite = group.OwnerUserId == _userId, //TODO：其他获得权限的方式
+                IsDefaultGroup = _userGroupRepo.IsDefaultGroup(id),
+                //默认用户组由等级自动维护，不开放改名、邀请、转让、移出、解散等管理操作
+                CanEdit = !_userGroupRepo.IsDefaultGroup(id) && group.OwnerUserId == _userId,
+                CanInvite = !_userGroupRepo.IsDefaultGroup(id) && group.OwnerUserId == _userId,
                 JoinPending = _notificationService.HasPendingGroupJoin(id, _userId),
                 IsMember = formalMembers.Any(x => x.Id == _userId),
                 MeShowItsLabel = meShowItsLabel,
@@ -188,6 +228,16 @@ namespace FCloud3.Services.Identities
         }
         public bool EditInfo(int id,string? name,out string? errmsg)
         {
+            if (_userGroupRepo.IsDefaultGroup(id))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”是本站默认用户组，名称和资料不能修改";
+                return false;
+            }
+            if (name?.Trim() == UserGroup.DefaultGroupName)
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”是本站默认用户组的名称，其他用户组不能使用";
+                return false;
+            }
             var g = _userGroupRepo.GetById(id);
             if(g is null)
             {
@@ -203,6 +253,11 @@ namespace FCloud3.Services.Identities
         }
         public bool AddUserToGroup(int userId, int groupId, bool needAudit, out string? errmsg)
         {
+            if (_userGroupRepo.IsDefaultGroup(groupId))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”的成员由用户等级自动维护，无需邀请或手动加入";
+                return false;
+            }
             var s = _userToGroupRepo.AddUserToGroup(userId, groupId, needAudit, out errmsg);
             if (s && needAudit)
             {
@@ -219,6 +274,11 @@ namespace FCloud3.Services.Identities
         }
         public bool RemoveUserFromGroup(int userId, int groupId, out string? errmsg)
         {
+            if (_userGroupRepo.IsDefaultGroup(groupId))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”的成员由用户等级自动维护，不能移出成员";
+                return false;
+            }
             var owner = _userGroupRepo.GetOwnerIdById(groupId);
             if (owner == userId)
             {
@@ -230,6 +290,11 @@ namespace FCloud3.Services.Identities
         public bool TransferOwner(int groupId, int newOwnerId, out string? errmsg)
         {
             errmsg = null;
+            if (_userGroupRepo.IsDefaultGroup(groupId))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”的组长固定为站长，不能转让组长";
+                return false;
+            }
             var g = _userGroupRepo.GetById(groupId);
             if (g is null)
             {
@@ -265,6 +330,11 @@ namespace FCloud3.Services.Identities
         }
         public bool Leave(int groupId, out string? errmsg)
         {
+            if (_userGroupRepo.IsDefaultGroup(groupId))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”是本站默认用户组，会员及以上的成员会自动加入，不能主动退出";
+                return false;
+            }
             var owner = _userGroupRepo.GetOwnerIdById(groupId);
             if(owner == _userId)
             {
@@ -275,6 +345,11 @@ namespace FCloud3.Services.Identities
         }
         public bool Dissolve(int id,out string? errmsg)
         {
+            if (_userGroupRepo.IsDefaultGroup(id))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”是本站默认用户组，不能被解散";
+                return false;
+            }
             var g = _userGroupRepo.GetById(id);
             if (g is null)
             {
@@ -303,6 +378,7 @@ namespace FCloud3.Services.Identities
         public class UserGroupDetailResult
         {
             public int Id { get; set; }
+            public bool IsDefaultGroup { get; set; }
             public string? Name { get; set; }
             public string? Avatar { get; set; }
             public string? Owner { get; set; }

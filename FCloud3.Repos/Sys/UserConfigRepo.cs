@@ -1,4 +1,4 @@
-using FCloud3.DbContexts;
+﻿using FCloud3.DbContexts;
 using FCloud3.Entities.Sys;
 using FCloud3.Repos.Etc;
 using System.Text.Json;
@@ -56,7 +56,8 @@ namespace FCloud3.Repos.Sys
 
         public bool TogglePin(UserConfigType type, int targetId, bool pinned)
         {
-            if (targetId <= 0 || _userIdProvider.Get() <= 0)
+            //默认用户组 id 为 0，因此这里不能用 <=0 判无效
+            if (targetId < 0 || _userIdProvider.Get() <= 0)
                 return false;
             var ids = GetIntList(type);
             bool changed;

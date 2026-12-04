@@ -175,7 +175,9 @@ namespace FCloud3.Services.Messages
                 .Distinct().ToList();
             var users = userRepo.All.Where(x => userIds.Contains(x.Id))
                 .Select(x => new { x.Id, x.Name, x.Deleted, x.Type }).ToList();
-            var groupIds = reports.Where(x => x.GroupId > 0).Select(x => x.GroupId).Distinct().ToList();
+            //默认用户组 id 为 0，不能再用 >0 判断是否为群发举报，改按举报类型区分
+            var groupIds = reports.Where(x => x.MessageKind == ChatReportMessageKind.Group)
+                .Select(x => x.GroupId).Distinct().ToList();
             var groupNames = userGroupRepo.Existing.Where(x => groupIds.Contains(x.Id))
                 .Select(x => new { x.Id, x.Name }).ToList();
             var restrictionCounts = restrictionRepo.Existing

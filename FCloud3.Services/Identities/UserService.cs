@@ -25,7 +25,8 @@ namespace FCloud3.Services.Identities
         EmailSenderService emailSenderService,
         EmailBindCodeService emailBindCodeService,
         PasswordResetCodeService passwordResetCodeService,
-        HighRiskEmailCodeService highRiskEmailCodeService)
+        HighRiskEmailCodeService highRiskEmailCodeService,
+        DefaultUserGroupService defaultUserGroupService)
     {
         private readonly UserRepo _repo = repo;
         private readonly MaterialRepo _materialRepo = materialRepo;
@@ -39,6 +40,7 @@ namespace FCloud3.Services.Identities
         private readonly EmailBindCodeService _emailBindCodeService = emailBindCodeService;
         private readonly PasswordResetCodeService _passwordResetCodeService = passwordResetCodeService;
         private readonly HighRiskEmailCodeService _highRiskEmailCodeService = highRiskEmailCodeService;
+        private readonly DefaultUserGroupService _defaultUserGroupService = defaultUserGroupService;
 
         public const string StationMasterUserName = "admin";
         public static bool IsStationMasterName(string? name)
@@ -329,6 +331,8 @@ namespace FCloud3.Services.Identities
                     _opRecordRepo.Record(OpRecordOpType.Create, OpRecordTargetType.InviteCodeUse, 0, id,
                         $"使用邀请码 {usedInvite.Code} 注册，等级自动转为会员");
                 }
+                //会员注册后自动进入默认用户组
+                _defaultUserGroupService.SyncUser(id);
                 return true;
             }
             return false;
@@ -768,6 +772,8 @@ namespace FCloud3.Services.Identities
                 //TODO:用户的上次活跃时间与模型更新时间是两码事，必须做区分
                 if (record is not null)
                     _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, id, 0, record);
+                //等级变化会牵动默认用户组的进出：达标自动加入，低于会员自动退出
+                _defaultUserGroupService.SyncUser(id);
                 return true;
             }
             return false;

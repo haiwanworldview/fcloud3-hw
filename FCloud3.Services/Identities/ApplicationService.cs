@@ -1,4 +1,4 @@
-using FCloud3.Entities.Identities;
+﻿using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
@@ -13,7 +13,8 @@ namespace FCloud3.Services.Identities
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
         NotificationRepo notificationRepo,
-        IOperatingUserIdProvider operatingUserIdProvider)
+        IOperatingUserIdProvider operatingUserIdProvider,
+        DefaultUserGroupService defaultUserGroupService)
     {
         private readonly int _userId = operatingUserIdProvider.Get();
 
@@ -47,6 +48,11 @@ namespace FCloud3.Services.Identities
             if (_userId <= 0)
             {
                 errmsg = "请先登录";
+                return false;
+            }
+            if (userGroupRepo.IsDefaultGroup(groupId))
+            {
+                errmsg = $"“{UserGroup.DefaultGroupName}”是本站默认用户组，会员及以上会自动加入，无需申请";
                 return false;
             }
             var group = userGroupRepo.GetById(groupId);
@@ -230,6 +236,8 @@ namespace FCloud3.Services.Identities
                 user.Type = UserType.Member;
                 if (!userRepo.TryUpdate(user, out errmsg))
                     return false;
+                //升级为会员后自动进入默认用户组
+                defaultUserGroupService.SyncUser(applicant);
             }
             var ids = notificationRepo.All
                 .Where(x => !x.Deleted && x.Type == NotifType.MemberApply && x.Param2 == applicant)

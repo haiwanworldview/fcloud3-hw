@@ -2,6 +2,7 @@
 using FCloud3.Entities.Identities;
 using FCloud3.Entities.Sys;
 using FCloud3.Repos.Etc;
+using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 
 namespace FCloud3.Repos.Identities
@@ -9,9 +10,43 @@ namespace FCloud3.Repos.Identities
     public class UserGroupRepo : RepoBaseCache<UserGroup, UserGroupCacheModel>
     {
         private const string userGroupNamePattern = @"^[\u4E00-\u9FA5A-Za-z0-9]{1,}$";
+        private readonly FCloudContext _context;
         public UserGroupRepo(FCloudContext context, ICommitingUserIdProvider userIdProvider)
             : base(context, userIdProvider)
         {
+            _context = context;
+        }
+
+        public bool IsDefaultGroup(int id)
+            => id == UserGroup.DefaultGroupId;
+        public bool DefaultGroupExists()
+            => All.Any(x => x.Id == UserGroup.DefaultGroupId);
+        /// <summary>
+        /// 插入固定 id 为 0 的默认用户组。EF 会把 0 当成"未赋值"交给数据库自增，
+        /// 因此这里必须绕过 EF，直接用 SQL 写入。
+        /// </summary>
+        public void CreateDefaultGroup(int ownerUserId)
+        {
+            if (DefaultGroupExists())
+                return;
+            DateTime now = DateTime.Now;
+            _context.Database.ExecuteSqlInterpolated($@"
+INSERT INTO UserGroups (Id, Name, OwnerUserId, AvatarMaterialId, CreatorUserId, Created, Updated, Deleted)
+VALUES ({UserGroup.DefaultGroupId}, {UserGroup.DefaultGroupName}, {ownerUserId}, 0, 0, {now}, {now}, {false})");
+        }
+        /// <summary>
+        /// 默认用户组的组长固定为站长 admin，部署变化后也要校正
+        /// </summary>
+        public bool EnsureDefaultGroupOwner(int ownerUserId)
+        {
+            if (ownerUserId <= 0)
+                return false;
+            var g = GetById(UserGroup.DefaultGroupId);
+            if (g is null || g.OwnerUserId == ownerUserId)
+                return false;
+            g.OwnerUserId = ownerUserId;
+            base.Update(g);
+            return true;
         }
 
         public IQueryable<UserGroup> QuickSearch(string str)

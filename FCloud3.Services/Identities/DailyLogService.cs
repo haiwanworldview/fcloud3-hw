@@ -1,4 +1,4 @@
-using FCloud3.Entities.Identities;
+﻿using FCloud3.Entities.Identities;
 using FCloud3.Entities.Messages;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
@@ -292,7 +292,7 @@ namespace FCloud3.Services.Identities
                 .ToList();
             foreach (var r in chatReports)
             {
-                string reportTarget = r.GroupId > 0
+                string reportTarget = r.MessageKind == ChatReportMessageKind.Group
                     ? $"群组：{GroupName(r.GroupId)} → {UserName(r.TargetUserId)}（用户ID:{r.TargetUserId}）"
                     : $"私聊：{UserName(r.TargetUserId)}（用户ID:{r.TargetUserId}）";
                 string reason = (r.Reason ?? "").Replace("\r", " ").Replace("\n", " ").Trim();

@@ -1,4 +1,4 @@
-export interface UserGroup{
+﻿export interface UserGroup{
     Id:number,
     Name:string,
     AvatarMaterialId?:number,
@@ -19,6 +19,7 @@ export interface UserGroupListResultItem{
 
 export interface UserGroupDetailResult{
     Id:number,
+    IsDefaultGroup:boolean,
     Name:string,
     Avatar?:string,
     Owner?:string,

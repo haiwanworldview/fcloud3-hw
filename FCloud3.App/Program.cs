@@ -1,10 +1,11 @@
-using FCloud3.Repos;
+﻿using FCloud3.Repos;
 using FCloud3.DbContexts;
 using Microsoft.EntityFrameworkCore;
 using FCloud3.Repos.Identities;
 using FCloud3.App.Services;
 using FCloud3.App.Services.Logging;
 using FCloud3.Services;
+using FCloud3.Services.Identities;
 using Serilog;
 using FCloud3.App.Services.Authentication;
 using FCloud3.App.Services.Utils;
@@ -71,6 +72,22 @@ try
         catch (Exception ex)
         {
             Log.Warning(ex, "校正唯一站长失败（数据库可能尚未初始化）");
+        }
+    }
+
+    // 维护默认用户组「海岏团队」：会员及以上自动加入，低于会员自动退出，组长固定为站长
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            var changed = scope.ServiceProvider
+                .GetRequiredService<DefaultUserGroupService>().EnsureAndSyncAll();
+            if (changed > 0)
+                Log.Information("已校正默认用户组成员，变更 {Count} 条", changed);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "校正默认用户组成员失败（数据库可能尚未初始化）");
         }
     }
 

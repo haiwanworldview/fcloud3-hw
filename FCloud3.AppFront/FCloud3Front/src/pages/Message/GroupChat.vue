@@ -46,9 +46,10 @@ interface SelectedQuote {
 type QuoteSearchType = 'file' | 'material' | 'wiki';
 const quoteSearchTypes: QuoteSearchType[] = ['file', 'material', 'wiki'];
 
+//默认用户组的 id 是 0，所以「未选择用户组」改用 -1 表示
 const groupId = computed(() => {
     const parsed = Number.parseInt(String(props.groupId ?? ''), 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : -1;
 });
 const loggedIn = computed(() => idenStore.iden.Id > 0);
 const isMember = computed(() => idenStore.iden.Type >= UserType.Member);
@@ -122,10 +123,10 @@ const moderationStatus = ref<ChatModerationStatus>({
 const isMuted = computed(() => moderationStatus.value.Muted);
 const muteUntilText = computed(() =>
     moderationStatus.value.MuteUntil || '稍后');
-const isThread = computed(() => groupId.value > 0);
+const isThread = computed(() => groupId.value >= 0);
 const canSend = computed(() =>
     !sending.value && !uploading.value && !isMuted.value && isMember.value
-    && groupId.value > 0 && draft.value.length <= 512
+    && groupId.value >= 0 && draft.value.length <= 512
     && (draft.value.trim().length > 0 || selectedQuote.value !== null));
 
 const forwardOpen = ref(false);
@@ -348,7 +349,7 @@ function scrollToFirstUnread() {
 }
 
 async function markGroupRead() {
-    if (groupId.value <= 0)
+    if (groupId.value < 0)
         return;
     await api.messages.groupChat.markRead(groupId.value);
 }
@@ -393,7 +394,7 @@ function resetQuoteState() {
 }
 
 async function loadGroup(initial = true) {
-    if (!isMember.value || groupId.value <= 0)
+    if (!isMember.value || groupId.value < 0)
         return;
     if (initial) {
         history.value = undefined;
@@ -433,7 +434,7 @@ async function loadGroup(initial = true) {
 }
 
 async function refreshNew() {
-    if (!isMember.value || groupId.value <= 0 || !historyLoaded.value || loadingNew.value)
+    if (!isMember.value || groupId.value < 0 || !historyLoaded.value || loadingNew.value)
         return;
     const targetGroupId = groupId.value;
     const lastId = messages.value.length > 0
@@ -568,7 +569,7 @@ async function sendAttachment(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || groupId.value <= 0)
+    if (!file || groupId.value < 0)
         return;
     errorText.value = '';
     const quote = selectedQuote.value;
@@ -802,7 +803,7 @@ async function refreshView() {
 function syncVisibleGroupChat() {
     if (document.hidden || !isMember.value)
         return;
-    if (groupId.value > 0) {
+    if (groupId.value >= 0) {
         if (historyLoaded.value)
             void refreshNew();
     } else {
@@ -837,11 +838,11 @@ onMounted(() => {
         void loadModerationStatus();
     }, 500);
     pollTimer = window.setInterval(() => {
-        if (!document.hidden && groupId.value > 0 && historyLoaded.value)
+        if (!document.hidden && groupId.value >= 0 && historyLoaded.value)
             refreshNew();
     }, 500);
     listTimer = window.setInterval(() => {
-        if (!document.hidden && groupId.value <= 0) {
+        if (!document.hidden && groupId.value < 0) {
             loadGroups();
             loadModerationStatus();
         }

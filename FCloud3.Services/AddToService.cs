@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using FCloud3.Services.Identities;
 using FCloud3.Services.Wiki;
@@ -35,6 +35,7 @@ namespace FCloud3.Services
             services.AddSingleton<PasswordResetCodeService>();
             services.AddSingleton<HighRiskEmailCodeService>();
             services.AddScoped<UserGroupService>();
+            services.AddScoped<DefaultUserGroupService>();
             services.AddScoped<ApplicationService>();
             services.AddScoped<AdminQueryService>();
             services.AddScoped<DailyLogService>();

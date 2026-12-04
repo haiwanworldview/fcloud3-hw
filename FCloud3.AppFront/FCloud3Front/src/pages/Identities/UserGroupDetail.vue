@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { inject, onMounted, ref, useTemplateRef, watch } from 'vue';
+﻿<script setup lang="ts">
+import { computed, inject, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { Api } from '@/utils/com/api';
 import { UserGroup, UserGroupDetailResult } from '@/models/identities/userGroup';
 import Loading from '@/components/Loading.vue';
@@ -16,6 +16,8 @@ const props = defineProps<{
 const {jumpToUserCenter} = useIdentityRoutesJump();
 const { jumpToAiInstanceList } = useAiRoutesJump();
 
+//默认用户组 id 为 0；这里用 -1 表示「还没有选中任何用户组」
+const isDefaultGroup = computed(() => props.id === 0);
 const data = ref<UserGroupDetailResult>();
 const meShowItsLabel = ref(false);
 const info = ref<UserGroup>();
@@ -23,7 +25,7 @@ const groupAvatarInput = useTemplateRef('groupAvatarInput');
 const groupAvatarFile = ref<File | null>(null);
 const uploadingGroupAvatar = ref(false);
 async function loadData(){
-    if(props.id==0){return;}
+    if(props.id<0){return;}
     var timer = setTimeout(()=>{
         data.value = undefined;
     },500);
@@ -160,7 +162,7 @@ watch(props,async ()=>{
 </script>
 
 <template>
-    <div v-if="props.id!==0" class="userGroupDetail">
+    <div v-if="props.id>=0" class="userGroupDetail">
         <div v-if="data" class="items">
             <div class="info">
                 <div class="groupIdentity">
@@ -172,13 +174,16 @@ watch(props,async ()=>{
                         <div class="name">{{ data.Name }}</div>
                         <div>组长: <RouterLink :to="`/u/${data.Owner}`">{{ data.Owner }}</RouterLink></div>
                         <div>人数: {{ data.FormalMembers.length }}</div>
-                        <div v-if="data.CanEdit" class="groupAvatarEdit">
+                        <div v-if="data.CanEdit && !isDefaultGroup" class="groupAvatarEdit">
                             <input ref="groupAvatarInput" type="file" accept="image/*" @change="onGroupAvatarChange"/>
                             <button :disabled="!groupAvatarFile || uploadingGroupAvatar" @click="uploadGroupAvatar">
                                 {{ uploadingGroupAvatar ? '上传中…' : '更换组头像' }}
                             </button>
                         </div>
                     </div>
+                </div>
+                <div v-if="isDefaultGroup" class="defaultGroupTip">
+                    本站默认用户组：会员及以上的成员自动加入，等级低于会员自动退出；组长固定为站长，不能转让、移出成员、退出或解散。
                 </div>
                 <RouterLink v-if="data.IsMember" class="groupChatBtn" :to="`/GroupChat/${data.Id}`">进入组内群发</RouterLink>
                 <div v-if="data.IsMember" class="showLabel">
@@ -229,9 +234,12 @@ watch(props,async ()=>{
                     <td colspan="2"><button class="minor" @click="jumpToAiInstanceList(props.id)">AI 实例配置</button></td>
                 </tr>
             </tbody></table>
-            <LongPress v-if="data.CanEdit" :reached="dissolveGroup" class="cancel">长按解散本组（需验证密码）</LongPress>
-            <LongPress v-if="data.IsMember" :reached="leaveGroup" class="cancel">长按退出本组</LongPress>
-            <div v-else class="joinHint">
+            <LongPress v-if="data.CanEdit && !isDefaultGroup" :reached="dissolveGroup" class="cancel">长按解散本组（需验证密码）</LongPress>
+            <LongPress v-if="data.IsMember && !isDefaultGroup" :reached="leaveGroup" class="cancel">长按退出本组</LongPress>
+            <div v-else-if="!data.IsMember && isDefaultGroup" class="joinHint">
+                <div class="joinTip">升级为会员后会自动加入本组，无需申请</div>
+            </div>
+            <div v-else-if="!data.IsMember" class="joinHint">
                 <div v-if="data.JoinPending" class="joinPending">已提交入组申请，请等待组长处理</div>
                 <template v-else>
                     <button class="joinBtn" @click="requestJoin">申请加入本组</button>
@@ -294,6 +302,12 @@ watch(props,async ()=>{
 .groupAvatarEdit button{
     padding: 4px 10px;
     font-size: 12px;
+}
+.defaultGroupTip{
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #64748b;
 }
 .groupChatBtn{
     display: inline-block;

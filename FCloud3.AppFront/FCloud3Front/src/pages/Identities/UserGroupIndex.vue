@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { inject, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import { Api } from '@/utils/com/api';
 import { UserGroupListResult } from '@/models/identities/userGroup';
@@ -72,7 +72,9 @@ onMounted(async()=>{
     window.addEventListener('resize',getWidth);
     api = inject('api') as Api;
     await loadData();
-    lookingDetail.value = parseInt(props.id||"")||undefined
+    //默认用户组 id 为 0，这里不能用 || 把 0 吞掉，-1 及非法值才视为“未选择”
+    const parsedId = Number.parseInt(props.id ?? "", 10);
+    lookingDetail.value = Number.isNaN(parsedId) ? undefined : parsedId
     if(lookingDetail.value !== undefined){
         sidebar.value?.extend();
     }
@@ -159,11 +161,11 @@ onUnmounted(()=>{
             <Loading v-else></Loading>
         </div>
         <div v-if="wide()" class="detail">
-            <UserGroupDetail ref="detail" :id="lookingDetail||0" @need-refresh="loadData" @dissolved="onDissolved">
+            <UserGroupDetail ref="detail" :id="lookingDetail ?? -1" @need-refresh="loadData" @dissolved="onDissolved">
             </UserGroupDetail>
         </div>
         <SideBar v-else ref="sidebar">
-            <UserGroupDetail :id="lookingDetail||0" @need-refresh="loadData" @dissolved="onDissolved"></UserGroupDetail>
+            <UserGroupDetail :id="lookingDetail ?? -1" @need-refresh="loadData" @dissolved="onDissolved"></UserGroupDetail>
         </SideBar>
     </div>
     <SideBar ref="createSideber">

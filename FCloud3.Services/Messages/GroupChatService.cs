@@ -9,6 +9,7 @@ using FCloud3.Repos.Messages;
 using FCloud3.Repos.Sys;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
+using FCloud3.Services.Identities;
 using System.Text.RegularExpressions;
 
 namespace FCloud3.Services.Messages
@@ -27,7 +28,8 @@ namespace FCloud3.Services.Messages
         NotificationRepo notificationRepo,
         NotificationService notificationService,
         ChatModerationService chatModerationService,
-        IOperatingUserIdProvider operatingUserIdProvider)
+        IOperatingUserIdProvider operatingUserIdProvider,
+        DefaultUserGroupService defaultUserGroupService)
     {
         public const int MaxContentLength = 512;
         public const int PageSize = 40;
@@ -60,6 +62,8 @@ namespace FCloud3.Services.Messages
             int currentUserId = operatingUserIdProvider.Get();
             if (currentUserId <= 0)
                 return [];
+            //默认用户组成员由等级决定，打开列表前先按当前等级校正，避免升/降级后不同步
+            defaultUserGroupService.SyncUser(currentUserId);
 
             var groupIds = userToGroupRepo.Existing
                 .Where(x => x.UserId == currentUserId && x.Type == UserToGroupType.Member)
@@ -124,7 +128,7 @@ namespace FCloud3.Services.Messages
         {
             errmsg = null;
             int currentUserId = operatingUserIdProvider.Get();
-            if (groupId <= 0 || userGroupRepo.GetById(groupId) is null)
+            if (groupId < 0 || userGroupRepo.GetById(groupId) is null)
             {
                 errmsg = "用户组不存在";
                 return false;
@@ -148,7 +152,7 @@ namespace FCloud3.Services.Messages
             result = null;
             errmsg = null;
             int currentUserId = operatingUserIdProvider.Get();
-            if (groupId <= 0)
+            if (groupId < 0)
             {
                 errmsg = "请选择用户组";
                 return false;
@@ -250,7 +254,7 @@ namespace FCloud3.Services.Messages
         {
             errmsg = null;
             int currentUserId = operatingUserIdProvider.Get();
-            if (groupId <= 0 || userGroupRepo.GetById(groupId) is null)
+            if (groupId < 0 || userGroupRepo.GetById(groupId) is null)
             {
                 errmsg = "用户组不存在";
                 return false;
@@ -455,7 +459,7 @@ namespace FCloud3.Services.Messages
         private UserGroup? ValidateGroupAndMember(int groupId, int currentUserId, out string? errmsg)
         {
             errmsg = null;
-            if (groupId <= 0)
+            if (groupId < 0)
             {
                 errmsg = "请选择用户组";
                 return null;
