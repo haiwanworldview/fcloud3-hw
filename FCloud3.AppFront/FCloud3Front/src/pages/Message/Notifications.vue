@@ -135,6 +135,13 @@ onUnmounted(()=>{
                 <span class="cmt">"{{ n.P2T }}"</span>
                 ”
             </div>
+            <div v-else-if="n.Type == NotifType.CommentMention">
+                <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
+                在词条“
+                <span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span><span class="idTag">（ID:{{ n.P1 }}）</span>
+                ”的评论中@了你
+                <span class="cmt">"{{ n.P2T }}"</span>
+            </div>
             <div v-else-if="n.Type == NotifType.WikiReport">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 举报了词条“<span class="wikiTitle" @click="markRead(n.Id, ()=>jumpToWiki(n.P1))">{{ n.P1T }}</span>”<span class="idTag">（ID:{{ n.P1 }}）</span>

@@ -5,6 +5,7 @@ using FCloud3.Entities.Identities;
 using FCloud3.Repos.Wiki;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Files;
+using System.Text.RegularExpressions;
 
 namespace FCloud3.Services.Messages
 {
@@ -29,9 +30,51 @@ namespace FCloud3.Services.Messages
                         notificationService.CommentWiki(comment.TargetObjId, createdId);
                     else
                         notificationService.CommentWikiReply(comment.TargetObjId, createdId, comment.ReplyingTo);
+                    var mentioned = FindMentions(comment.Content);
+                    if (mentioned.Count > 0)
+                        notificationService.CommentMention(comment.TargetObjId, createdId, mentioned);
                 }
             }
             return success;
+        }
+
+        /// <summary>
+        /// 评论内容中最多提醒的人数
+        /// </summary>
+        private const int maxMentions = 10;
+
+        /// <summary>
+        /// 从评论内容中解析被@的用户：@后紧跟合法的用户名字符，按用户名精确匹配现有用户
+        /// </summary>
+        private List<string> FindMentionNames(string? content)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrWhiteSpace(content))
+                return result;
+            var names = Regex.Matches(content, @"@([A-Za-z0-9_\u4E00-\u9FA5]+)")
+                .Select(x => x.Groups[1].Value)
+                .Distinct()
+                .ToList();
+            foreach (var name in names)
+            {
+                if (result.Count >= maxMentions)
+                    break;
+                if (userRepo.GetByName(name).Any())
+                    result.Add(name);
+            }
+            return result;
+        }
+
+        private List<int> FindMentions(string? content)
+        {
+            var result = new List<int>();
+            foreach (var name in FindMentionNames(content))
+            {
+                var uid = userRepo.GetByName(name).Select(x => x.Id).FirstOrDefault();
+                if (uid > 0 && !result.Contains(uid))
+                    result.Add(uid);
+            }
+            return result;
         }
 
         /// <summary>
@@ -171,7 +214,7 @@ namespace FCloud3.Services.Messages
             var relatedMaterials = users.Select(x => x.AvatarMaterialId).Distinct().ToList();
             var materials = materialRepo.CachedItemsByIds(relatedMaterials);
             var root = new CommentViewResult() { Id = 0 };
-            root.PopulateReplies(all, users, materials, userService.AvatarFullUrl, 0);
+            root.PopulateReplies(all, users, materials, userService.AvatarFullUrl, 0, FindMentionNames);
             root.Replies.Reverse();
             return root.Replies;
         }
@@ -194,13 +237,18 @@ namespace FCloud3.Services.Messages
             /// 缩进层级显示时为0，如果被扁平化了则会赋值为其父级Id
             /// </summary>
             public int Replying { get; set; }
+            /// <summary>
+            /// 该评论中真实@到的用户名，供前端精确高亮
+            /// </summary>
+            public List<string> MentionedNames { get; set; } = [];
             public List<CommentViewResult> Replies { get; set; } = [];
             public void PopulateReplies(
                 List<Comment> allc,
                 List<UserCacheModel> allu,
                 List<MaterialCacheModel> allm,
                 Func<string?, string> avtSrc,
-                int layer)
+                int layer,
+                Func<string?, List<string>>? mentionResolver = null)
             {
                 if (layer > allc.Count)
                     throw new Exception("评论加载异常");
@@ -220,10 +268,11 @@ namespace FCloud3.Services.Messages
                         UserId = x.CreatorUserId,
                         UserName = owner?.Name ?? "??",
                         UserAvtSrc = avt,
-                        Time = x.Created.ToString("yyyy-MM-dd HH:mm")
+                        Time = x.Created.ToString("yyyy-MM-dd HH:mm"),
+                        MentionedNames = mentionResolver?.Invoke(content) ?? []
                     };
                 });
-                Replies.ForEach(r => r.PopulateReplies(allc, allu, allm, avtSrc, layer));
+                Replies.ForEach(r => r.PopulateReplies(allc, allu, allm, avtSrc, layer, mentionResolver));
                 if (layer > maxCommentIndent)
                     Replies = GetChildrenFlatened(allc, true) ?? [];
             }

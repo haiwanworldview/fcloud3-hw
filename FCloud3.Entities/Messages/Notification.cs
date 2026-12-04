@@ -30,6 +30,7 @@ namespace FCloud3.Entities.Messages
         None = 0,
         CommentWiki = 10,
         CommentWikiReply = 11,
+        CommentMention = 12,
         UserGroupInvite = 20,
         GroupJoinRequest = 21,
         MemberApply = 22,

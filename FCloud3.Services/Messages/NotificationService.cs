@@ -32,6 +32,7 @@ namespace FCloud3.Services.Messages
         {
             var relatedCommentIds = models
                 .Where(x => x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply
+                    || x.Type == NotifType.CommentMention
                     || x.Type == NotifType.WikiReport || x.Type == NotifType.WikiReminder || x.Type == NotifType.CommentReport)
                 .Select(x => x.Param2).ToList();
             var relatedComments = commentRepo.GetRangeByIds(relatedCommentIds).ToList();
@@ -112,7 +113,8 @@ namespace FCloud3.Services.Messages
                     }
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName, wikiId, wikiTitle, reportId, reportBrief);
                 }
-                if(x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply)
+                if(x.Type == NotifType.CommentWiki || x.Type == NotifType.CommentWikiReply
+                    || x.Type == NotifType.CommentMention)
                 {
                     var wikiId = x.Param1;
                     var wikiTitle = wikiItemRepo.CachedItemById(x.Param1)?.Title ?? "";
@@ -378,6 +380,28 @@ namespace FCloud3.Services.Messages
                 Read = false
             };
             notificationRepo.Add(notif);
+        }
+        /// <summary>
+        /// 评论中被@：给每个被提及的用户发送通知，Param1=词条Id，Param2=评论Id
+        /// </summary>
+        public void CommentMention(int wikiId, int commentId, List<int> mentionedUserIds)
+        {
+            var sender = operatingUserIdProvider.Get();
+            foreach (var uid in mentionedUserIds.Distinct())
+            {
+                if (uid <= 0 || uid == sender)
+                    continue;
+                Notification notif = new()
+                {
+                    Sender = sender,
+                    Type = NotifType.CommentMention,
+                    Receiver = uid,
+                    Param1 = wikiId,
+                    Param2 = commentId,
+                    Read = false
+                };
+                notificationRepo.Add(notif);
+            }
         }
         /// <summary>
         /// 词条被举报：给所有管理员及超管发送通知

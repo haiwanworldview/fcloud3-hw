@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages/comment';
 import { injectApi, injectPop } from '@/provides';
@@ -6,6 +6,7 @@ import { rateColor, rateText } from './rateTextColor';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import CommentItem from './CommentItem.vue';
+import MentionInput from './MentionInput.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useWikiParsingRoutesJump } from '@/pages/WikiParsing/routes/routesJump';
 
@@ -44,13 +45,6 @@ async function send() {
     await load();
 }
 
-async function inputKeyDown(e:KeyboardEvent){
-    console.log(e.key)
-    if(e.key=="Enter"){
-        await send();
-    }
-}
-
 const route = useRoute()
 const router = useRouter()
 const { jumpToLoginRoute } = useIdentityRoutesJump();
@@ -85,7 +79,7 @@ onMounted(async ()=>{
             </div>
         </div>
         <div class="write">
-            <input v-model="writing" placeholder="评论该词条(256字以内)" @keydown="inputKeyDown">
+            <MentionInput v-model="writing" placeholder="评论该词条(256字以内，可输入@提醒成员)" @enter="send"></MentionInput>
             <button class="ok" @click="send">发送</button>
         </div>
     </div>

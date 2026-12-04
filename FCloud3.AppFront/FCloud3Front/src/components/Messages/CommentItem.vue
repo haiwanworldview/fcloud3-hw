@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref } from 'vue';
 import { CommentViewResult, Comment, CommentTargetType } from '@/models/messages/comment';
 import { injectApi, injectPop } from '@/provides';
@@ -10,6 +10,7 @@ import { storeToRefs } from 'pinia';
 import { UserType } from '@/models/identities/user';
 import LongPress from '@/components/LongPress.vue';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
+import MentionInput from './MentionInput.vue';
 import { useTemplateRef } from 'vue';
 
 const props = defineProps<{
@@ -117,10 +118,33 @@ async function submitReport(){
     }
 }
 
-async function inputKeyDown(e:KeyboardEvent){
-    if(e.key=="Enter"){
-        await send();
+interface MentionPart {
+    text: string
+    mention: boolean
+}
+//把评论正文中真实@到的用户渲染成高亮片段
+function contentParts(content?:string|null, names?:string[]):MentionPart[]{
+    const text = content ?? "";
+    if(!text)
+        return [];
+    const valid = (names ?? []).filter(x => x && x.trim().length > 0)
+        .sort((a, b) => b.length - a.length);
+    if(valid.length === 0)
+        return [{ text, mention: false }];
+    const escapeRegExp = (v:string)=>v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`@(${valid.map(escapeRegExp).join('|')})(?![A-Za-z0-9_\\u4E00-\\u9FA5])`, 'g');
+    const parts:MentionPart[] = [];
+    let lastIndex = 0;
+    let match:RegExpExecArray|null;
+    while((match = pattern.exec(text)) !== null){
+        if(match.index > lastIndex)
+            parts.push({ text: text.slice(lastIndex, match.index), mention: false });
+        parts.push({ text: match[0], mention: true });
+        lastIndex = pattern.lastIndex;
     }
+    if(lastIndex < text.length)
+        parts.push({ text: text.slice(lastIndex), mention: false });
+    return parts;
 }
 </script>
 
@@ -137,7 +161,7 @@ async function inputKeyDown(e:KeyboardEvent){
         <div class="replyInfo" v-if="replyInfo">回复: {{ replyInfo.userName }} "{{ replyInfo.cmtBrief }}"</div>
         <div class="content" :class="{hidden:c.Hidden}">
             <span v-if="c.Hidden" class="hiddenTag">已隐藏（仅管理/超管可见）</span>
-            {{ c.Content }}
+            <template v-for="(p, i) in contentParts(c.Content, c.MentionedNames)" :key="i"><span v-if="p.mention" class="atMention">{{ p.text }}</span><template v-else>{{ p.text }}</template></template>
         </div>
         <div class="ops">
             <div class="btn" v-if="needFold" @click="foldOpened = !foldOpened">查看{{c.Replies.length}}条回复</div>
@@ -146,7 +170,7 @@ async function inputKeyDown(e:KeyboardEvent){
             <div class="btn hideBtn" v-if="isAdmin" @click="toggleHide">{{ c.Hidden ? '取消隐藏' : '隐藏评论' }}</div>
             <LongPress class="del" v-if="canDelete && !c.Hidden" :reached="hide">长按删除评论</LongPress>
             <div v-if="wantWrite" class="replyWrite">
-                <input v-model="writingContent" spellcheck="false" @keydown="inputKeyDown" :placeholder="'回复 '+c.UserName"/>
+                <MentionInput v-model="writingContent" :placeholder="'回复 '+c.UserName+'（可@提醒成员）'" @enter="send"/>
                 <div>
                 <button class="ok" @click="send">发送</button>
                 <button class="cancel" @click="wantWrite=false">取消</button></div>
@@ -265,6 +289,12 @@ async function inputKeyDown(e:KeyboardEvent){
 .content{
     margin: 5px;
     font-weight: bold;
+    .atMention{
+        color: #2563eb;
+        background-color: #eff6ff;
+        border-radius: 4px;
+        padding: 0 2px;
+    }
 }
 .content.hidden{
     color: #888;

@@ -1,4 +1,4 @@
-export interface Comment{
+﻿export interface Comment{
     Id:number
     TargetType:CommentTargetType
     TargetObjId:number
@@ -27,6 +27,7 @@ export interface CommentViewResult
     UserAvtSrc:string
     Time:string
     Replying:number
+    MentionedNames?:Array<string>
     Replies:Array<CommentViewResult>
 }
 

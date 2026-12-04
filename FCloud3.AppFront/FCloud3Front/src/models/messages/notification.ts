@@ -1,4 +1,4 @@
-export interface NotifViewResult{
+﻿export interface NotifViewResult{
     Items:NotifViewItem[],
     TotalCount:number
 }
@@ -22,6 +22,7 @@ export enum NotifType
     None = 0,
     CommentWiki = 10,
     CommentWikiReply = 11,
+    CommentMention = 12,
     UserGroupInvite = 20,
     GroupJoinRequest = 21,
     MemberApply = 22,
