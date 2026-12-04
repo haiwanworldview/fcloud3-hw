@@ -25,7 +25,6 @@ defineExpose({display})
 <div class="footer" :class="{fixedStory: props.fixed}" v-show="display">
     <div class="footerInner">
         <div class="left">
-            <button class="backBtn" title="返回上一页" @click="goBack">← 返回</button>
             <div class="vital" v-if="model && model.linksLeft.length>=1">
                 <div v-for="item in model?.linksLeft">
                     <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
@@ -36,6 +35,7 @@ defineExpose({display})
             <div v-for="item in model?.linksRight">
                 <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
             </div>
+            <button class="backBtn" title="返回上一页" @click="goBack">← 返回</button>
         </div>
     </div>
 </div>
@@ -73,15 +73,19 @@ defineExpose({display})
     flex-shrink: 0;
 }
 .backBtn{
-    padding: 0;
-    border: none;
-    background: transparent;
+    padding: 2px 10px;
+    border: 1px solid gv.$white;
+    border-radius: 6px;
+    background-color: gv.$blue-500;
     font-size: 12px;
-    color: gv.$slate-400;
+    line-height: 1.4;
+    color: gv.$white;
     cursor: pointer;
     white-space: nowrap;
+    flex-shrink: 0;
     &:hover{
-        color: gv.$blue-500;
+        background-color: gv.$blue-600;
+        color: gv.$white;
     }
 }
 .footer div{
