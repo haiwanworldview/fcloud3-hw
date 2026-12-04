@@ -10,6 +10,9 @@ export interface GroupChatGroupItem {
     UnreadCount: number
     MentionCount: number
     Pinned: boolean
+    LastSenderName: string
+    LastFromMe: boolean
+    LastUnreadMention: boolean
 }
 
 export interface GroupChatHistory {

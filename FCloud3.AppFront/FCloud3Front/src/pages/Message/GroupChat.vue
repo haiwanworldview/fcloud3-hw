@@ -914,7 +914,9 @@ onUnmounted(() => {
                     <div class="groupInfo">
                         <div class="groupName">{{ g.Name }}</div>
                         <div class="groupMeta">{{ g.MemberCount }} 名成员</div>
-                        <div class="lastMessage">{{ g.LastMessage || '暂无群发消息' }}</div>
+                        <div class="lastMessage">
+                            <span v-if="g.LastUnreadMention" class="atMeTag">[有人@我]</span><span v-if="g.LastMessage && g.LastSenderName" class="lastSender">{{ g.LastFromMe ? '我' : g.LastSenderName }}:</span><span>{{ g.LastMessage || '暂无群发消息' }}</span>
+                        </div>
                     </div>
                     <div class="groupRight">
                         <div class="groupRightHead">
@@ -1432,6 +1434,16 @@ onUnmounted(() => {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+.lastSender {
+    color: #475569;
+    font-weight: 600;
+    margin-right: 2px;
+}
+.atMeTag {
+    color: #dc2626;
+    font-weight: 700;
+    margin-right: 4px;
 }
 .groupRight {
     flex: 0 0 auto;
