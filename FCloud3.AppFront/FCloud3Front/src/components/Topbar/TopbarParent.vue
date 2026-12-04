@@ -188,8 +188,8 @@ function toggleFold(){
             background-color: gv.$blue-50;
         }
         .msgIcon{
-            width: 20px;
-            height: 20px;
+            width: 26px;
+            height: 26px;
             object-fit: contain;
         }
     }
