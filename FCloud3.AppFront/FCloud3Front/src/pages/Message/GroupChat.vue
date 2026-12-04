@@ -915,7 +915,7 @@ onUnmounted(() => {
                         <div class="groupName">{{ g.Name }}</div>
                         <div class="groupMeta">{{ g.MemberCount }} 名成员</div>
                         <div class="lastMessage">
-                            <span v-if="g.LastUnreadMention" class="atMeTag">[有人@我]</span><span v-if="g.LastMessage && g.LastSenderName" class="lastSender">{{ g.LastFromMe ? '我' : g.LastSenderName }}:</span><span>{{ g.LastMessage || '暂无群发消息' }}</span>
+                            <span v-if="g.LastUnreadMention" class="atMeTag">[有人@我]</span><span v-if="g.LastMessage && g.LastSenderName && !g.LastFromMe" class="lastSender">{{ g.LastSenderName }}:</span><span>{{ g.LastMessage || '暂无群发消息' }}</span>
                         </div>
                     </div>
                     <div class="groupRight">
