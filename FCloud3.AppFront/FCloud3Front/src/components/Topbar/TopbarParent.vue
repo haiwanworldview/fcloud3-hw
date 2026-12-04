@@ -54,7 +54,7 @@ function toggleFold(){
     <div class="right">
         <template v-if="isLoginValid && iden">
             <div class="notifIcon" @click="router.push('/notifications')">
-                <img class="msgIcon" src="/message.png"/>
+                <img class="msgIcon" src="/notifications.png"/>
                 <div v-show="unreadNotifCount>0" class="notifDot"></div>
             </div>
             <div class="avt" @click="jumpToSelfUserCenter">
