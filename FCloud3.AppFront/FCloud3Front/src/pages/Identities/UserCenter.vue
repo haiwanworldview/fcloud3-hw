@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { Ref, computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import SideBar from '@/components/SideBar.vue';
 import Personal from './PersonalSettings.vue';
@@ -111,7 +111,7 @@ onUnmounted(()=>{
             <div v-if="user?.Deactivated" class="deactivatedMark">该用户已注销</div>
             <div class="motto" v-if="!user?.Deactivated">{{ user?.Desc }}</div>
             <div class="settings">
-                <button v-if="username==iden?.Name && !user.Deactivated" @click="editInfoSidebar?.extend">编辑信息</button>
+                <button v-if="username==iden?.Name && !user.Deactivated" @click="editInfoSidebar?.extend">个人设置</button>
                 <button v-if="username==iden?.Name && !user.Deactivated" @click="jumpToGlobalAuthGrants">授权设置</button>
                 <RouterLink v-if="iden?.Id > 0 && username != iden?.Name && !user.Deactivated" :to="{ path: '/chat', query: { userto: user.Id } }">
                     <button class="chatEntryBtn">点击私聊</button>

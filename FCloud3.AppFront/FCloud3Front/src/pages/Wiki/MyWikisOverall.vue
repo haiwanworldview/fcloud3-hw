@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import MyWikisTreeView from '@/components/Wiki/MyWikisTreeView.vue';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
 import { injectApi } from '@/provides';
@@ -53,7 +53,7 @@ onMounted(async()=>{
 <h1>我的词条</h1>
 <div v-if="!wikiCanBeExported">
     <Notice :type="'info'" :title="'提示'" style="margin-bottom: 10px;">
-        你可以在“个人中心-编辑信息”中导出本账号所有词条，并导入其他同类型网站
+        你可以在“个人中心-个人设置”中导出本账号所有词条，并导入其他同类型网站
         <button class="lite" @click="knowIt">我知道了</button>
     </Notice>
 </div>
