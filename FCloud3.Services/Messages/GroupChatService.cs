@@ -109,7 +109,8 @@ namespace FCloud3.Services.Messages
                 items.Add(new GroupChatGroupItem(
                     group.Id,
                     group.Name ?? "",
-                    AvatarUrl(groupAvatarPaths.FirstOrDefault(x => x.Id == group.AvatarMaterialId)?.StorePathName),
+                    AvatarUrl(groupAvatarPaths.FirstOrDefault(x => x.Id == group.AvatarMaterialId)?.StorePathName)
+                        ?? DefaultAvatarOf(group.Id),
                     userToGroupRepo.GetMembers(group.Id).Count,
                     Preview(last?.Content, lastExtra),
                     last?.Created.ToString("yyyy-MM-dd HH:mm") ?? "",
@@ -198,7 +199,9 @@ namespace FCloud3.Services.Messages
                 .ToList();
             var groupAvatarPath = materialRepo.GetById(group.AvatarMaterialId)?.StorePathName;
             result = new GroupChatHistoryResult(
-                group.Id, group.Name ?? "", AvatarUrl(groupAvatarPath), group.OwnerUserId, members, items, hasMore);
+                group.Id, group.Name ?? "",
+                AvatarUrl(groupAvatarPath) ?? DefaultAvatarOf(group.Id),
+                group.OwnerUserId, members, items, hasMore);
             if (afterId == 0 && beforeId == 0)
                 FillUnreadSummary(result, groupId, messages);
             return true;
@@ -496,6 +499,12 @@ namespace FCloud3.Services.Messages
         {
             return string.IsNullOrEmpty(storePathName) ? null : storage.FullUrl(storePathName);
         }
+
+        /// <summary>
+        /// 默认用户组没有设置组头像时，使用站内 hw.png
+        /// </summary>
+        private static string? DefaultAvatarOf(int groupId)
+            => groupId == UserGroup.DefaultGroupId ? UserGroup.DefaultGroupAvatar : null;
 
         private List<GroupChatMemberItem> Members(int groupId, int ownerId)
         {

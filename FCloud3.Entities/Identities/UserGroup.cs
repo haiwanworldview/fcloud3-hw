@@ -16,6 +16,10 @@ namespace FCloud3.Entities.Identities
         /// </summary>
         public const int DefaultGroupId = 0;
         public const string DefaultGroupName = "海岏团队";
+        /// <summary>
+        /// 默认用户组没有设置组头像时使用的头像（站内静态图片）
+        /// </summary>
+        public const string DefaultGroupAvatar = "/hw.png";
 
         public int Id { get; set; }
         [MaxLength(10)]

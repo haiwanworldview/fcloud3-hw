@@ -119,6 +119,7 @@ namespace FCloud3.Services.Identities
                     };
                 }
                 defaultItem.Name = UserGroup.DefaultGroupName;
+                defaultItem.Avatar ??= UserGroup.DefaultGroupAvatar;
                 invitingMe.RemoveAll(x => x.Id == defaultId);
                 meIn.RemoveAll(x => x.Id == defaultId);
                 others.RemoveAll(x => x.Id == defaultId);
@@ -182,7 +183,9 @@ namespace FCloud3.Services.Identities
             {
                 Id = id,
                 Name = group.Name,
-                Avatar = AvatarUrl(group.AvatarMaterialId),
+                //默认用户组没有单独设置头像时，用站内 hw.png 作为组头像
+                Avatar = AvatarUrl(group.AvatarMaterialId)
+                    ?? (_userGroupRepo.IsDefaultGroup(id) ? UserGroup.DefaultGroupAvatar : null),
                 Owner = owner?.Name,
                 OwnerId = group.OwnerUserId,
                 IsDefaultGroup = _userGroupRepo.IsDefaultGroup(id),
