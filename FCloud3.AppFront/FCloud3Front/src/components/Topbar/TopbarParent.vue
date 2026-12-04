@@ -23,6 +23,8 @@ const visibleTopbarModel = computed<TopbarModel | undefined>(() => {
             ...item,
             SubItems: item.SubItems?.filter(sub => !sub.MembersOnly || canUseMemberTools)
         }))
+        //一个分组下的项目都被权限过滤掉时，不再显示这个空分组
+        .filter(item => !item.SubItems || item.SubItems.length > 0)
     };
 });
 const { unreadNotifCount } = storeToRefs(useNotifCountStore())

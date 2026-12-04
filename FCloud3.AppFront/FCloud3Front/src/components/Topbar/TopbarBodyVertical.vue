@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import foldImg from '@/assets/fold.svg';
 import { useRouter } from 'vue-router';
 import { TopbarModel, TopbarModelItem } from './topbarModel';
@@ -26,12 +26,12 @@ function badgeText(count: number) {
 function subItemUnread(title: string) {
     if (title === '私聊')
         return privateUnread.value;
-    if (title === '组内群发')
+    if (title === '群聊')
         return groupUnread.value;
     return 0;
 }
 function topItemUnread(item: TopbarModelItem) {
-    return item.Title === '用户' ? privateUnread.value + groupUnread.value : 0;
+    return item.Title === '聊天' ? privateUnread.value + groupUnread.value : 0;
 }
 async function refreshChatUnread() {
     if (idenStore.iden.Id <= 0 || idenStore.iden.Type < UserType.Member) {

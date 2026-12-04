@@ -1,4 +1,4 @@
-export interface TopbarModel {
+﻿export interface TopbarModel {
     Items: TopbarModelItem[]
 }
 
@@ -32,6 +32,21 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "私服修改通知",
                         Link: "/w/notice-20261025"
+                    }
+                ]
+            },
+            {
+                Title: "聊天",
+                SubItems: [
+                    {
+                        Title: "私聊",
+                        Link: "/chat",
+                        MembersOnly: true
+                    },
+                    {
+                        Title: "群聊",
+                        Link: "/GroupChat",
+                        MembersOnly: true
                     }
                 ]
             },
@@ -86,16 +101,6 @@ export async function getTopbarModel(): Promise<TopbarModel> {
                     {
                         Title: "我的",
                         Link: "/u",
-                    },
-                    {
-                        Title: "私聊",
-                        Link: "/chat",
-                        MembersOnly: true
-                    },
-                    {
-                        Title: "组内群发",
-                        Link: "/GroupChat",
-                        MembersOnly: true
                     },
                     {
                         Title: "用户组",
