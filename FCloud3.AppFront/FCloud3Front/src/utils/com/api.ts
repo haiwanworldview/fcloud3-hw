@@ -1451,6 +1451,13 @@ export class Api{
                 if(resp.success)
                     return resp.data as number
             },
+            userOnline: async(userId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/UserOnline", "get", {userId}
+                )
+                if(resp.success)
+                    return resp.data as { UserId: number, Online: boolean }
+            },
             setPinned: async(userId:number, pinned:boolean)=>{
                 const resp = await this.httpClient.request(
                     "/api/Chat/SetPinned", "postForm", {userId, pinned}

@@ -1,4 +1,5 @@
-﻿using FCloud3.App.Services.Filters;
+﻿using FCloud3.App.Services;
+using FCloud3.App.Services.Filters;
 using FCloud3.App.Services.Utils;
 using FCloud3.Entities.Messages;
 using FCloud3.Services.Messages;
@@ -8,9 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace FCloud3.App.Controllers.Messages
 {
     [Authorize]
-    public class ChatController(ChatService chatService) : Controller
+    public class ChatController(ChatService chatService, OnlinePresenceTracker onlinePresence) : Controller
     {
         private readonly ChatService _chatService = chatService;
+        private readonly OnlinePresenceTracker _onlinePresence = onlinePresence;
 
         [UserTypeRestricted]
         public IActionResult Conversations()
@@ -94,9 +96,27 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        public IActionResult UserOnline(int userId)
+        {
+            if (userId <= 0)
+                return this.ApiFailedResp("请指定要查询的用户");
+            return this.ApiResp(new ChatUserOnlineResult
+            {
+                UserId = userId,
+                Online = _onlinePresence.IsOnline(userId)
+            });
+        }
+
+        [UserTypeRestricted]
         public IActionResult UnreadCount()
         {
             return this.ApiResp(_chatService.UnreadCount());
+        }
+
+        public class ChatUserOnlineResult
+        {
+            public int UserId { get; set; }
+            public bool Online { get; set; }
         }
 
         public class ChatSendRequest

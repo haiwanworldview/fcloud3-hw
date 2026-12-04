@@ -35,6 +35,8 @@ try
     builder.Services.AddAppServices(c);
     builder.Services.AddHostedService<FCloud3.App.Services.WikiViolationAutoHideService>();
     builder.Services.AddHostedService<FCloud3.App.Services.EmailNotifyReminderService>();
+    //在线状态记录（进程内），私聊页用它判断对方是否在线
+    builder.Services.AddSingleton<FCloud3.App.Services.OnlinePresenceTracker>();
     //添加jwt鉴权(authentication)
     builder.Services.AddJwtAuthentication(c);
     //添加跨域配置
@@ -124,6 +126,7 @@ try
     app.UseAuthentication();
     app.UseMiddleware<GlobalLogoutMiddleware>();
     app.UseAuthorization();
+    app.UseMiddleware<FCloud3.App.Services.OnlinePresenceMiddleware>();
 
     app.InitializeFicKitCurrencyDatabase();
     app.InitializeFicKitArticleDatabase();

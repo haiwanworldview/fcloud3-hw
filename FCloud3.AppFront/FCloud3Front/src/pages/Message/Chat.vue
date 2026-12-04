@@ -48,6 +48,7 @@ const activeUserId = ref(0);
 const activeUserName = ref('');
 const activeUserAvatar = ref(userDefaultAvatar);
 const activeUserType = ref(0);
+const peerOnline = ref(false);
 const messages = ref<ChatMessage[]>([]);
 const hasMore = ref(false);
 const listLoaded = ref(false);
@@ -114,6 +115,7 @@ const reportMessageId = ref(0);
 const reportSubmitting = ref(false);
 const reportError = ref('');
 
+let presenceTimer: number | undefined;
 let conversationTimer: number | undefined;
 let activeTimer: number | undefined;
 let highlightTimer: number | undefined;
@@ -348,14 +350,28 @@ async function loadConversation(userId: number, token: number) {
         await scrollToBottom(true);
 }
 
+async function refreshPeerOnline() {
+    const userId = activeUserId.value;
+    if (userId <= 0) {
+        peerOnline.value = false;
+        return;
+    }
+    const res = await api.messages.chat.userOnline(userId);
+    if (userId !== activeUserId.value)
+        return;
+    peerOnline.value = !!res?.Online;
+}
+
 async function openConversation(userId: number) {
     if (userId <= 0)
         return;
     clearSelectedQuote();
     quotePanelOpen.value = false;
     activeUserId.value = userId;
+    peerOnline.value = false;
     const token = ++loadToken;
     await loadConversation(userId, token);
+    void refreshPeerOnline();
 }
 
 async function syncFromRoute() {
@@ -368,6 +384,7 @@ async function syncFromRoute() {
     if (target <= 0) {
         loadToken++;
         activeUserId.value = 0;
+        peerOnline.value = false;
         activeUserName.value = '';
         activeUserAvatar.value = userDefaultAvatar;
         messages.value = [];
@@ -774,6 +791,10 @@ onMounted(() => {
         if (!document.hidden)
             refreshActive();
     }, 500);
+    presenceTimer = window.setInterval(() => {
+        if (!document.hidden && activeUserId.value > 0)
+            void refreshPeerOnline();
+    }, 20000);
     document.addEventListener('visibilitychange', syncVisibleChat);
     window.addEventListener('focus', syncVisibleChat);
 });
@@ -786,6 +807,8 @@ onUnmounted(() => {
         window.clearInterval(conversationTimer);
     if (activeTimer)
         window.clearInterval(activeTimer);
+    if (presenceTimer)
+        window.clearInterval(presenceTimer);
     if (highlightTimer)
         window.clearTimeout(highlightTimer);
     clearImageUrls();
@@ -871,6 +894,12 @@ onUnmounted(() => {
                         <strong>{{ activeUserName }}</strong>
                         <span>ID:{{ activeUserId }} ·
                             <RouterLink :to="`/u/${activeUserName}`">查看主页</RouterLink>
+                            <span
+                                class="presence"
+                                :class="{ online: peerOnline }"
+                                :title="peerOnline ? '对方当前在线' : '对方当前不在线'">
+                                <span class="presenceDot"></span>{{ peerOnline ? '在线' : '不在线' }}
+                            </span>
                         </span>
                     </div>
                     <RouterLink class="threadSwitchLink" to="/GroupChat">群聊 ›</RouterLink>
@@ -1452,6 +1481,29 @@ h1 {
 .threadIdentity a {
     color: #2563eb;
     text-decoration: none;
+}
+.presence {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    color: #94a3b8;
+    font-size: 12px;
+    line-height: 1;
+    vertical-align: middle;
+}
+.presenceDot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #cbd5e1;
+}
+.presence.online {
+    color: #16a34a;
+}
+.presence.online .presenceDot {
+    background: #22c55e;
 }
 .mobileBack {
     display: none;
