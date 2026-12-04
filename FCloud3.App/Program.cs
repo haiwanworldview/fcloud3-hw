@@ -34,6 +34,7 @@ try
     //添加app本身的功能，例如Controller
     builder.Services.AddAppServices(c);
     builder.Services.AddHostedService<FCloud3.App.Services.WikiViolationAutoHideService>();
+    builder.Services.AddHostedService<FCloud3.App.Services.EmailNotifyReminderService>();
     //添加jwt鉴权(authentication)
     builder.Services.AddJwtAuthentication(c);
     //添加跨域配置

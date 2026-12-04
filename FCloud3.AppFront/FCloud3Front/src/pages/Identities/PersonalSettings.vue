@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref,Ref, useTemplateRef, watch } from 'vue';
 import Pop from '@/components/Pop.vue';
 import Notice from '@/components/Notice.vue';
@@ -149,6 +149,47 @@ async function bindEmail(){
     }
 }
 
+const emailNotifyEnabled = ref(false)
+const emailNotifyDelay = ref(30)
+const emailNotifySaving = ref(false)
+const emailNotifyLoaded = ref(false)
+
+async function loadEmailNotifySetting(){
+    const res = await api.identites.user.getEmailNotifySetting()
+    if(!res) return
+    emailNotifyEnabled.value = !!res.Enabled
+    emailNotifyDelay.value = res.DelayMinutes || 30
+    emailNotifyLoaded.value = true
+}
+
+function toggleEmailNotify(){
+    if(!emailNotifyEnabled.value && !boundEmail.value){
+        pop.value.show('请先在上方绑定邮箱，再开启邮件提醒','failed')
+        return
+    }
+    emailNotifyEnabled.value = !emailNotifyEnabled.value
+}
+
+async function saveEmailNotifySetting(){
+    if(emailNotifySaving.value) return
+    if(emailNotifyEnabled.value && !boundEmail.value){
+        pop.value.show('请先在上方绑定邮箱，再开启邮件提醒','failed')
+        return
+    }
+    const delay = Math.round(Number(emailNotifyDelay.value))
+    if(!delay || delay < 1 || delay > 60){
+        pop.value.show('提醒时效需在1到60分钟之间','failed')
+        return
+    }
+    emailNotifyDelay.value = delay
+    emailNotifySaving.value = true
+    const ok = await api.identites.user.setEmailNotifySetting(emailNotifyEnabled.value, delay)
+    emailNotifySaving.value = false
+    if(ok){
+        await loadEmailNotifySetting()
+    }
+}
+
 function logout(){
     httpClient.clearToken()
     identityInfoProvider.clearCache()
@@ -293,6 +334,7 @@ onMounted(async()=>{
         boundEmail.value = self.Email || ''
         emailInput.value = boundEmail.value
     }
+    await loadEmailNotifySetting()
     const info = await identityInfoProvider.getIdentityInfo()
     const type = info.Type ?? UserType.Tourist
     myType.value = type
@@ -356,6 +398,27 @@ onMounted(async()=>{
                 <button :disabled="bindingEmail" @click="bindEmail">{{ bindingEmail ? '保存中…' : '保存邮箱' }}</button>
             </div>
             <p class="emailHint">验证码会发送至填写的邮箱，10分钟内有效；绑定或更换邮箱还需要验证当前账号密码。邮箱不会在公开资料中显示。</p>
+        </div>
+        <h1>邮箱订阅消息提醒</h1>
+        <div class="section emailNotifySection">
+            <div class="emailNotifyRow">
+                <span class="emailNotifyLabel">消息提醒</span>
+                <button class="notifySwitch" :class="{ on: emailNotifyEnabled, off: !emailNotifyEnabled }"
+                    :disabled="!boundEmail" @click="toggleEmailNotify">
+                    {{ emailNotifyEnabled ? '已开启' : '已关闭' }}
+                </button>
+                <span class="emailNotifyState">{{ boundEmail ? `发送至 ${boundEmail}` : '尚未绑定邮箱，无法开启' }}</span>
+            </div>
+            <div class="emailNotifyRow">
+                <span class="emailNotifyLabel">提醒时效</span>
+                <input class="delayInput" type="number" min="1" max="60" step="1"
+                    v-model.number="emailNotifyDelay" :disabled="!emailNotifyEnabled"/>
+                <span class="delayUnit">分钟</span>
+            </div>
+            <p class="emailHint">新消息发出后超过设定的时间仍未被读取，就向绑定邮箱发送一封未读提醒邮件；同一批未读只提醒一次。时效最长 1 小时。</p>
+            <button class="notifySaveBtn" :disabled="emailNotifySaving || !emailNotifyLoaded" @click="saveEmailNotifySetting">
+                {{ emailNotifySaving ? '保存中…' : '保存设置' }}
+            </button>
         </div>
         <h1>设置头像</h1>
         <div class="section">
@@ -473,6 +536,47 @@ onMounted(async()=>{
     color: #64748b;
     font-size: 13px;
     line-height: 1.5;
+}
+.emailNotifyRow{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+.emailNotifyLabel{
+    color: #475569;
+    min-width: 64px;
+}
+.emailNotifyState{
+    color: #64748b;
+    font-size: 13px;
+}
+.notifySwitch{
+    min-width: 82px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    &.on{
+        background: #dcfce7;
+        border-color: #86efac;
+        color: #15803d;
+        font-weight: 600;
+    }
+    &:disabled{
+        opacity: .6;
+        cursor: default;
+    }
+}
+.delayInput{
+    width: 90px !important;
+}
+.delayUnit{
+    color: #475569;
+}
+.notifySaveBtn{
+    margin-top: 4px;
 }
 .wikiExportBtn{
     display: block;

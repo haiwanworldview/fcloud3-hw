@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
 namespace FCloud3.Entities.Sys
 {
@@ -26,6 +26,12 @@ namespace FCloud3.Entities.Sys
         WikiStyle = 11,
         WikiCCLicense = 12,
         PinnedChats = 13,
-        PinnedGroupChats = 14
+        PinnedGroupChats = 14,
+        /// <summary>邮箱订阅未读消息提醒开关，ValueNum0: 1开 0关</summary>
+        EmailNotifyEnabled = 15,
+        /// <summary>邮箱提醒时效（新消息未读多少分钟后提醒），ValueNum0: 分钟</summary>
+        EmailNotifyDelayMinutes = 16,
+        /// <summary>上次发送未读提醒邮件的时间，ValueStr0: ISO 时间</summary>
+        EmailNotifyLastSentAt = 17
     }
 }

@@ -32,6 +32,9 @@ namespace FCloud3.Services
             services.AddSingleton<EmailSettingsService>();
             services.AddSingleton<EmailSenderService>();
             services.AddSingleton<EmailBindCodeService>();
+            services.AddScoped<EmailNotifySettingService>();
+            services.AddScoped<EmailNotifySweepService>();
+            services.AddScoped<UnreadDigestService>();
             services.AddSingleton<PasswordResetCodeService>();
             services.AddSingleton<HighRiskEmailCodeService>();
             services.AddScoped<UserGroupService>();

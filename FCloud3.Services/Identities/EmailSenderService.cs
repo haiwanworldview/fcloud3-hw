@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Mail;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -39,6 +39,25 @@ namespace FCloud3.Services.Identities
                           $"验证码是{code}，验证码在10分钟内有效。" +
                           "如果你没有进行本操作，请忽略本邮件。";
             return await SendAsync(toEmail, "海岏团队密码重置验证码", body, "密码重置");
+        }
+
+        /// <summary>
+        /// 发送未读消息提醒邮件。lines 为已整理好的若干行摘要，total 为未读总数
+        /// </summary>
+        public async Task<bool> SendUnreadReminderAsync(
+            string toEmail, string userName, IReadOnlyList<string> lines, int total)
+        {
+            var sb = new StringBuilder();
+            sb.Append($"您好，{userName}。\r\n\r\n");
+            sb.Append($"你在海岏团队有 {total} 条未读消息，已超过你设置的提醒时效仍未查看：\r\n\r\n");
+            int index = 1;
+            foreach (var line in lines)
+                sb.Append($"{index++}. {line}\r\n");
+            if (total > lines.Count)
+                sb.Append($"……以及其余 {total - lines.Count} 条未读消息。\r\n");
+            sb.Append("\r\n可登录 https://hwr.whjmctshb.com 查看。");
+            sb.Append("\r\n如需关闭此类提醒，请前往 个人设置 - 邮箱订阅消息提醒 关闭。");
+            return await SendAsync(toEmail, "海岏团队未读消息提醒", sb.ToString(), "未读消息提醒");
         }
 
         private async Task<bool> SendAsync(string toEmail, string subject, string body, string logKind)

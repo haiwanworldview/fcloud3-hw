@@ -17,15 +17,17 @@ namespace FCloud3.App.Controllers.Identities
         private readonly ApplicationService _applicationService;
         private readonly HttpUserInfoService _user;
         private readonly HumanVerificationService _humanVerification;
+        private readonly EmailNotifySettingService _emailNotifySettingService;
         public AuthGrantOn AuthGrantOnType => AuthGrantOn.User;
 
         public UserController(UserService userService, ApplicationService applicationService, HttpUserInfoService user,
-            HumanVerificationService humanVerification)
+            HumanVerificationService humanVerification, EmailNotifySettingService emailNotifySettingService)
         {
             _userService = userService;
             _applicationService = applicationService;
             _user = user;
             _humanVerification = humanVerification;
+            _emailNotifySettingService = emailNotifySettingService;
         }
 
         private const int registerRestrictSecs = 30;
@@ -149,6 +151,32 @@ namespace FCloud3.App.Controllers.Identities
             if (!_userService.BindEmail(_user.Id, email, code, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
             return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 读取“邮箱订阅消息提醒”设置
+        /// </summary>
+        [Authorize]
+        public IActionResult GetEmailNotifySetting()
+        {
+            return this.ApiResp(_emailNotifySettingService.Get(_user.Id));
+        }
+
+        /// <summary>
+        /// 保存“邮箱订阅消息提醒”设置
+        /// </summary>
+        [Authorize]
+        public IActionResult SetEmailNotifySetting([FromBody]EmailNotifySettingRequest req)
+        {
+            if (!_emailNotifySettingService.TrySet(req.Enabled, req.DelayMinutes, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        public class EmailNotifySettingRequest
+        {
+            public bool Enabled { get; set; }
+            public int DelayMinutes { get; set; }
         }
 
         [Authorize]

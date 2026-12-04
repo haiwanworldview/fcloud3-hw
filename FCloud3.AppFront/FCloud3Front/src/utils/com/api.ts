@@ -160,6 +160,23 @@ export class Api{
                     true)
                 return res.success
             },
+            getEmailNotifySetting: async()=>{
+                var res = await this.httpClient.request(
+                    "/api/User/GetEmailNotifySetting",
+                    "get")
+                if(res.success){
+                    return res.data as {Enabled:boolean; DelayMinutes:number; Email?:string|null}
+                }
+            },
+            setEmailNotifySetting: async(enabled:boolean, delayMinutes:number)=>{
+                var res = await this.httpClient.request(
+                    "/api/User/SetEmailNotifySetting",
+                    "postRaw",
+                    {Enabled:enabled, DelayMinutes:delayMinutes},
+                    "设置已保存",
+                    true)
+                return res.success
+            },
             bindEmail: async(email:string, code:string, verifyPwd:string)=>{
                 var res = await this.httpClient.request(
                     "/api/User/BindEmail",
