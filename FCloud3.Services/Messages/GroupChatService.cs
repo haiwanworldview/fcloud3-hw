@@ -87,7 +87,7 @@ namespace FCloud3.Services.Messages
             var unreadRows = notificationRepo.MineUnread
                 .Where(x => (x.Type == NotifType.GroupChat || x.Type == NotifType.GroupMention)
                     && groupIds.Contains(x.Param1))
-                .Select(x => new { x.Param1, x.Param2, x.Type })
+                .Select(x => new { x.Param1, x.Type })
                 .ToList();
             var unreadByGroup = unreadRows
                 .GroupBy(x => x.Param1)
@@ -109,11 +109,6 @@ namespace FCloud3.Services.Messages
                 var lastSenderName = last is null
                     ? ""
                     : userRepo.GetNameById(last.CreatorUserId) ?? "";
-                //只有最后一条消息本身是未读的 @我 消息时，列表预览才标“有人@我”
-                var lastUnreadMention = last is not null
-                    && unreadRows.Any(x => x.Param1 == group.Id
-                        && x.Param2 == last.Id
-                        && x.Type == NotifType.GroupMention);
                 items.Add(new GroupChatGroupItem(
                     group.Id,
                     group.Name ?? "",
@@ -126,8 +121,7 @@ namespace FCloud3.Services.Messages
                     unread?.Mentions ?? 0,
                     pinnedGroupIds.Contains(group.Id),
                     lastSenderName,
-                    last is not null && last.CreatorUserId == currentUserId,
-                    lastUnreadMention));
+                    last is not null && last.CreatorUserId == currentUserId));
             }
             return items
                 .OrderByDescending(x => x.Pinned)
@@ -803,7 +797,7 @@ namespace FCloud3.Services.Messages
     public class GroupChatGroupItem(
         int groupId, string name, string? avatar, int memberCount, string lastMessage, string lastTime,
         int unreadCount, int mentionCount, bool pinned,
-        string lastSenderName = "", bool lastFromMe = false, bool lastUnreadMention = false)
+        string lastSenderName = "", bool lastFromMe = false)
     {
         public int GroupId { get; set; } = groupId;
         public string Name { get; set; } = name;
@@ -818,8 +812,6 @@ namespace FCloud3.Services.Messages
         public string LastSenderName { get; set; } = lastSenderName;
         /// <summary>最后一条消息是否由当前用户发出</summary>
         public bool LastFromMe { get; set; } = lastFromMe;
-        /// <summary>最后一条消息是否未读且提及了当前用户</summary>
-        public bool LastUnreadMention { get; set; } = lastUnreadMention;
     }
 
     public class GroupChatHistoryResult(

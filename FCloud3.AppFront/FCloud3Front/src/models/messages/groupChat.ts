@@ -12,7 +12,6 @@ export interface GroupChatGroupItem {
     Pinned: boolean
     LastSenderName: string
     LastFromMe: boolean
-    LastUnreadMention: boolean
 }
 
 export interface GroupChatHistory {
