@@ -7,6 +7,7 @@ import TopbarBodyVertical from './TopbarBodyVertical.vue';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { useNotifCountStore } from '@/utils/globalStores/notifCount';
+import { useChatUnreadStore } from '@/utils/globalStores/chatUnread';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useRouter } from 'vue-router';
 import { UserType } from '@/models/identities/user';
@@ -25,6 +26,7 @@ const visibleTopbarModel = computed<TopbarModel | undefined>(() => {
     };
 });
 const { unreadNotifCount } = storeToRefs(useNotifCountStore())
+const { unreadChatCount } = storeToRefs(useChatUnreadStore())
 const { iden, isLoginValid } = storeToRefs(useIdentityInfoStore())
 const { jumpToSelfUserCenter, jumpToLogin, jumpToRegister } = useIdentityRoutesJump();
 const router = useRouter();
@@ -53,7 +55,11 @@ function toggleFold(){
     </div>
     <div class="right">
         <template v-if="isLoginValid && iden">
-            <div class="notifIcon" @click="router.push('/notifications')">
+            <div class="notifIcon" @click="router.push('/chat')" title="私聊">
+                <img class="msgIcon chatIcon" src="/message.png"/>
+                <div v-show="unreadChatCount>0" class="notifDot"></div>
+            </div>
+            <div class="notifIcon" @click="router.push('/notifications')" title="通知">
                 <img class="msgIcon" src="/notifications.png"/>
                 <div v-show="unreadNotifCount>0" class="notifDot"></div>
             </div>
@@ -191,6 +197,10 @@ function toggleFold(){
             width: 26px;
             height: 26px;
             object-fit: contain;
+        }
+        .chatIcon{
+            width: 24px;
+            height: 24px;
         }
     }
     .avt{

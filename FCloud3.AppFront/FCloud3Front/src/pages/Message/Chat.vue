@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import jsfd from 'js-file-download';
 import { injectApi } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { useChatUnreadStore } from '@/utils/globalStores/chatUnread';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 import {
@@ -27,6 +28,7 @@ const api = injectApi();
 const route = useRoute();
 const router = useRouter();
 const idenStore = useIdentityInfoStore();
+const chatUnreadStore = useChatUnreadStore();
 const { jumpToLogin, jumpToSelfUserCenter } = useIdentityRoutesJump();
 
 interface SelectedQuote {
@@ -307,6 +309,7 @@ async function markActiveRead() {
     const target = conversations.value.find(x => x.UserId === activeUserId.value);
     if (target)
         target.UnreadCount = 0;
+    chatUnreadStore.enforceRefresh();
 }
 
 async function loadConversation(userId: number, token: number) {

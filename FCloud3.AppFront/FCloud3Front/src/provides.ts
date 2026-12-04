@@ -9,6 +9,7 @@ import Wait from './components/Wait.vue';
 import { TimedLock } from './utils/timeStamp';
 import { WikiViewScrollMemory } from './utils/wikiView/wikiViewScrollMemory'
 import { useNotifCountStore } from './utils/globalStores/notifCount';
+import { useChatUnreadStore } from './utils/globalStores/chatUnread';
 
 const popKey = 'pop';
 const httpKey = 'http';
@@ -61,6 +62,9 @@ export function useProvidesSetup(
 
     const notifCountStore = useNotifCountStore()
     notifCountStore.setupStore(api, displayTopbar)
+
+    const chatUnreadStore = useChatUnreadStore()
+    chatUnreadStore.setupStore(api, displayTopbar)
 
     const wikiViewScrollMemory = new WikiViewScrollMemory();
     provide(wikiViewScrollMemoryKey, wikiViewScrollMemory);
