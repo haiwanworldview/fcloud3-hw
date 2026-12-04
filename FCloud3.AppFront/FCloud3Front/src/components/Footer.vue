@@ -2,10 +2,19 @@
 import { FooterLinks, parseFooterLinks } from '@/models/etc/footerLinks';
 import { guideInfo } from '@/utils/guideInfo';
 import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 const props = defineProps<{ fixed?: boolean }>()
 const model = ref<FooterLinks>();
 const display = ref<boolean>(true);
+const router = useRouter();
+function goBack(){
+    const back = router.options.history.state.back
+    if(typeof back === 'string' && back.length > 0)
+        router.back()
+    else
+        router.push('/')
+}
 onMounted(async()=>{
     model.value = parseFooterLinks(guideInfo.footerLinks)
 })
@@ -15,9 +24,12 @@ defineExpose({display})
 <template>
 <div class="footer" :class="{fixedStory: props.fixed}" v-show="display">
     <div class="footerInner">
-        <div class="vital" v-if="model && model.linksLeft.length>=1">
-            <div v-for="item in model?.linksLeft">
-                <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
+        <div class="left">
+            <button class="backBtn" title="返回上一页" @click="goBack">← 返回</button>
+            <div class="vital" v-if="model && model.linksLeft.length>=1">
+                <div v-for="item in model?.linksLeft">
+                    <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
+                </div>
             </div>
         </div>
         <div class="others">
@@ -53,6 +65,24 @@ defineExpose({display})
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+.left{
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+}
+.backBtn{
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: gv.$slate-400;
+    cursor: pointer;
+    white-space: nowrap;
+    &:hover{
+        color: gv.$blue-500;
+    }
 }
 .footer div{
     line-height: 1.5;
