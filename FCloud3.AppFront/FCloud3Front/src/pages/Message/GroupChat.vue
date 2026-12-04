@@ -161,15 +161,6 @@ interface MessagePart {
     mention: boolean
 }
 
-function isUnreadMention(message: GroupChatMessage): boolean {
-    //只看别人发的、在未读区间内（含进入页面后新到的）且 @ 了我的消息
-    if (message.FromMe)
-        return false;
-    if (firstUnreadId.value <= 0 || message.Id < firstUnreadId.value)
-        return false;
-    return message.Mentions.some(x => x.UserId === idenStore.iden.Id);
-}
-
 function messageParts(message: GroupChatMessage): MessagePart[] {
     const names = message.Mentions
         .map(x => x.Name)
@@ -1022,17 +1013,13 @@ onUnmounted(() => {
                         />
                         <div class="messageMain">
                             <div class="messageMeta">
-                                <span v-if="m.FromMe" class="senderName">我</span>
+                                <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
                                 <span class="messageTime">{{ m.Time }}</span>
                                 <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
                                 <button class="quoteAction" :disabled="isMuted" @click="openForward(m)">转发</button>
                                 <button v-if="!m.FromMe && m.SenderType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                             </div>
                             <div class="bubble" :class="{ attachmentBubble: !!m.Attachment }">
-                                <div v-if="!m.FromMe && !m.Content" class="senderHead">
-                                    <span v-if="isUnreadMention(m)" class="atMeTag">[有人@我]</span>
-                                    <span class="inlineSender">{{ m.SenderName }}:</span>
-                                </div>
                                 <div v-if="m.ForwardFrom" class="forwardTag">本消息转发自 {{ m.ForwardFrom }}</div>
                                 <button
                                     v-if="m.Quote"
@@ -1065,8 +1052,6 @@ onUnmounted(() => {
                                 </div>
 
                                 <div v-if="m.Content" class="textBody">
-                                    <span v-if="isUnreadMention(m)" class="atMeTag">[有人@我]</span>
-                                    <span v-if="!m.FromMe" class="inlineSender">{{ m.SenderName }}:</span>
                                     <template v-for="(p, i) in messageParts(m)" :key="i">
                                         <span v-if="p.mention" class="mention">{{ p.text }}</span>
                                         <span v-else>{{ p.text }}</span>
@@ -1846,19 +1831,6 @@ onUnmounted(() => {
 .mention {
     color: #2563eb;
     font-weight: 700;
-}
-.senderHead {
-    margin-bottom: 4px;
-}
-.inlineSender {
-    color: #475569;
-    font-weight: 600;
-    margin-right: 2px;
-}
-.atMeTag {
-    color: #dc2626;
-    font-weight: 700;
-    margin-right: 4px;
 }
 .composer {
     position: relative;
