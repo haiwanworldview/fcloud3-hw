@@ -425,7 +425,13 @@ namespace FCloud3.Services.Messages
         }
 
         public int UnreadCount()
-            => messageRepo.UnreadForCurrentUser.Count();
+        {
+            //免打扰的私聊不计入顶栏红点，未读数只在私聊列表里以灰点显示
+            var mutedPeerIds = userConfigRepo.GetIntList(UserConfigType.MutedChats);
+            return messageRepo.UnreadForCurrentUser
+                .Where(x => !mutedPeerIds.Contains(x.CreatorUserId))
+                .Count();
+        }
 
         private bool ValidateReceiver(int receiverId, int currentUserId, out string? errmsg)
         {

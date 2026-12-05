@@ -968,6 +968,7 @@ onUnmounted(() => {
                         <span
                             v-if="g.UnreadCount > 0"
                             class="unreadBadge"
+                            :class="{ muted: g.Muted }"
                             :title="`${g.UnreadCount} 条未读${g.MentionCount > 0 ? `，其中 ${g.MentionCount} 条 @我` : ''}`"
                         >{{ g.UnreadCount > 9 ? '9+' : g.UnreadCount }}</span>
                     </div>
@@ -1532,6 +1533,10 @@ onUnmounted(() => {
     color: #fff;
     font-size: 11px;
     font-weight: 600;
+}
+.unreadBadge.muted {
+    background: #e2e8f0;
+    color: #64748b;
 }
 .unreadGuide {
     position: sticky;

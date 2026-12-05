@@ -18,6 +18,10 @@ namespace FCloud3.Entities.Messages
         public int Param1 { get; set; }
         public int Param2 { get; set; }
         public bool Read { get; set; }
+        /// <summary>
+        /// 静默通知：用于给免打扰的群聊累计未读数，但不进入通知中心、不参与各处的红点提示
+        /// </summary>
+        public bool Silent { get; set; }
         
         public int CreatorUserId { get; set; }
         public DateTime Created { get; set; }

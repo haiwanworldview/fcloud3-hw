@@ -1020,6 +1020,7 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
 
                     b.Property<bool>("Read")
                         .HasColumnType("bit");
+                    b.Property<bool>("Silent");
 
                     b.Property<int>("Receiver")
                         .HasColumnType("int");

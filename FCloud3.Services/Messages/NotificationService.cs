@@ -28,7 +28,7 @@ namespace FCloud3.Services.Messages
         {
             var toView = notificationRepo.TakeRange(skip, 20).ToList();
             var items = GetViewItem(toView);
-            var count = notificationRepo.Mine.Count();
+            var count = notificationRepo.MineVisible.Count();
             return new(items, count);
         }
         private List<NotifViewItem> GetViewItem(List<Notification> models)
@@ -331,7 +331,7 @@ namespace FCloud3.Services.Messages
                 throw new NotImplementedException();
             });
         }
-        public int UnreadCount() => notificationRepo.MineUnread.Count();
+        public int UnreadCount() => notificationRepo.MineUnreadLoud.Count();
         public void MarkRead(int id) => notificationRepo.MarkRead(id);
         public void MarkAllRead() => notificationRepo.MarkAllRead();
 
@@ -720,8 +720,7 @@ namespace FCloud3.Services.Messages
             {
                 if (uid <= 0 || uid == sender)
                     continue;
-                if (IsGroupMuted(uid, groupId))
-                    continue;
+                //@我 属于强提醒：即使该群已免打扰，也照常进入通知中心
                 notificationRepo.Add(new Notification()
                 {
                     Sender = sender,
@@ -769,8 +768,8 @@ namespace FCloud3.Services.Messages
             {
                 if (uid <= 0 || skip.Contains(uid))
                     continue;
-                if (IsGroupMuted(uid, groupId))
-                    continue;
+                //免打扰的群：普通消息只记静默未读，不提示
+                var muted = IsGroupMuted(uid, groupId);
                 notificationRepo.Add(new Notification
                 {
                     Sender = sender,
@@ -778,7 +777,8 @@ namespace FCloud3.Services.Messages
                     Receiver = uid,
                     Param1 = groupId,
                     Param2 = messageId,
-                    Read = false
+                    Read = false,
+                    Silent = muted
                 });
             }
         }

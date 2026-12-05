@@ -34,6 +34,7 @@ namespace FCloud3.Services.Messages
             var notifs = notificationRepo.Existing
                 .Where(x => x.Receiver == userId
                     && !x.Read
+                    && !x.Silent
                     && x.Created > since
                     && x.Created <= until
                     && (x.Type == NotifType.GroupChat

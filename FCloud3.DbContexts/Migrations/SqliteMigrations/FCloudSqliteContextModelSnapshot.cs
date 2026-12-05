@@ -973,6 +973,7 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.Property<bool>("Read")
                         .HasColumnType("INTEGER");
+                    b.Property<bool>("Silent");
 
                     b.Property<int>("Receiver")
                         .HasColumnType("INTEGER");

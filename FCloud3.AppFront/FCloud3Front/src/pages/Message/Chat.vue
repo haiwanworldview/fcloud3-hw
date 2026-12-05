@@ -881,7 +881,7 @@ onUnmounted(() => {
                             </span>
                             <span class="convPreview">{{ c.LastContent || '暂无消息' }}</span>
                         </span>
-                        <span v-if="c.UnreadCount > 0" class="unreadBadge" :title="`${c.UnreadCount} 条未读`">{{ c.UnreadCount > 9 ? '9+' : c.UnreadCount }}</span>
+                        <span v-if="c.UnreadCount > 0" class="unreadBadge" :class="{ muted: c.Muted }" :title="`${c.UnreadCount} 条未读`">{{ c.UnreadCount > 9 ? '9+' : c.UnreadCount }}</span>
                         <span
                             class="convPin"
                             :class="{ pinned: c.Pinned }"
@@ -1425,6 +1425,10 @@ h1 {
     color: #fff;
     font-size: 11px;
     font-weight: 600;
+}
+.unreadBadge.muted {
+    background: #e2e8f0;
+    color: #64748b;
 }
 .unreadGuide {
     position: sticky;

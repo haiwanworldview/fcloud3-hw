@@ -304,7 +304,7 @@ namespace FCloud3.Services.Messages
         {
             if (operatingUserIdProvider.Get() <= 0)
                 return 0;
-            return notificationRepo.MineUnread
+            return notificationRepo.MineUnreadLoud
                 .Count(x => x.Type == NotifType.GroupChat || x.Type == NotifType.GroupMention);
         }
 
