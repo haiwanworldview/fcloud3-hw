@@ -806,7 +806,26 @@ const chatReportsLoading = ref(false);
 const chatReportFilter = ref<'all' | 'pending' | 'valid' | 'invalid'>('all');
 const chatReportCollapsed = ref(true);
 const directMuteTarget = ref('');
-const directMuteMinutes = ref(60);
+const directMuteDuration = ref('60');
+const muteCustomDay = ref(0);
+const muteCustomHour = ref(0);
+const muteCustomMinute = ref(0);
+const customMuteMinutes = computed(()=>
+    (Number(muteCustomDay.value) || 0) * 1440
+    + (Number(muteCustomHour.value) || 0) * 60
+    + (Number(muteCustomMinute.value) || 0));
+const directMuteMinutes = computed(()=>
+    directMuteDuration.value === 'custom'
+        ? customMuteMinutes.value
+        : Number(directMuteDuration.value));
+function clampMutePart(kind: 'day' | 'hour' | 'minute'){
+    const target = kind === 'day' ? muteCustomDay : kind === 'hour' ? muteCustomHour : muteCustomMinute;
+    const limit = kind === 'day' ? 30 : kind === 'hour' ? 23 : 59;
+    let value = Math.floor(Number(target.value) || 0);
+    if (value < 0) value = 0;
+    if (value > limit) value = limit;
+    target.value = value;
+}
 const directMuteReason = ref('');
 const directMuteLoading = ref(false);
 const filteredChatReports = computed(()=>{
@@ -867,11 +886,19 @@ async function handleChatReport(item:ChatReportItem, valid:boolean){
 }
 
 function muteDurationText(minutes:number){
-    if(minutes >= 1440 && minutes % 1440 === 0)
-        return `${minutes / 1440} 天`;
-    if(minutes >= 60 && minutes % 60 === 0)
-        return `${minutes / 60} 小时`;
-    return `${minutes} 分钟`;
+    if(minutes < 60)
+        return `${minutes} 分钟`;
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    const mins = minutes % 60;
+    const parts: string[] = [];
+    if(days > 0)
+        parts.push(`${days} 天`);
+    if(hours > 0)
+        parts.push(`${hours} 小时`);
+    if(mins > 0)
+        parts.push(`${mins} 分钟`);
+    return parts.join(' ');
 }
 function fillDirectMute(item:ChatReportItem){
     directMuteTarget.value = String(item.TargetUserId);
@@ -884,6 +911,10 @@ async function directMute(){
     const target = directMuteTarget.value.trim();
     if(!target){
         pop.value?.show('请输入目标用户ID或用户名','warning');
+        return;
+    }
+    if(directMuteDuration.value === 'custom' && directMuteMinutes.value < 1){
+        pop.value?.show('请填写自定义禁言时长，至少 1 分钟','warning');
         return;
     }
     if(directMuteMinutes.value < 1 || directMuteMinutes.value > 43200){
@@ -1770,17 +1801,29 @@ onUnmounted(()=>{
                     <p class="hint">无需经过举报核实，直接对指定用户设置限时禁言，同时作用于私聊和组内群发，不增加违规次数。站长本人和其他站长不能被禁言；若用户已有更长的禁言，将保留更晚的结束时间。</p>
                     <div class="directMuteForm">
                         <input v-model="directMuteTarget" class="muteTarget" placeholder="用户ID或用户名" @keyup.enter="directMute"/>
-                        <select v-model.number="directMuteMinutes">
-                            <option :value="5">5 分钟</option>
-                            <option :value="30">30 分钟</option>
-                            <option :value="60">1 小时</option>
-                            <option :value="360">6 小时</option>
-                            <option :value="1440">1 天</option>
-                            <option :value="10080">7 天</option>
-                            <option :value="43200">30 天</option>
+                        <select v-model="directMuteDuration">
+                            <option value="5">5 分钟</option>
+                            <option value="30">30 分钟</option>
+                            <option value="60">1 小时</option>
+                            <option value="360">6 小时</option>
+                            <option value="1440">1 天</option>
+                            <option value="10080">7 天</option>
+                            <option value="43200">30 天</option>
+                            <option value="custom">自定义</option>
                         </select>
+                        <div v-if="directMuteDuration==='custom'" class="muteCustom">
+                            <input v-model.number="muteCustomDay" class="muteNum" type="number" min="0" max="30" @change="clampMutePart('day')"/>
+                            <span>天</span>
+                            <input v-model.number="muteCustomHour" class="muteNum" type="number" min="0" max="23" @change="clampMutePart('hour')"/>
+                            <span>小时</span>
+                            <input v-model.number="muteCustomMinute" class="muteNum" type="number" min="0" max="59" @change="clampMutePart('minute')"/>
+                            <span>分钟</span>
+                            <span class="muteTotal" :class="{ over: customMuteMinutes > 43200 }">
+                                合计 {{ customMuteMinutes }} 分钟{{ customMuteMinutes > 43200 ? '，超过 30 天上限' : '' }}
+                            </span>
+                        </div>
                         <input v-model="directMuteReason" class="muteReason" placeholder="备注（可选，写入操作记录）" maxlength="200"/>
-                        <button class="dangerBtn" :disabled="directMuteLoading" @click="directMute">{{ directMuteLoading ? '处理中…' : '执行禁言' }}</button>
+                        <button class="dangerBtn" :disabled="directMuteLoading || directMuteMinutes < 1 || directMuteMinutes > 43200" @click="directMute">{{ directMuteLoading ? '处理中…' : '执行禁言' }}</button>
                     </div>
                 </div>
                 <p class="hint">会员举报私聊或组内群发消息后，由超管及以上核实。核实属实按该用户累计违规次数执行：第1次禁言5分钟、第2次1小时、第3次1天、第4次起转为游客。同一消息只处罚一次。超管聊天可被举报处罚，站长聊天不可举报或处罚。</p>
@@ -2380,6 +2423,31 @@ h2{
     .muteReason{
         flex: 1;
         min-width: 200px;
+    }
+    .muteNum{
+        width: 64px;
+    }
+    .muteCustom{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border: 1px dashed #fdba74;
+        border-radius: 6px;
+        background: #fffbeb;
+        span{
+            font-size: 12px;
+            color: #92400e;
+        }
+        .muteTotal{
+            margin-left: 4px;
+            color: #475569;
+        }
+        .muteTotal.over{
+            color: #dc2626;
+            font-weight: 600;
+        }
     }
 }
 .chatReportContent,.chatReportReason{
