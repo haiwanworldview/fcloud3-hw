@@ -1495,7 +1495,7 @@ onUnmounted(() => {
     align-items: center;
     justify-content: center;
     padding: 1px;
-    color: #c3ccd8;
+    color: #94a3b8;
     line-height: 0;
     transition: 0.15s;
 }
@@ -1513,7 +1513,7 @@ onUnmounted(() => {
 }
 .groupCard:hover .groupPin:not(.pinned),
 .groupCard:hover .groupMute:not(.muted) {
-    color: #93a3b8;
+    color: #475569;
 }
 .enter {
     margin-top: 8px;

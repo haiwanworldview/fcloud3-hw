@@ -1386,7 +1386,7 @@ h1 {
     align-items: center;
     justify-content: center;
     padding: 2px;
-    color: #c3ccd8;
+    color: #94a3b8;
     line-height: 0;
     transition: 0.15s;
 }
@@ -1404,7 +1404,7 @@ h1 {
 }
 .conversation:hover .convPin:not(.pinned),
 .conversation:hover .convMute:not(.muted) {
-    color: #93a3b8;
+    color: #475569;
 }
 .conversation:hover .convPin {
     opacity: 0.75;
