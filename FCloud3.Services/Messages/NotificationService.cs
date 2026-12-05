@@ -1,7 +1,9 @@
 ﻿using FCloud3.Entities.Messages;
+using FCloud3.Entities.Sys;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Wiki;
+using FCloud3.Repos.Sys;
 using FCloud3.Entities.Identities;
 
 namespace FCloud3.Services.Messages
@@ -18,6 +20,7 @@ namespace FCloud3.Services.Messages
         GroupMessageRepo groupMessageRepo,
         GroupMessageExtraRepo groupMessageExtraRepo,
         ChatReportRepo chatReportRepo,
+        UserConfigRepo userConfigRepo,
         IOperatingUserIdProvider operatingUserIdProvider
         )
     {
@@ -558,6 +561,16 @@ namespace FCloud3.Services.Messages
             });
         }
 
+        /// <summary>该用户是否把与某人的私聊设为免打扰</summary>
+        private bool IsChatMuted(int userId, int peerUserId)
+            => userConfigRepo.GetIntListForUser(userId, UserConfigType.MutedChats)
+                .Contains(peerUserId);
+
+        /// <summary>该用户是否把某个用户组群聊设为免打扰</summary>
+        private bool IsGroupMuted(int userId, int groupId)
+            => userConfigRepo.GetIntListForUser(userId, UserConfigType.MutedGroupChats)
+                .Contains(groupId);
+
         private static string DurationText(int minutes)
         {
             if (minutes >= 1440 && minutes % 1440 == 0)
@@ -707,6 +720,8 @@ namespace FCloud3.Services.Messages
             {
                 if (uid <= 0 || uid == sender)
                     continue;
+                if (IsGroupMuted(uid, groupId))
+                    continue;
                 notificationRepo.Add(new Notification()
                 {
                     Sender = sender,
@@ -726,6 +741,9 @@ namespace FCloud3.Services.Messages
         {
             var sender = operatingUserIdProvider.Get();
             if (receiverId <= 0 || receiverId == sender)
+                return;
+            //接收者把该私聊设为免打扰时，不进入通知中心
+            if (IsChatMuted(receiverId, sender))
                 return;
             notificationRepo.Add(new Notification
             {
@@ -750,6 +768,8 @@ namespace FCloud3.Services.Messages
             foreach (var uid in receiverIds.Distinct())
             {
                 if (uid <= 0 || skip.Contains(uid))
+                    continue;
+                if (IsGroupMuted(uid, groupId))
                     continue;
                 notificationRepo.Add(new Notification
                 {

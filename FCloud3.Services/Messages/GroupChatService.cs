@@ -99,6 +99,7 @@ namespace FCloud3.Services.Messages
 
             var items = new List<GroupChatGroupItem>();
             var pinnedGroupIds = userConfigRepo.GetIntList(UserConfigType.PinnedGroupChats);
+            var mutedGroupIds = userConfigRepo.GetIntList(UserConfigType.MutedGroupChats);
             foreach (var group in groups)
             {
                 var last = groupMessageRepo.LastOfGroup(group.Id);
@@ -120,6 +121,7 @@ namespace FCloud3.Services.Messages
                     unread?.Count ?? 0,
                     unread?.Mentions ?? 0,
                     pinnedGroupIds.Contains(group.Id),
+                    mutedGroupIds.Contains(group.Id),
                     lastSenderName,
                     last is not null && last.CreatorUserId == currentUserId));
             }
@@ -147,6 +149,28 @@ namespace FCloud3.Services.Messages
             if (!userConfigRepo.TogglePin(UserConfigType.PinnedGroupChats, groupId, pinned))
             {
                 errmsg = "置顶状态保存失败";
+                return false;
+            }
+            return true;
+        }
+
+        public bool TrySetMuted(int groupId, bool muted, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (groupId < 0 || userGroupRepo.GetById(groupId) is null)
+            {
+                errmsg = "用户组不存在";
+                return false;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能设置群聊免打扰";
+                return false;
+            }
+            if (!userConfigRepo.TogglePin(UserConfigType.MutedGroupChats, groupId, muted))
+            {
+                errmsg = "免打扰状态保存失败";
                 return false;
             }
             return true;
@@ -796,7 +820,7 @@ namespace FCloud3.Services.Messages
 
     public class GroupChatGroupItem(
         int groupId, string name, string? avatar, int memberCount, string lastMessage, string lastTime,
-        int unreadCount, int mentionCount, bool pinned,
+        int unreadCount, int mentionCount, bool pinned, bool muted,
         string lastSenderName = "", bool lastFromMe = false)
     {
         public int GroupId { get; set; } = groupId;
@@ -808,6 +832,8 @@ namespace FCloud3.Services.Messages
         public int UnreadCount { get; set; } = unreadCount;
         public int MentionCount { get; set; } = mentionCount;
         public bool Pinned { get; set; } = pinned;
+        /// <summary>是否对当前用户免打扰</summary>
+        public bool Muted { get; set; } = muted;
         /// <summary>最后一条消息的发送者名字，没有消息时为空</summary>
         public string LastSenderName { get; set; } = lastSenderName;
         /// <summary>最后一条消息是否由当前用户发出</summary>

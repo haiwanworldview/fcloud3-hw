@@ -96,6 +96,14 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        public IActionResult SetMuted(int userId, bool muted)
+        {
+            if (!_chatService.TrySetMuted(userId, muted, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(true);
+        }
+
+        [UserTypeRestricted]
         public IActionResult UserOnline(int userId)
         {
             if (userId <= 0)

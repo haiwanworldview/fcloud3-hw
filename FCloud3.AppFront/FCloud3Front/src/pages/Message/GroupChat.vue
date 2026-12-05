@@ -384,6 +384,16 @@ async function toggleGroupPin(group: GroupChatGroupItem) {
     }
 }
 
+async function toggleGroupMute(group: GroupChatGroupItem) {
+    const next = !group.Muted;
+    group.Muted = next;
+    const ok = await api.messages.groupChat.setMuted(group.GroupId, next);
+    if (!ok) {
+        group.Muted = !next;
+        errorText.value = '免打扰状态保存失败';
+    }
+}
+
 function resetQuoteState() {
     selectedQuote.value = null;
     quotePanelOpen.value = false;
@@ -931,7 +941,28 @@ onUnmounted(() => {
                                 @click.prevent.stop="toggleGroupPin(g)"
                                 @keydown.enter.prevent.stop="toggleGroupPin(g)"
                                 @keydown.space.prevent.stop="toggleGroupPin(g)"
-                            >📌</span>
+                            >
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                    <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7h5.98v-2c-1.66 0-3-1.34-3-3z"/>
+                                </svg>
+                            </span>
+                            <span
+                                class="groupMute"
+                                :class="{ muted: g.Muted }"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="g.Muted ? `取消免打扰 ${g.Name}` : `免打扰 ${g.Name}`"
+                                :title="g.Muted ? '消息免打扰中，点击恢复提醒' : '消息免打扰'"
+                                @click.prevent.stop="toggleGroupMute(g)"
+                                @keydown.enter.prevent.stop="toggleGroupMute(g)"
+                                @keydown.space.prevent.stop="toggleGroupMute(g)"
+                            >
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h12s-3-2-3-9"/>
+                                    <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+                                    <path v-if="g.Muted" d="M3 3l18 18"/>
+                                </svg>
+                            </span>
                         </div>
                         <div class="enter">进入 ›</div>
                         <span
@@ -1457,28 +1488,32 @@ onUnmounted(() => {
     justify-content: flex-end;
     gap: 6px;
 }
-.groupPin {
+.groupPin,
+.groupMute {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
     padding: 1px;
-    font-size: 14px;
-    line-height: 1;
-    opacity: 0.3;
-    filter: grayscale(1);
+    color: #c3ccd8;
+    line-height: 0;
     transition: 0.15s;
 }
 .groupPin:hover,
-.groupPin:focus-visible {
-    opacity: 0.8;
-    filter: none;
+.groupMute:hover,
+.groupPin:focus-visible,
+.groupMute:focus-visible {
+    color: #64748b;
 }
 .groupPin.pinned {
-    opacity: 1;
-    filter: none;
+    color: #f59e0b;
 }
-.groupCard:hover .groupPin {
-    opacity: 0.75;
+.groupMute.muted {
+    color: #ef4444;
 }
-.groupCard:hover .groupPin.pinned {
-    opacity: 1;
+.groupCard:hover .groupPin:not(.pinned),
+.groupCard:hover .groupMute:not(.muted) {
+    color: #93a3b8;
 }
 .enter {
     margin-top: 8px;

@@ -32,6 +32,10 @@ namespace FCloud3.Entities.Sys
         /// <summary>邮箱提醒时效（新消息未读多少分钟后提醒），ValueNum0: 分钟</summary>
         EmailNotifyDelayMinutes = 16,
         /// <summary>上次发送未读提醒邮件的时间，ValueStr0: ISO 时间</summary>
-        EmailNotifyLastSentAt = 17
+        EmailNotifyLastSentAt = 17,
+        /// <summary>设为免打扰的私聊对象，ValueStr0: int 列表</summary>
+        MutedChats = 18,
+        /// <summary>设为免打扰的用户组群聊，ValueStr0: int 列表</summary>
+        MutedGroupChats = 19
     }
 }

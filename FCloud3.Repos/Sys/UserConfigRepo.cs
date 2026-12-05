@@ -19,14 +19,32 @@ namespace FCloud3.Repos.Sys
         {
             if (_userIdProvider.Get() <= 0)
                 return [];
-            var value = Mine(type).OrderByDescending(x => x.Id)
+            return GetIntListCore(Mine(type).OrderByDescending(x => x.Id)
+                .Select(x => x.ValueStr0).FirstOrDefault());
+        }
+
+        /// <summary>读取指定用户（不是当前登录用户）的某项 id 列表配置，供发送消息时判断免打扰</summary>
+        public List<int> GetIntListForUser(int userId, UserConfigType type)
+        {
+            if (userId <= 0)
+                return [];
+            var value = Existing
+                .Where(x => x.CreatorUserId == userId
+                    && x.On == UserConfigOn.User && x.Type == type)
+                .OrderByDescending(x => x.Id)
                 .Select(x => x.ValueStr0).FirstOrDefault();
+            return GetIntListCore(value);
+        }
+
+        private static List<int> GetIntListCore(string? value)
+        {
             if (string.IsNullOrWhiteSpace(value))
                 return [];
             try
             {
                 var ids = JsonSerializer.Deserialize<List<int>>(value) ?? [];
-                return ids.Where(x => x > 0).Distinct().ToList();
+                //0 是合法目标：默认用户组的 Id 就是 0
+                return ids.Where(x => x >= 0).Distinct().ToList();
             }
             catch
             {
@@ -38,7 +56,8 @@ namespace FCloud3.Repos.Sys
         {
             if (_userIdProvider.Get() <= 0)
                 return;
-            var normalized = ids.Where(x => x > 0).Distinct().ToList();
+            //0 是合法目标：默认用户组的 Id 就是 0
+            var normalized = ids.Where(x => x >= 0).Distinct().ToList();
             var json = JsonSerializer.Serialize(normalized);
             var config = Mine(type).OrderByDescending(x => x.Id).FirstOrDefault();
             if (config is null)

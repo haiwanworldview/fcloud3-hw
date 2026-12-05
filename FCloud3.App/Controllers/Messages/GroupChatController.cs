@@ -51,6 +51,14 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        public IActionResult SetMuted(int groupId, bool muted)
+        {
+            if (!_groupChatService.TrySetMuted(groupId, muted, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(true);
+        }
+
+        [UserTypeRestricted]
         [UserActiveOperation]
         [RateLimited(slidingWindowMs: 60000, maxCountWithin: 20)]
         public IActionResult Send([FromBody] GroupChatSendRequest req)

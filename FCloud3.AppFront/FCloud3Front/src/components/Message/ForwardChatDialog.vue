@@ -187,6 +187,7 @@ async function findDirectUser() {
             LastTime: '',
             UnreadCount: 0,
             Pinned: false,
+            Muted: false,
             Avatar: user.AvatarSrc || userDefaultAvatar
         })
     }

@@ -1463,6 +1463,12 @@ export class Api{
                     "/api/Chat/SetPinned", "postForm", {userId, pinned}
                 )
                 return resp.success
+            },
+            setMuted: async(userId:number, muted:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/SetMuted", "postForm", {userId, muted}
+                )
+                return resp.success
             }
         },
         groupChat:{
@@ -1497,6 +1503,12 @@ export class Api{
             setPinned: async(groupId:number, pinned:boolean)=>{
                 const resp = await this.httpClient.request(
                     "/api/GroupChat/SetPinned", "postForm", {groupId, pinned}
+                )
+                return resp.success
+            },
+            setMuted: async(groupId:number, muted:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/SetMuted", "postForm", {groupId, muted}
                 )
                 return resp.success
             },

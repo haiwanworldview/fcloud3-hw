@@ -5,6 +5,7 @@
     LastTime: string
     UnreadCount: number
     Pinned: boolean
+    Muted: boolean
     Avatar: string
 }
 

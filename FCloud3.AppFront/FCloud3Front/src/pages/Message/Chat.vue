@@ -304,6 +304,16 @@ async function toggleConversationPin(conv: ChatConversation) {
     }
 }
 
+async function toggleConversationMute(conv: ChatConversation) {
+    const next = !conv.Muted;
+    conv.Muted = next;
+    const ok = await api.messages.chat.setMuted(conv.UserId, next);
+    if (!ok) {
+        conv.Muted = !next;
+        errorText.value = '免打扰状态保存失败';
+    }
+}
+
 async function markActiveRead() {
     if (activeUserId.value <= 0)
         return;
@@ -527,7 +537,8 @@ function updateConversationAfterSend(targetId: number, res: ChatMessage) {
             LastContent: preview,
             LastTime: res.Time,
             UnreadCount: 0,
-            Pinned: false
+            Pinned: false,
+            Muted: false
         });
     }
 }
@@ -881,7 +892,28 @@ onUnmounted(() => {
                             @click.stop="toggleConversationPin(c)"
                             @keydown.enter.stop.prevent="toggleConversationPin(c)"
                             @keydown.space.stop.prevent="toggleConversationPin(c)"
-                        >📌</span>
+                        >
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7h5.98v-2c-1.66 0-3-1.34-3-3z"/>
+                            </svg>
+                        </span>
+                        <span
+                            class="convMute"
+                            :class="{ muted: c.Muted }"
+                            role="button"
+                            tabindex="0"
+                            :aria-label="c.Muted ? `取消免打扰 ${c.UserName}` : `免打扰 ${c.UserName}`"
+                            :title="c.Muted ? '消息免打扰中，点击恢复提醒' : '消息免打扰'"
+                            @click.stop="toggleConversationMute(c)"
+                            @keydown.enter.stop.prevent="toggleConversationMute(c)"
+                            @keydown.space.stop.prevent="toggleConversationMute(c)"
+                        >
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h12s-3-2-3-9"/>
+                                <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+                                <path v-if="c.Muted" d="M3 3l18 18"/>
+                            </svg>
+                        </span>
                     </button>
                 </div>
             </aside>
@@ -1225,7 +1257,7 @@ h1 {
 }
 .sidebar {
     display: flex;
-    flex: 0 0 276px;
+    flex: 0 0 310px;
     flex-direction: column;
     min-width: 0;
     border-right: 1px solid #e2e8f0;
@@ -1285,9 +1317,9 @@ h1 {
 .conversation {
     display: flex;
     width: 100%;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
-    padding: 12px 12px;
+    padding: 12px 10px;
     border: none;
     border-bottom: 1px solid #edf2f7;
     background: transparent;
@@ -1347,23 +1379,32 @@ h1 {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.convPin {
+.convPin,
+.convMute {
+    display: inline-flex;
     flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
     padding: 2px;
-    font-size: 14px;
-    line-height: 1;
-    opacity: 0.3;
-    filter: grayscale(1);
+    color: #c3ccd8;
+    line-height: 0;
     transition: 0.15s;
 }
 .convPin:hover,
-.convPin:focus-visible {
-    opacity: 0.8;
-    filter: none;
+.convMute:hover,
+.convPin:focus-visible,
+.convMute:focus-visible {
+    color: #64748b;
 }
 .convPin.pinned {
-    opacity: 1;
-    filter: none;
+    color: #f59e0b;
+}
+.convMute.muted {
+    color: #ef4444;
+}
+.conversation:hover .convPin:not(.pinned),
+.conversation:hover .convMute:not(.muted) {
+    color: #93a3b8;
 }
 .conversation:hover .convPin {
     opacity: 0.75;

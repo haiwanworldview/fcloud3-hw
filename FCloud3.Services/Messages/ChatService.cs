@@ -74,6 +74,7 @@ namespace FCloud3.Services.Messages
 
             var extras = extraRepo.GetByMessageIds(recentMessages.Select(x => x.Id));
             var pinnedUserIds = userConfigRepo.GetIntList(UserConfigType.PinnedChats);
+            var mutedUserIds = userConfigRepo.GetIntList(UserConfigType.MutedChats);
 
             var conversations = recentMessages
                 .GroupBy(x => x.CreatorUserId == currentUserId ? x.ReceiverId : x.CreatorUserId)
@@ -90,7 +91,8 @@ namespace FCloud3.Services.Messages
                         Preview(last.Content, extras.GetValueOrDefault(last.Id)),
                         last.Created,
                         unread,
-                        pinnedUserIds.Contains(x.Key));
+                        pinnedUserIds.Contains(x.Key),
+                        mutedUserIds.Contains(x.Key));
                 })
                 .OrderByDescending(x => x.LastTimeValue)
                 .ToList();
@@ -146,6 +148,28 @@ namespace FCloud3.Services.Messages
             if (!userConfigRepo.TogglePin(UserConfigType.PinnedChats, peerUserId, pinned))
             {
                 errmsg = "置顶状态保存失败";
+                return false;
+            }
+            return true;
+        }
+
+        public bool TrySetMuted(int peerUserId, bool muted, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (peerUserId <= 0 || peerUserId == currentUserId)
+            {
+                errmsg = "请选择有效的聊天对象";
+                return false;
+            }
+            if (userRepo.GetById(peerUserId) is null)
+            {
+                errmsg = "找不到该用户，或该账户已注销";
+                return false;
+            }
+            if (!userConfigRepo.TogglePin(UserConfigType.MutedChats, peerUserId, muted))
+            {
+                errmsg = "免打扰状态保存失败";
                 return false;
             }
             return true;
@@ -648,7 +672,8 @@ namespace FCloud3.Services.Messages
             string lastContent,
             DateTime lastTimeValue,
             int unreadCount,
-            bool pinned)
+            bool pinned,
+            bool muted)
         {
             public int UserId { get; set; } = userId;
             public string UserName { get; set; } = userName;
@@ -656,6 +681,8 @@ namespace FCloud3.Services.Messages
             public string LastTime { get; set; } = lastTimeValue.ToString("yyyy-MM-dd HH:mm");
             public int UnreadCount { get; set; } = unreadCount;
             public bool Pinned { get; set; } = pinned;
+            /// <summary>是否对当前用户免打扰</summary>
+            public bool Muted { get; set; } = muted;
             public string Avatar { get; set; } = User.defaultAvatar;
             [JsonIgnore]
             public DateTime LastTimeValue { get; set; } = lastTimeValue;
