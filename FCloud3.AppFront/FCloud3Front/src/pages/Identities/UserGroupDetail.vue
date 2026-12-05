@@ -74,8 +74,9 @@ async function uploadGroupAvatar() {
     }
     uploadingGroupAvatar.value = true;
     try {
+        //素材名称最多 16 字，这里用短名前缀 + 时间尾数，避免超长被拒
         const materialId = await api.files.material.add(
-            `用户组头像_${Date.now()}`,
+            `组头像_${Date.now().toString().slice(-9)}`,
             "",
             groupAvatarFile.value
         );
