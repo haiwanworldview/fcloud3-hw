@@ -9,7 +9,7 @@ import SideBar from '@/components/SideBar.vue';
 import Pop from '@/components/Pop.vue';
 import Notice from '@/components/Notice.vue';
 
-const onlyMine = ref<boolean>(true);
+const onlyMine = ref<boolean>(false);
 const columns:IndexColumn[] = [
     {
         name:"Id",
