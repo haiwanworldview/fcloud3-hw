@@ -23,7 +23,7 @@ const {jumpToChat, jumpToGroupChat} = useMessageRoutesJump();
 const idenStore = useIdentityInfoStore();
 
 let loading = false;
-async function load(){
+async function load(initial = false){
     if(loading)
         return;
     if(idenStore.iden.Id <= 0)
@@ -35,8 +35,11 @@ async function load(){
         totalCount.value = res.TotalCount;
         notifs.value.push(...res.Items);
         loaded.value = true;
-        const unreadCount = res.Items.filter(x=>!x.Read).length;
-        notifCountStore.setCount(unreadCount);
+        if(initial){
+            //顶栏红点总数以服务端 Count 为准，不能用当前页里的未读数覆盖，
+            //否则多页未读时红点会被压低、轮询后又恢复，表现为红点乱跳
+            notifCountStore.enforceRefresh();
+        }
     }
 }
 async function markRead(id:number|"all", then?:()=>void) {
@@ -63,7 +66,7 @@ async function reloadNotifs(){
     notifs.value = [];
     totalCount.value = 0;
     loaded.value = false;
-    await load();
+    await load(true);
 }
 async function answerJoin(n:NotifViewItem, accept:boolean){
     const res = await api.identites.userGroup.answerJoinRequest(n.Id, accept);
@@ -102,12 +105,12 @@ async function jumpToWiki(id:number){
 // 身份异步获取：就绪后再拉一次通知
 watch(()=>idenStore.iden.Id, (id)=>{
     if(id > 0 && !loaded.value)
-        load();
+        load(true);
 })
 
 onMounted(async()=>{
     setTitleTo('通知消息')
-    await load();
+    await load(true);
 })
 onUnmounted(()=>{
     recoverTitle()
@@ -279,7 +282,7 @@ onUnmounted(()=>{
     </div>
     <Loading v-else></Loading>
     <div v-if="loaded && notifs.length == 0" class="empty">暂无通知</div>
-    <div v-if="totalCount>notifs.length" class="more" @click="load">加载更多</div>
+    <div v-if="totalCount>notifs.length" class="more" @click="load()">加载更多</div>
 </template>
 
 <style scoped lang="scss">
