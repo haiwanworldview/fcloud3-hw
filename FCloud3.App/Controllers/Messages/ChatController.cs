@@ -9,10 +9,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace FCloud3.App.Controllers.Messages
 {
     [Authorize]
-    public class ChatController(ChatService chatService, OnlinePresenceTracker onlinePresence) : Controller
+    public class ChatController(ChatService chatService, OnlinePresenceTracker onlinePresence,
+        TypingTracker typingTracker, HttpUserIdProvider httpUserIdProvider) : Controller
     {
         private readonly ChatService _chatService = chatService;
         private readonly OnlinePresenceTracker _onlinePresence = onlinePresence;
+        private readonly TypingTracker _typingTracker = typingTracker;
+        private readonly HttpUserIdProvider _httpUserIdProvider = httpUserIdProvider;
 
         [UserTypeRestricted]
         public IActionResult Conversations()
@@ -116,6 +119,32 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        [UserActiveOperation]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 30)]
+        public IActionResult Typing([FromBody] ChatTypingRequest req)
+        {
+            var userId = _httpUserIdProvider.Get();
+            if (userId <= 0)
+                return this.ApiFailedResp("未登录");
+            if (req.ReceiverId <= 0)
+                return this.ApiFailedResp("请指定聊天对象");
+            _typingTracker.Touch(userId);
+            return this.ApiResp();
+        }
+
+        [UserTypeRestricted]
+        public IActionResult TypingState(int userId)
+        {
+            if (userId <= 0)
+                return this.ApiFailedResp("请指定要查询的用户");
+            return this.ApiResp(new ChatTypingStateResult
+            {
+                UserId = userId,
+                Typing = _typingTracker.IsTyping(userId)
+            });
+        }
+
+        [UserTypeRestricted]
         public IActionResult UnreadCount()
         {
             return this.ApiResp(_chatService.UnreadCount());
@@ -125,6 +154,17 @@ namespace FCloud3.App.Controllers.Messages
         {
             public int UserId { get; set; }
             public bool Online { get; set; }
+        }
+
+        public class ChatTypingStateResult
+        {
+            public int UserId { get; set; }
+            public bool Typing { get; set; }
+        }
+
+        public class ChatTypingRequest
+        {
+            public int ReceiverId { get; set; }
         }
 
         public class ChatSendRequest

@@ -122,6 +122,8 @@ const firstUnreadId = ref(0);
 const messagesEl = ref<HTMLElement>();
 const composerEl = ref<HTMLTextAreaElement>();
 const fileInputEl = ref<HTMLInputElement>();
+const dragActive = ref(false);
+let dragDepth = 0;
 
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
 const showMemberOnly = computed(() => authChecked.value && loggedIn.value && !isMember.value);
@@ -614,26 +616,22 @@ function chooseFile() {
     fileInputEl.value?.click();
 }
 
-async function sendAttachment(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || groupId.value < 0)
-        return;
+async function uploadAttachment(file: File, note: string, quote: typeof selectedQuote.value) {
+    if (groupId.value < 0)
+        return null;
     errorText.value = '';
-    const quote = selectedQuote.value;
     uploading.value = true;
     const res = await api.messages.groupChat.sendAttachment(
         groupId.value,
         file,
-        draft.value.trim(),
+        note,
         quote?.Type ?? ChatQuoteType.None,
         quote?.TargetId ?? 0
     );
     uploading.value = false;
     if (!res) {
         errorText.value = '发送失败，请检查文件大小或稍后再试。';
-        return;
+        return null;
     }
     messages.value.push(res);
     queueImageLoads([res]);
@@ -642,6 +640,66 @@ async function sendAttachment(event: Event) {
     quotePanelOpen.value = false;
     mentionOpen.value = false;
     await scrollBottom(true);
+    return res;
+}
+
+async function sendAttachment(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || groupId.value < 0)
+        return;
+    await uploadAttachment(file, draft.value.trim(), selectedQuote.value);
+}
+
+async function uploadDroppedFiles(files: File[]) {
+    if (groupId.value < 0 || uploading.value || files.length === 0)
+        return;
+    const quote = selectedQuote.value;
+    const note = draft.value.trim();
+    let first = true;
+    for (const file of files) {
+        const res = await uploadAttachment(file, first ? note : '', quote);
+        first = false;
+        if (!res)
+            break;
+    }
+}
+
+function dropHasFiles(e: DragEvent) {
+    return Array.from(e.dataTransfer?.types ?? []).includes('Files');
+}
+
+function onDragEnter(e: DragEvent) {
+    if (!dropHasFiles(e))
+        return;
+    e.preventDefault();
+    dragDepth++;
+    dragActive.value = true;
+}
+
+function onDragOver(e: DragEvent) {
+    if (dropHasFiles(e))
+        e.preventDefault();
+}
+
+function onDragLeave(e: DragEvent) {
+    if (!dropHasFiles(e))
+        return;
+    dragDepth--;
+    if (dragDepth <= 0) {
+        dragDepth = 0;
+        dragActive.value = false;
+    }
+}
+
+function onDrop(e: DragEvent) {
+    e.preventDefault();
+    dragDepth = 0;
+    dragActive.value = false;
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (files.length > 0)
+        void uploadDroppedFiles(files);
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -1038,7 +1096,12 @@ onUnmounted(() => {
                 <RouterLink to="/GroupChat">返回用户组列表</RouterLink>
             </div>
             <div v-else-if="!historyLoaded" class="loadingWrap"><Loading></Loading></div>
-            <div v-else class="threadBody">
+            <div v-else class="threadBody"
+                @dragenter="onDragEnter" @dragover="onDragOver"
+                @dragleave="onDragLeave" @drop="onDrop">
+                <div v-if="dragActive" class="dropOverlay">
+                    <div class="dropOverlayBox">松开鼠标，上传图片 / 文件</div>
+                </div>
                 <div ref="messagesEl" class="messageList">
                     <button
                         v-if="unreadSummary && unreadSummary.Count > 0"
@@ -1697,6 +1760,7 @@ onUnmounted(() => {
     border-radius: 14px;
     overflow: hidden;
     background: #f8fafc;
+    position: relative;
 }
 .messageList {
     flex: 1;
@@ -2420,6 +2484,28 @@ textarea:focus {
 }
 .hiddenFileInput {
     display: none;
+}
+.dropOverlay {
+    position: absolute;
+    inset: 12px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(37, 99, 235, 0.08);
+    border: 2px dashed #3b82f6;
+    border-radius: 14px;
+    pointer-events: none;
+}
+.dropOverlayBox {
+    padding: 18px 28px;
+    background: #fff;
+    border: 1px solid #3b82f6;
+    border-radius: 12px;
+    color: #2563eb;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.18);
 }
 .quotePanel {
     position: absolute;

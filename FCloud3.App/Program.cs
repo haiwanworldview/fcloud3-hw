@@ -37,6 +37,8 @@ try
     builder.Services.AddHostedService<FCloud3.App.Services.EmailNotifyReminderService>();
     //在线状态记录（进程内），私聊页用它判断对方是否在线
     builder.Services.AddSingleton<FCloud3.App.Services.OnlinePresenceTracker>();
+    //正在输入状态记录（进程内），私聊页用它显示“对方正在输入”
+    builder.Services.AddSingleton<FCloud3.App.Services.TypingTracker>();
     //添加jwt鉴权(authentication)
     builder.Services.AddJwtAuthentication(c);
     //添加跨域配置

@@ -1458,6 +1458,19 @@ export class Api{
                 if(resp.success)
                     return resp.data as { UserId: number, Online: boolean }
             },
+            typing: async(receiverId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/Typing", "postRaw", {receiverId}
+                )
+                return resp.success
+            },
+            typingState: async(userId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/TypingState", "get", {userId}
+                )
+                if(resp.success)
+                    return resp.data as { UserId: number, Typing: boolean }
+            },
             setPinned: async(userId:number, pinned:boolean)=>{
                 const resp = await this.httpClient.request(
                     "/api/Chat/SetPinned", "postForm", {userId, pinned}

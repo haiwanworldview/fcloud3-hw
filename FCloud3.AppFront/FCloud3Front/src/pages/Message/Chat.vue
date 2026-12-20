@@ -56,6 +56,8 @@ const activeUserName = ref('');
 const activeUserAvatar = ref(userDefaultAvatar);
 const activeUserType = ref(0);
 const peerOnline = ref(false);
+const peerTyping = ref(false);
+const dragActive = ref(false);
 const messages = ref<ChatMessage[]>([]);
 const hasMore = ref(false);
 const listLoaded = ref(false);
@@ -124,12 +126,15 @@ const reportSubmitting = ref(false);
 const reportError = ref('');
 
 let presenceTimer: number | undefined;
+let typingPollTimer: number | undefined;
 let conversationTimer: number | undefined;
 let activeTimer: number | undefined;
 let highlightTimer: number | undefined;
 let loadToken = 0;
 let refreshingConversations = false;
 let refreshingActive = false;
+let lastTypingReportAt = 0;
+let dragDepth = 0;
 
 function parseUserId(raw: unknown): number {
     const value = Array.isArray(raw) ? raw[0] : raw;
@@ -382,6 +387,33 @@ async function refreshPeerOnline() {
     peerOnline.value = !!res?.Online;
 }
 
+async function refreshPeerTyping() {
+    const userId = activeUserId.value;
+    if (userId <= 0) {
+        peerTyping.value = false;
+        return;
+    }
+    const res = await api.messages.chat.typingState(userId);
+    if (userId !== activeUserId.value)
+        return;
+    peerTyping.value = !!res?.Typing;
+}
+
+async function reportTyping() {
+    const receiverId = activeUserId.value;
+    if (receiverId <= 0 || !draft.value.trim())
+        return;
+    const now = Date.now();
+    if (now - lastTypingReportAt < 2000)
+        return;
+    lastTypingReportAt = now;
+    await api.messages.chat.typing(receiverId);
+}
+
+function onComposerInput() {
+    void reportTyping();
+}
+
 async function openConversation(userId: number) {
     if (userId <= 0)
         return;
@@ -389,9 +421,12 @@ async function openConversation(userId: number) {
     quotePanelOpen.value = false;
     activeUserId.value = userId;
     peerOnline.value = false;
+    peerTyping.value = false;
+    lastTypingReportAt = 0;
     const token = ++loadToken;
     await loadConversation(userId, token);
     void refreshPeerOnline();
+    void refreshPeerTyping();
 }
 
 async function syncFromRoute() {
@@ -405,6 +440,8 @@ async function syncFromRoute() {
         loadToken++;
         activeUserId.value = 0;
         peerOnline.value = false;
+        peerTyping.value = false;
+        lastTypingReportAt = 0;
         activeUserName.value = '';
         activeUserAvatar.value = userDefaultAvatar;
         messages.value = [];
@@ -496,6 +533,8 @@ async function refreshActive() {
         if (incoming.length === 0)
             return;
         const hasPeerMessage = incoming.some(x => !x.FromMe);
+        if (hasPeerMessage)
+            peerTyping.value = false;
         if (hasPeerMessage && wasNearBottom)
             resetUnreadSummary();
         messages.value.push(...incoming);
@@ -649,36 +688,95 @@ function chooseFile() {
     fileInputEl.value?.click();
 }
 
-async function sendAttachment(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file)
-        return;
+async function uploadAttachment(file: File, note: string, quote: SelectedQuote | null) {
     if (activeUserId.value <= 0)
-        return;
+        return null;
     const targetId = activeUserId.value;
-    const quote = selectedQuote.value;
     uploading.value = true;
     const res = await api.messages.chat.sendAttachment(
         targetId,
         file,
-        draft.value.trim(),
+        note,
         quote?.Type ?? ChatQuoteType.None,
         quote?.TargetId ?? 0
     );
     uploading.value = false;
     if (!res) {
         void loadModerationStatus();
-        return;
+        return null;
     }
-    draft.value = '';
-    selectedQuote.value = null;
-    quotePanelOpen.value = false;
     messages.value.push(res);
     queueImageLoads([res]);
     updateConversationAfterSend(targetId, res);
     await scrollToBottom(true);
+    return res;
+}
+
+async function sendAttachment(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || activeUserId.value <= 0)
+        return;
+    const res = await uploadAttachment(file, draft.value.trim(), selectedQuote.value);
+    if (res) {
+        draft.value = '';
+        selectedQuote.value = null;
+        quotePanelOpen.value = false;
+    }
+}
+
+async function uploadDroppedFiles(files: File[]) {
+    if (activeUserId.value <= 0 || uploading.value || files.length === 0)
+        return;
+    const quote = selectedQuote.value;
+    const note = draft.value.trim();
+    let first = true;
+    for (const file of files) {
+        const res = await uploadAttachment(file, first ? note : '', quote);
+        first = false;
+        if (!res)
+            break;
+    }
+    draft.value = '';
+    selectedQuote.value = null;
+    quotePanelOpen.value = false;
+}
+
+function dropHasFiles(e: DragEvent) {
+    return Array.from(e.dataTransfer?.types ?? []).includes('Files');
+}
+
+function onDragEnter(e: DragEvent) {
+    if (!dropHasFiles(e))
+        return;
+    e.preventDefault();
+    dragDepth++;
+    dragActive.value = true;
+}
+
+function onDragOver(e: DragEvent) {
+    if (dropHasFiles(e))
+        e.preventDefault();
+}
+
+function onDragLeave(e: DragEvent) {
+    if (!dropHasFiles(e))
+        return;
+    dragDepth--;
+    if (dragDepth <= 0) {
+        dragDepth = 0;
+        dragActive.value = false;
+    }
+}
+
+function onDrop(e: DragEvent) {
+    e.preventDefault();
+    dragDepth = 0;
+    dragActive.value = false;
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (files.length > 0)
+        void uploadDroppedFiles(files);
 }
 
 function onComposerKeydown(event: KeyboardEvent) {
@@ -838,6 +936,10 @@ onMounted(() => {
         if (!document.hidden && activeUserId.value > 0)
             void refreshPeerOnline();
     }, 20000);
+    typingPollTimer = window.setInterval(() => {
+        if (!document.hidden && activeUserId.value > 0)
+            void refreshPeerTyping();
+    }, 3000);
     document.addEventListener('visibilitychange', syncVisibleChat);
     window.addEventListener('focus', syncVisibleChat);
 });
@@ -852,6 +954,8 @@ onUnmounted(() => {
         window.clearInterval(activeTimer);
     if (presenceTimer)
         window.clearInterval(presenceTimer);
+    if (typingPollTimer)
+        window.clearInterval(typingPollTimer);
     if (highlightTimer)
         window.clearTimeout(highlightTimer);
     clearImageUrls();
@@ -950,7 +1054,9 @@ onUnmounted(() => {
                 </div>
             </aside>
 
-            <main v-if="activeUserId > 0" class="thread">
+            <main v-if="activeUserId > 0" class="thread"
+                @dragenter="onDragEnter" @dragover="onDragOver"
+                @dragleave="onDragLeave" @drop="onDrop">
                 <header class="threadHead">
                     <button class="mobileBack" title="返回会话列表" @click="closeConversation">←</button>
                     <img class="avatar" :src="activeUserAvatar || userDefaultAvatar" :alt="activeUserName + ' 头像'"/>
@@ -960,14 +1066,18 @@ onUnmounted(() => {
                             <RouterLink :to="`/u/${activeUserName}`">查看主页</RouterLink>
                             <span
                                 class="presence"
-                                :class="{ online: peerOnline }"
-                                :title="peerOnline ? '对方当前在线' : '对方当前不在线'">
-                                <span class="presenceDot"></span>{{ peerOnline ? '在线' : '不在线' }}
+                                :class="{ online: peerOnline, typing: peerTyping }"
+                                :title="peerTyping ? '对方正在输入' : peerOnline ? '对方当前在线' : '对方当前不在线'">
+                                <span class="presenceDot"></span>{{ peerTyping ? '正在输入…' : peerOnline ? '在线' : '不在线' }}
                             </span>
                         </span>
                     </div>
                     <RouterLink class="threadSwitchLink" to="/GroupChat">群聊 ›</RouterLink>
                 </header>
+
+                <div v-if="dragActive" class="dropOverlay">
+                    <div class="dropOverlayBox">松开鼠标，上传图片 / 文件</div>
+                </div>
 
                 <div ref="messagesEl" class="messageArea">
                     <div v-if="loadingHistory" class="centerHint">正在加载聊天记录...</div>
@@ -1058,6 +1168,11 @@ onUnmounted(() => {
                             </div>
                         </template>
                     </template>
+                    <div v-if="peerTyping" class="typingRow">
+                        <div class="typingBubble">
+                            <span></span><span></span><span></span>
+                        </div>
+                    </div>
                 </div>
 
                 <footer class="composer">
@@ -1149,7 +1264,8 @@ onUnmounted(() => {
                         maxlength="512"
                         :disabled="isMuted"
                         :placeholder="isMuted ? '禁言期间不能发送消息' : '输入消息，Enter 发送，Shift+Enter 换行'"
-                        @keydown="onComposerKeydown"></textarea>
+                        @keydown="onComposerKeydown"
+                        @input="onComposerInput"></textarea>
                     <div class="composerBar">
                         <span class="counter" :class="{ over: draft.length > 512 }">{{ draft.length }}/512</span>
                         <button class="sendBtn" :disabled="!canSend || uploading" @click="sendMessage">
@@ -1554,6 +1670,7 @@ h1 {
     min-width: 0;
     flex: 1;
     flex-direction: column;
+    position: relative;
 }
 .threadHead {
     display: flex;
@@ -1606,6 +1723,61 @@ h1 {
 }
 .presence.online .presenceDot {
     background: #22c55e;
+}
+.presence.typing {
+    color: #2563eb;
+}
+.presence.typing .presenceDot {
+    background: #3b82f6;
+}
+.typingRow {
+    display: flex;
+    padding: 6px 18px;
+}
+.typingBubble {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.typingBubble span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #94a3b8;
+    animation: typingDot 1.2s infinite ease-in-out;
+}
+.typingBubble span:nth-child(2) { animation-delay: 0.18s; }
+.typingBubble span:nth-child(3) { animation-delay: 0.36s; }
+@keyframes typingDot {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-4px); opacity: 1; }
+}
+.dropOverlay {
+    position: absolute;
+    inset: 12px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(37, 99, 235, 0.08);
+    border: 2px dashed #3b82f6;
+    border-radius: 14px;
+    pointer-events: none;
+}
+.dropOverlayBox {
+    padding: 18px 28px;
+    background: #fff;
+    border: 1px solid #3b82f6;
+    border-radius: 12px;
+    color: #2563eb;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.18);
 }
 .mobileBack {
     display: none;
