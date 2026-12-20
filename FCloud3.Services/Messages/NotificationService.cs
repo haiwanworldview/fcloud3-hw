@@ -1,4 +1,5 @@
-﻿using FCloud3.Entities.Messages;
+using System.Text.RegularExpressions;
+using FCloud3.Entities.Messages;
 using FCloud3.Entities.Sys;
 using FCloud3.Repos.Messages;
 using FCloud3.Repos.Identities;
@@ -580,8 +581,13 @@ namespace FCloud3.Services.Messages
             return $"{minutes} 分钟";
         }
 
+        private static bool IsSticker(string? content)
+            => Regex.IsMatch((content ?? "").Trim(), @"^\[表情:[^\]]+\]$");
+
         private static string Preview(string? content, ChatMessageExtra? extra)
         {
+            if (IsSticker(content))
+                return "[表情]";
             var text = (content ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
             if (text.Length > 0)
                 return text.Length > 40 ? text[..40] + "..." : text;
@@ -596,6 +602,8 @@ namespace FCloud3.Services.Messages
 
         private static string Preview(string? content, GroupMessageExtra? extra)
         {
+            if (IsSticker(content))
+                return "[表情]";
             var text = (content ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
             if (text.Length > 0)
                 return text.Length > 40 ? text[..40] + "..." : text;

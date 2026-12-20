@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import jsfd from 'js-file-download';
 import { injectApi } from '@/provides';
@@ -24,6 +24,13 @@ import {
 import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
 import { ChatForwardSourceKind } from '@/models/messages/chatForward';
+import {
+    stickers,
+    stickerToken,
+    stickerKeyOf,
+    stickerSrcOf,
+    stickerPreviewText
+} from '@/utils/stickers';
 
 const props = defineProps<{
     groupId?: string
@@ -90,6 +97,7 @@ const userActionCanMention = computed(() => userActionIsMember.value && !isMuted
 
 const selectedQuote = ref<SelectedQuote | null>(null);
 const quotePanelOpen = ref(false);
+const stickerPanelOpen = ref(false);
 const quoteSearchType = ref<QuoteSearchType>('file');
 const quoteKeyword = ref('');
 const quoteResults = ref<QuickSearchResultItem[]>([]);
@@ -205,6 +213,8 @@ function attachmentLabel(m: GroupChatMessage): string {
 }
 
 function messagePreview(m: GroupChatMessage): string {
+    if (stickerKeyOf(m.Content))
+        return '[表情]';
     const text = (m.Content || '').replace(/\s+/g, ' ').trim();
     if (text)
         return text.length > 60 ? text.slice(0, 60) + '...' : text;
@@ -571,6 +581,35 @@ async function send() {
     await scrollBottom(true);
 }
 
+function toggleStickerPanel() {
+    stickerPanelOpen.value = !stickerPanelOpen.value;
+    if (stickerPanelOpen.value) {
+        quotePanelOpen.value = false;
+        mentionOpen.value = false;
+    }
+}
+
+async function sendSticker(key: string) {
+    if (!isMember.value || isMuted.value || sending.value || groupId.value < 0)
+        return;
+    errorText.value = '';
+    sending.value = true;
+    const res = await api.messages.groupChat.send(
+        groupId.value,
+        stickerToken(key),
+        ChatQuoteType.None,
+        0
+    );
+    sending.value = false;
+    if (!res) {
+        errorText.value = '发送失败，请稍后再试。';
+        void loadModerationStatus();
+        return;
+    }
+    messages.value.push(res);
+    await scrollBottom(true);
+}
+
 function chooseFile() {
     fileInputEl.value?.click();
 }
@@ -925,7 +964,7 @@ onUnmounted(() => {
                         <div class="groupName">{{ g.Name }}</div>
                         <div class="groupMeta">{{ g.MemberCount }} 名成员</div>
                         <div class="lastMessage">
-                            <span v-if="g.MentionCount > 0" class="atMeTag">[有人@我]</span><span v-if="g.LastMessage && g.LastSenderName && !g.LastFromMe" class="lastSender">{{ g.LastSenderName }}:</span><span>{{ g.LastMessage || '暂无群发消息' }}</span>
+                            <span v-if="g.MentionCount > 0" class="atMeTag">[有人@我]</span><span v-if="g.LastMessage && g.LastSenderName && !g.LastFromMe" class="lastSender">{{ g.LastSenderName }}:</span><span>{{ stickerPreviewText(g.LastMessage) || '暂无群发消息' }}</span>
                         </div>
                     </div>
                     <div class="groupRight">
@@ -1065,7 +1104,7 @@ onUnmounted(() => {
                                     <span class="quoteType">{{ m.Quote.TypeText }}</span>
                                     <span class="quoteMain">
                                         <strong>{{ m.Quote.Title }}</strong>
-                                        <span v-if="m.Quote.Preview" class="quotePreview">{{ m.Quote.Preview }}</span>
+                                        <span v-if="m.Quote.Preview" class="quotePreview">{{ stickerPreviewText(m.Quote.Preview) }}</span>
                                         <span v-else-if="m.Quote.Subtitle" class="quotePreview">{{ m.Quote.Subtitle }}</span>
                                     </span>
                                 </button>
@@ -1085,7 +1124,10 @@ onUnmounted(() => {
                                     <button class="fileDownload" @click.stop="downloadAttachment(m)">下载</button>
                                 </div>
 
-                                <div v-if="m.Content" class="textBody">
+                                <div v-if="stickerSrcOf(m.Content)" class="stickerBody">
+                                    <img class="stickerImg" :src="stickerSrcOf(m.Content)" :alt="'表情 ' + stickerKeyOf(m.Content)"/>
+                                </div>
+                                <div v-else-if="m.Content" class="textBody">
                                     <template v-for="(p, i) in messageParts(m)" :key="i">
                                         <span v-if="p.mention" class="mention">{{ p.text }}</span>
                                         <span v-else>{{ p.text }}</span>
@@ -1170,12 +1212,29 @@ onUnmounted(() => {
                         <div class="toolBtns">
                             <button class="toolBtn" :class="{ active: mentionOpen }" :disabled="isMuted" @click="toggleMention">@ 提及成员</button>
                             <button class="toolBtn" :class="{ active: quotePanelOpen }" :disabled="isMuted" @click="toggleQuotePanel">引用文件 / 素材 / 词条</button>
+                            <button class="toolBtn" :class="{ active: stickerPanelOpen }" :disabled="isMuted" @click="toggleStickerPanel">表情包</button>
                             <button class="toolBtn" :disabled="uploading || isMuted" @click="chooseFile">
                                 {{ uploading ? '发送中…' : '发送图片 / 文件' }}
                             </button>
                             <input ref="fileInputEl" class="hiddenFileInput" type="file" @change="sendAttachment" />
                         </div>
                         <span class="composerHint">Enter 发送，Shift + Enter 换行</span>
+                    </div>
+                    <div v-if="stickerPanelOpen" class="stickerPanel">
+                        <div class="stickerPanelHead">
+                            <span>选择表情包，点击即发送</span>
+                            <button class="closeSticker" title="收起表情" @click="stickerPanelOpen = false">×</button>
+                        </div>
+                        <div class="stickerGrid">
+                            <button
+                                v-for="s in stickers"
+                                :key="s.Key"
+                                class="stickerItem"
+                                :title="s.Name"
+                                @click="sendSticker(s.Key)">
+                                <img :src="`/stickers/${s.Key}`" :alt="s.Name"/>
+                            </button>
+                        </div>
                     </div>
                     <div class="composerRow">
                         <textarea
@@ -1890,6 +1949,70 @@ onUnmounted(() => {
     padding: 8px 14px 12px;
     border-top: 1px solid #e2e8f0;
     background: #fff;
+}
+.stickerBody {
+    line-height: 0;
+}
+.stickerImg {
+    display: block;
+    width: 108px;
+    max-height: 108px;
+    height: auto;
+    margin: -2px;
+    user-select: none;
+}
+.stickerPanel {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 8px 10px 10px;
+    margin-bottom: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+.stickerPanelHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 8px;
+}
+.closeSticker {
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.closeSticker:hover {
+    color: #475569;
+}
+.stickerGrid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+}
+.stickerItem {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #fff;
+    padding: 4px;
+    cursor: pointer;
+    line-height: 0;
+    transition: border-color .15s, transform .15s;
+}
+.stickerItem:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    transform: translateY(-1px);
+}
+.stickerItem img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
 }
 .composerTools {
     display: flex;

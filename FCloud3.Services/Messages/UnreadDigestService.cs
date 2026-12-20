@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FCloud3.Entities.Messages;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Messages;
@@ -78,8 +79,13 @@ namespace FCloud3.Services.Messages
         private string? userName(int id)
             => id <= 0 ? null : userRepo.GetNameById(id);
 
+        private static bool IsSticker(string? content)
+            => Regex.IsMatch((content ?? "").Trim(), @"^\[表情:[^\]]+\]$");
+
         private static string Preview(string? content, GroupMessageExtra? extra)
         {
+            if (IsSticker(content))
+                return "[表情]";
             var text = OneLine(content);
             if (text.Length > 0)
                 return Truncate(text);
@@ -94,6 +100,8 @@ namespace FCloud3.Services.Messages
 
         private static string Preview(string? content, ChatMessageExtra? extra)
         {
+            if (IsSticker(content))
+                return "[表情]";
             var text = OneLine(content);
             if (text.Length > 0)
                 return Truncate(text);
