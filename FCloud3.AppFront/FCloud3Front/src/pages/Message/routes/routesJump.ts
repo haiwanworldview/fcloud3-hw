@@ -11,11 +11,14 @@ export function useMessageRoutesJump(){
         else
             router.push("/chat")
     }
+    const jumpToChatAll = () => {
+        router.push("/chatall")
+    }
     const jumpToGroupChat = (groupId?:number) => {
         if(groupId && groupId > 0)
             router.push({name:"groupChat", params:{groupId}})
         else
             router.push({name:"groupChat"})
     }
-    return { jumpToNotifs, jumpToChat, jumpToGroupChat }
+    return { jumpToNotifs, jumpToChat, jumpToChatAll, jumpToGroupChat }
 }

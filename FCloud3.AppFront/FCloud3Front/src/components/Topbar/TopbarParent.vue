@@ -65,7 +65,7 @@ function toggleFold(){
                     <path d="M9 12l2 2 4-4"/>
                 </svg>
             </div>
-            <div class="notifIcon" @click="router.push('/chat')" title="私聊">
+            <div class="notifIcon" @click="router.push('/chatall')" title="消息">
                 <img class="msgIcon chatIcon" src="/message.png"/>
                 <div v-show="unreadChatCount>0" class="notifDot"></div>
             </div>

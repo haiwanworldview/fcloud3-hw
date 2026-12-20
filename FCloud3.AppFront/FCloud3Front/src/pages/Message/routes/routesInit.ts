@@ -1,6 +1,7 @@
 import { Router } from "vue-router";
 import Notifications from "../Notifications.vue";
 import Chat from "../Chat.vue";
+import ChatAll from "../ChatAll.vue";
 import GroupChat from "../GroupChat.vue";
 import { addToRouter } from "@/utils/routerAdd";
 
@@ -18,6 +19,11 @@ const routes = [
         path:"/chat",
         component: Chat,
         name:"chat"
+    },
+    {
+        path:"/chatall",
+        component: ChatAll,
+        name:"chatAll"
     },
     {
         path:"/GroupChat/:groupId(\\d+)?",
