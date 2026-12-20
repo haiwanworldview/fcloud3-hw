@@ -55,6 +55,17 @@ namespace FCloud3.App.Controllers.Messages
             return this.ApiResp(result);
         }
 
+        [HttpPost]
+        [UserTypeRestricted(UserType.StationMaster)]
+        [UserActiveOperation]
+        public IActionResult Unmute(string? target)
+        {
+            if (!service.TryUnmute(target,
+                    out ChatDirectMuteResult? result, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(result);
+        }
+
         public class ChatReportRequest
         {
             public ChatReportMessageKind MessageKind { get; set; }

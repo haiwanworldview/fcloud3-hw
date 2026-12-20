@@ -57,6 +57,14 @@ function toggleFold(){
     </div>
     <div class="right">
         <template v-if="isLoginValid && iden">
+            <div v-if="(iden.Type ?? UserType.Tourist) >= UserType.Admin"
+                class="notifIcon" @click="router.push('/AdminPanel')" title="管理面板">
+                <svg class="msgIcon" viewBox="0 0 24 24" width="26" height="26" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="M9 12l2 2 4-4"/>
+                </svg>
+            </div>
             <div class="notifIcon" @click="router.push('/chat')" title="私聊">
                 <img class="msgIcon chatIcon" src="/message.png"/>
                 <div v-show="unreadChatCount>0" class="notifDot"></div>

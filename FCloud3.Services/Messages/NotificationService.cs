@@ -282,6 +282,11 @@ namespace FCloud3.Services.Messages
                     return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
                         x.Param1, punishment, x.Param2, countText);
                 }
+                if (x.Type == NotifType.ChatUnmute)
+                {
+                    return new NotifViewItem(x.Id, x.Read, x.Created, x.Type, senderId, senderName,
+                        x.Param1, "禁言已解除", x.Param2, "你已恢复私聊与组内群发发言权限");
+                }
                 if (x.Type == NotifType.PasswordReset)
                 {
                     int resetUserId = x.Param1;
@@ -542,6 +547,22 @@ namespace FCloud3.Services.Messages
                 Receiver = targetUserId,
                 Param1 = 0,
                 Param2 = minutes,
+                Read = false
+            });
+        }
+
+        public void ChatUnmute(int targetUserId)
+        {
+            var sender = operatingUserIdProvider.Get();
+            if (targetUserId <= 0 || targetUserId == sender)
+                return;
+            notificationRepo.Add(new Notification
+            {
+                Sender = sender,
+                Type = NotifType.ChatUnmute,
+                Receiver = targetUserId,
+                Param1 = 0,
+                Param2 = 0,
                 Read = false
             });
         }

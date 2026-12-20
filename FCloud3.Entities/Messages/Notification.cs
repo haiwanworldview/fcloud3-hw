@@ -53,6 +53,7 @@ namespace FCloud3.Entities.Messages
         ChatReport = 53,
         ChatReportResult = 54,
         ChatPunishment = 55,
+        ChatUnmute = 56,
         RecentActivityRequest = 60,
         RecentActivityResult = 61
     }

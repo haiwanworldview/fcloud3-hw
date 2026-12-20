@@ -1610,6 +1610,14 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as ChatDirectMuteResult
+            },
+            unmute: async(target:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/ChatModeration/Unmute", "postForm",
+                    {target}
+                )
+                if(resp.success)
+                    return resp.data as ChatDirectMuteResult
             }
         },
         opRecord:{

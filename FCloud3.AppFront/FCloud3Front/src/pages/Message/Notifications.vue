@@ -241,6 +241,10 @@ onUnmounted(()=>{
                 <span class="rejectText">{{ n.P1T }}</span>
                 <span v-if="n.P2T" class="idTag">{{ n.P2T }}</span>
             </div>
+            <div v-else-if="n.Type == NotifType.ChatUnmute">
+                <span class="agreeText">{{ n.P1T }}</span>
+                <span v-if="n.P2T" class="idTag">{{ n.P2T }}</span>
+            </div>
             <div v-else-if="n.Type == NotifType.GroupChat">
                 <span class="s">{{ n.SName }}</span><span class="idTag">（ID:{{ n.SId }}）</span>
                 在“

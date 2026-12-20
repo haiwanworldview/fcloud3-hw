@@ -379,6 +379,47 @@ namespace FCloud3.Services.Messages
             return true;
         }
 
+        public bool TryUnmute(string? target,
+            out ChatDirectMuteResult? result, out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int operatorId = operatingUserIdProvider.Get();
+            var operatorUser = userRepo.CachedItemById(operatorId);
+            if (operatorUser is null || operatorUser.Type < UserType.StationMaster)
+            {
+                errmsg = "只有站长可以解除禁言";
+                return false;
+            }
+            var targetUser = ResolveUser(target, out errmsg);
+            if (targetUser is null)
+                return false;
+            if (targetUser.Id == operatorId)
+            {
+                errmsg = "不能对当前登录账号执行该操作";
+                return false;
+            }
+            if (targetUser.Type >= UserType.StationMaster)
+            {
+                errmsg = "站长不处于禁言状态";
+                return false;
+            }
+            var existing = restrictionRepo.GetByUser(targetUser.Id);
+            if (existing is null || existing.MuteUntil is null || existing.MuteUntil <= DateTime.Now)
+            {
+                errmsg = "该用户当前未被禁言";
+                return false;
+            }
+            restrictionRepo.Set(targetUser.Id, existing.ViolationCount, null);
+            notificationService.ChatUnmute(targetUser.Id);
+            opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User,
+                targetUser.Id, 0,
+                $"站长解除了{targetUser.Name}（{targetUser.Id}）的禁言，私聊与组内群发恢复发言权限");
+            result = new ChatDirectMuteResult(
+                targetUser.Id, targetUser.Name ?? $"用户{targetUser.Id}", "", 0);
+            return true;
+        }
+
         private User? ResolveUser(string? target, out string? errmsg)
         {
             target = (target ?? "").Trim();

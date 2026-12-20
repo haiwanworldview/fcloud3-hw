@@ -935,6 +935,24 @@ async function directMute(){
     }
 }
 
+async function directUnmute(){
+    const target = directMuteTarget.value.trim();
+    if(!target){
+        pop.value?.show('请输入目标用户ID或用户名','warning');
+        return;
+    }
+    if(!window.confirm(`确定解除“${target}”的禁言？解除后对方可恢复私聊与组内群发发言。`))
+        return;
+    directMuteLoading.value = true;
+    const res = await api.messages.chatModeration.unmute(target);
+    directMuteLoading.value = false;
+    if(res){
+        directMuteTarget.value = '';
+        pop.value?.show(`已解除 ${res.Name}（ID:${res.UserId}）的禁言`,'success');
+        await loadChatReports();
+    }
+}
+
 onMounted(()=>{
     setTitleTo('管理员操作');
 })
@@ -1824,6 +1842,7 @@ onUnmounted(()=>{
                         </div>
                         <input v-model="directMuteReason" class="muteReason" placeholder="备注（可选，写入操作记录）" maxlength="200"/>
                         <button class="dangerBtn" :disabled="directMuteLoading || directMuteMinutes < 1 || directMuteMinutes > 43200" @click="directMute">{{ directMuteLoading ? '处理中…' : '执行禁言' }}</button>
+                        <button class="unmuteBtn" :disabled="directMuteLoading || !directMuteTarget.trim()" @click="directUnmute">解除禁言</button>
                     </div>
                 </div>
                 <p class="hint">会员举报私聊或组内群发消息后，由超管及以上核实。核实属实按该用户累计违规次数执行：第1次禁言5分钟、第2次1小时、第3次1天、第4次起转为游客。同一消息只处罚一次。超管聊天可被举报处罚，站长聊天不可举报或处罚。</p>
@@ -2602,6 +2621,21 @@ h2{
     cursor: pointer;
     &:hover{
         background-color: #b91c1c;
+    }
+    &:disabled{
+        opacity: .6;
+        cursor: default;
+    }
+}
+.unmuteBtn{
+    background-color: #16a34a;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 18px;
+    cursor: pointer;
+    &:hover{
+        background-color: #15803d;
     }
     &:disabled{
         opacity: .6;
