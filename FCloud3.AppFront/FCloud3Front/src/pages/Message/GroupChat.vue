@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import jsfd from 'js-file-download';
-import { injectApi } from '@/provides';
+import copy from 'copy-to-clipboard';
+import { injectApi, injectPop } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useMessageRoutesJump } from '@/pages/Message/routes/routesJump';
@@ -42,6 +43,7 @@ const props = defineProps<{
 }>()
 
 const api = injectApi();
+const pop = injectPop();
 const idenStore = useIdentityInfoStore();
 const { jumpToLogin, jumpToSelfUserCenter, jumpToUserCenter } = useIdentityRoutesJump();
 const { jumpToChat } = useMessageRoutesJump();
@@ -235,6 +237,30 @@ function attachmentLabel(m: GroupChatMessage): string {
     if (m.Attachment.Type === ChatAttachmentType.Voice)
         return '[语音]';
     return `[文件] ${m.Attachment.DisplayName}`;
+}
+
+function copyMessageText(m: GroupChatMessage): string {
+    const parts: string[] = [];
+    if (stickerKeyOf(m.Content))
+        parts.push('[表情]');
+    else if (m.Content && m.Content.trim())
+        parts.push(m.Content.trim());
+    const attachment = attachmentLabel(m);
+    if (attachment)
+        parts.push(attachment);
+    if (m.Quote && m.Quote.Available)
+        parts.push(`引用${m.Quote.TypeText}：${m.Quote.Title}`);
+    return parts.join('\n');
+}
+
+function copyMessage(m: GroupChatMessage) {
+    const text = copyMessageText(m);
+    if (!text) {
+        pop.value?.show('无可复制的内容', 'failed');
+        return;
+    }
+    copy(text);
+    pop.value?.show('消息已复制', 'success');
 }
 
 function messagePreview(m: GroupChatMessage): string {
@@ -1235,6 +1261,7 @@ onUnmounted(() => {
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
                                 <span class="messageTime">{{ m.Time }}</span>
                                 <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
+                                <button class="quoteAction" @click="copyMessage(m)">复制</button>
                                 <button class="quoteAction" :disabled="isMuted" @click="openForward(m)">转发</button>
                                 <button v-if="!m.FromMe && m.SenderType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                             </div>
