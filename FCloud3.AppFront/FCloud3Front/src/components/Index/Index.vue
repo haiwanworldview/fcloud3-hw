@@ -134,7 +134,7 @@ onMounted(async()=>{
 <table class="index" v-if="query&&i">
     <thead>
         <tr v-if="!props.hidePage" class="indexControl">
-            <th :colspan="3">
+            <th :colspan="cols.length">
                 <div class="ops">
                     <div class="pageOps">
                         <button class="queryAdjust" @click="changePage('prev')" :class="{highlight:query.Page && query.Page>1}">◀</button>
