@@ -53,8 +53,8 @@ namespace FCloud3.App.Controllers.Identities
 
         public IActionResult Index([FromBody]IndexQuery q)
         {
-            //已注销用户仅对管理/超管展示
-            var res = _userService.Index(q, _user.Type >= UserType.Admin);
+            //已注销用户仅对管理/超管展示；游客账号仅对管理及以上可见
+            var res = _userService.Index(q, _user.Type >= UserType.Admin, _user.Type);
             return this.ApiResp(res);
         }
 
@@ -272,7 +272,7 @@ namespace FCloud3.App.Controllers.Identities
 
         public IActionResult GetInfo(int id)
         {
-            UserComModel? model = _userService.GetById(id);
+            UserComModel? model = _userService.GetByIdForView(id, _user.Type);
             if (model is null)
                 return this.ApiFailedResp("找不到指定用户");
             return this.ApiResp(model);

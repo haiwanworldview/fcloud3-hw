@@ -78,6 +78,17 @@ namespace FCloud3.Services.Identities
             };
         }
 
+        public UserComModel? GetByIdForView(int id, UserType viewerType)
+        {
+            var u = _repo.GetById(id);
+            if (u is null)
+                return null;
+            // 会员及游客不可访问游客账号的主页，表现为找不到用户
+            if (u.Type == UserType.Tourist && viewerType < UserType.Admin)
+                return null;
+            return GetById(id);
+        }
+
         public UserComModel? GetByName(string name)
         {
             var u = _repo.Existing.Where(x => x.Name == name).FirstOrDefault();
@@ -108,6 +119,12 @@ namespace FCloud3.Services.Identities
             errmsg = null;
             var u = _repo.GetByNameIncludingDeleted(name);
             if (u is null)
+            {
+                errmsg = "找不到用户";
+                return null;
+            }
+            // 会员及游客不可访问游客账号的主页，表现为找不到用户
+            if (u.Type == UserType.Tourist && viewerType < UserType.Admin)
             {
                 errmsg = "找不到用户";
                 return null;
@@ -178,7 +195,7 @@ namespace FCloud3.Services.Identities
             return true;
         }
 
-        public IndexResult<UserIndexItem> Index(IndexQuery q, bool includeDeactivated = false)
+        public IndexResult<UserIndexItem> Index(IndexQuery q, bool includeDeactivated = false, UserType viewerType = UserType.Admin)
         {
             static string keyReplaceForLastOperation(string k)
             {
@@ -187,6 +204,9 @@ namespace FCloud3.Services.Identities
                 return k;
             }
             var source = includeDeactivated ? _repo.All : _repo.Existing;
+            // 会员及游客浏览用户列表时，不显示游客账号；管理及以上可见全部
+            if (viewerType < UserType.Admin)
+                source = source.Where(x => x.Type != UserType.Tourist);
             var pagedUser = _repo.IndexFilterOrder(source, q, keyReplaceForLastOperation)
                 .TakePage(q, out int totalCount, out int pageIdx, out int pageCount);
             var lines = (
