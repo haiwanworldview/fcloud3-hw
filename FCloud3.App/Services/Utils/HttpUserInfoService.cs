@@ -10,7 +10,7 @@ namespace FCloud3.App.Services.Utils
     public class HttpUserInfoService
     {
         public int Id { get; } = 0;
-        public string Name { get; } = "未登录";
+        public string Name { get; } = "游客";
         public UserType Type { get; } = UserType.Tourist;
         public int LeftHours { get; } = 0;
         public int LeftSeconds { get; } = 0;
