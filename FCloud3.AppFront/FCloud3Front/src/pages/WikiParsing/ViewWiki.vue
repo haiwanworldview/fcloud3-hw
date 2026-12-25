@@ -50,6 +50,7 @@ import { renderWikiSpecialElements } from '@/utils/wikiView/renderWikiContent';
 import PolysemySelector from '@/components/Wiki/PolysemySelector.vue';
 import SideBar from '@/components/SideBar.vue';
 import AiChatPanel from '@/components/Ai/AiChatPanel.vue';
+import WikiBodyFind from './WikiBodyFind.vue';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import copy from 'copy-to-clipboard'
 
@@ -363,6 +364,10 @@ function toggleSubtitlesSidebarFolded(force:"fold"|"extend"|"toggle"= "toggle"){
     }
 }
 const aiChatSideBarRef = useTemplateRef('aiChatSideBar');
+const bodyFindRef = useTemplateRef('bodyFind');
+function toggleBodyFind(){
+    bodyFindRef.value?.toggle();
+}
 const idenStore = useIdentityInfoStore();
 // 词条内容区已在 init 中获取过身份信息（会同步进全局 store），这里复用其登录态判断；
 // ready 翻转（未登录→登录）由面板内部等待处理
@@ -841,6 +846,12 @@ onUnmounted(()=>{
     <div class="subTitlesFoldBtn" @click="()=>toggleSubtitlesSidebarFolded()">
         <div></div>
     </div>
+    <div class="bodyFindFoldBtn" @click="toggleBodyFind" title="正文内搜索">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+        </svg>
+    </div>
     <div class="aiChatFoldBtn" @click="toggleAiChatSidebar">
         <div></div>
     </div>
@@ -849,6 +860,7 @@ onUnmounted(()=>{
             :selected-text="selectedWikiText" :selected-para-indexes="selectedParaIndexes"
             @clear-selection="clearWikiSelection" />
     </SideBar>
+    <WikiBodyFind ref="bodyFind" :root-el="parasArea" :scroll-el="wikiViewArea" />
 
     <ImageFocusView v-if="focusImg" :img-src="focusImg" :desc="focusImgDesc" 
         :close="()=>{focusImg=undefined;focusImgDesc=undefined}">
@@ -935,6 +947,25 @@ onUnmounted(()=>{
         mask-repeat: no-repeat;
         mask-size: contain;
         background-color: black;
+    }
+}
+.bodyFindFoldBtn{
+    position: fixed;
+    bottom: 60px;
+    right: 15px;
+    width: 40px;
+    height: 40px;
+    background-color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: black;
+    box-shadow: 0px 0px 3px 0px black;
+    &:hover{
+        background-color: #eee;
     }
 }
 .aiChatFoldBtn{
@@ -1276,6 +1307,12 @@ onUnmounted(()=>{
         height: 30px;
         //目录按钮正上方：15 + 30(目录按钮高) + 8(间距)
         bottom: 53px;
+    }
+    .bodyFindFoldBtn{
+        width: 30px;
+        height: 30px;
+        //AI 按钮正上方：53 + 30(AI按钮高) + 8(间距)
+        bottom: 91px;
     }
 
     .cover{
