@@ -284,9 +284,13 @@ defineExpose({ toggle, close });
         padding: 6px 0;
         border: 1px solid #cbd5e1;
         background: #f8fafc;
+        color: #334155;
         border-radius: 6px;
         cursor: pointer;
         font-size: 13px;
+        &:hover {
+            background: #eef2f7;
+        }
     }
 }
 </style>
