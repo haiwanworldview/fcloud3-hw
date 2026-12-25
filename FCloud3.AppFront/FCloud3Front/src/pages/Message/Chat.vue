@@ -26,6 +26,7 @@ import MessageSearchPanel from '@/components/Message/MessageSearchPanel.vue';
 import ImagePreviewModal from '@/components/Message/ImagePreviewModal.vue';
 import VoiceMessage from '@/components/Message/VoiceMessage.vue';
 import { useVoiceRecorder } from '@/utils/composables/useVoiceRecorder';
+import { toInternalRouteUrl } from '@/utils/routeLink';
 import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 import {
     stickers,
@@ -946,8 +947,9 @@ function openQuote(q: NonNullable<ChatMessage['Quote']>) {
         scrollToQuotedMessage(q.TargetId);
         return;
     }
-    if (q.Url)
-        window.open(q.Url, '_blank');
+    const target = toInternalRouteUrl(q.Url);
+    if (target)
+        window.open(target, '_blank');
 }
 
 function scrollToQuotedMessage(messageId: number) {
