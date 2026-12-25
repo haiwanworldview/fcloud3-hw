@@ -174,7 +174,7 @@ defineExpose({ toggle, close });
 .bodyFind {
     position: fixed;
     right: 15px;
-    bottom: 110px;
+    bottom: 150px;
     width: 280px;
     max-width: calc(100vw - 30px);
     background-color: white;
