@@ -15,7 +15,7 @@ export function useMessageRoutesJump(){
         router.push("/chatall")
     }
     const jumpToGroupChat = (groupId?:number) => {
-        if(groupId && groupId > 0)
+        if(groupId !== undefined && groupId !== null)
             router.push({name:"groupChat", params:{groupId}})
         else
             router.push({name:"groupChat"})
