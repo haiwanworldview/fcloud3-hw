@@ -712,10 +712,12 @@ namespace FCloud3.Services.Messages
                 Material? material = materialRepo.GetById(targetId);
                 if (material is null)
                     return GroupChatQuoteView.Deleted(type, typeText, targetId);
+                string? src = string.IsNullOrEmpty(material.StorePathName)
+                    ? null : storage.FullUrl(material.StorePathName);
                 return new GroupChatQuoteView(type, typeText, targetId, material.Name ?? "未命名素材")
                 {
                     Subtitle = material.Desc,
-                    Url = "/materials"
+                    Src = src
                 };
             }
             if (type == ChatQuoteType.Wiki)
@@ -987,6 +989,7 @@ namespace FCloud3.Services.Messages
         public string Title { get; set; } = title;
         public string? Subtitle { get; set; }
         public string? Url { get; set; }
+        public string? Src { get; set; }
         public string? Preview { get; set; }
         public bool Available { get; set; } = true;
 

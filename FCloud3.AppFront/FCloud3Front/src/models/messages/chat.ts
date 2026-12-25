@@ -43,6 +43,7 @@ export interface ChatQuote {
     Title: string
     Subtitle?: string
     Url?: string
+    Src?: string
     Preview?: string
     Available: boolean
 }

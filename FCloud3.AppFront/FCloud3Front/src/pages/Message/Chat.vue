@@ -947,6 +947,10 @@ function openQuote(q: NonNullable<ChatMessage['Quote']>) {
         scrollToQuotedMessage(q.TargetId);
         return;
     }
+    if (q.Src) {
+        window.open(q.Src, '_blank');
+        return;
+    }
     const target = toInternalRouteUrl(q.Url);
     if (target)
         window.open(target, '_blank');
