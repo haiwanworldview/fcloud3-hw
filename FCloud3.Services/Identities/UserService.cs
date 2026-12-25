@@ -448,6 +448,8 @@ namespace FCloud3.Services.Identities
 
             if (!_repo.TryUpdate(u, out errmsg))
                 return false;
+            if (!string.IsNullOrEmpty(pwd))
+                PasswordRevokeService.Revoke(id);
             return true;
         }
 
@@ -574,6 +576,7 @@ namespace FCloud3.Services.Identities
             u.PwdEncrypted = _userPwdEncryption.Run(newPwd);
             if (!_repo.TryUpdate(u, out errmsg))
                 return false;
+            PasswordRevokeService.Revoke(u.Id);
 
             string notice = $"用户[{u.Name}][{u.Id}]已经使用[{normalized}]重置密码。";
             _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, u.Id, 0, notice);
@@ -633,8 +636,11 @@ namespace FCloud3.Services.Identities
             u.PwdEncrypted = encrypted;
             var s = _repo.TryUpdate(u, out errmsg);
             if (s)
+            {
                 _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, id, 0,
                     $"为 {u.Name}({u.Id}) 重置密码");
+                PasswordRevokeService.Revoke(id);
+            }
             return s;
         }
 
