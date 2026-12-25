@@ -25,6 +25,8 @@ import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
 import MessageSearchPanel from '@/components/Message/MessageSearchPanel.vue';
 import ImagePreviewModal from '@/components/Message/ImagePreviewModal.vue';
+import VoiceMessage from '@/components/Message/VoiceMessage.vue';
+import { useVoiceRecorder } from '@/utils/composables/useVoiceRecorder';
 import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 import {
     stickers,
@@ -99,6 +101,8 @@ const userActionIsMember = computed(() => {
 const userActionCanMention = computed(() => userActionIsMember.value && !isMuted.value);
 
 const selectedQuote = ref<SelectedQuote | null>(null);
+const voiceRecorder = useVoiceRecorder();
+const voiceSending = ref(false);
 const quotePanelOpen = ref(false);
 const stickerPanelOpen = ref(false);
 const quoteSearchType = ref<QuoteSearchType>('file');
@@ -227,6 +231,8 @@ function attachmentLabel(m: GroupChatMessage): string {
         return '';
     if (m.Attachment.Type === ChatAttachmentType.Image)
         return '[图片]';
+    if (m.Attachment.Type === ChatAttachmentType.Voice)
+        return '[语音]';
     return `[文件] ${m.Attachment.DisplayName}`;
 }
 
@@ -250,6 +256,10 @@ function isImage(m: GroupChatMessage): boolean {
 
 function isFile(m: GroupChatMessage): boolean {
     return m.Attachment?.Type === ChatAttachmentType.File;
+}
+
+function isVoice(m: GroupChatMessage): boolean {
+    return m.Attachment?.Type === ChatAttachmentType.Voice;
 }
 
 function imageUrl(messageId: number): string {
@@ -666,6 +676,38 @@ async function sendAttachment(event: Event) {
     if (!file || groupId.value < 0)
         return;
     await uploadAttachment(file, draft.value.trim(), selectedQuote.value);
+}
+
+const canVoice = computed(() =>
+    !isMuted.value && isMember.value && groupId.value >= 0 && !voiceRecorder.notSupported);
+
+function startVoiceRecord() {
+    if (!canVoice.value || voiceSending.value) return;
+    voiceRecorder.start();
+}
+
+function cancelVoiceRecord() {
+    voiceRecorder.cancel();
+}
+
+async function sendVoiceRecord() {
+    if (!canVoice.value || voiceSending.value) return;
+    const blob = await voiceRecorder.stop();
+    if (!blob || blob.size === 0) {
+        voiceRecorder.cancel();
+        return;
+    }
+    voiceSending.value = true;
+    const file = voiceRecorder.buildFile(blob);
+    await uploadAttachment(file, '', selectedQuote.value);
+    voiceSending.value = false;
+}
+
+function onVoiceRecordClick() {
+    if (voiceRecorder.recording.value)
+        void sendVoiceRecord();
+    else
+        startVoiceRecord();
 }
 
 async function uploadDroppedFiles(files: File[]) {
@@ -1213,6 +1255,11 @@ onUnmounted(() => {
                                     <img v-else :src="imageUrl(m.Id)" :alt="m.Attachment?.DisplayName" title="点击放大预览" @click.stop="openImagePreview(m)">
                                     <button class="imageDownload" @click.stop="downloadAttachment(m)">下载原图</button>
                                 </div>
+                                <div v-else-if="isVoice(m)" class="voiceBody">
+                                    <VoiceMessage
+                                        :fetchBlob="() => api.messages.groupChat.downloadAttachment(m.Id).then(b => b ?? null)"
+                                        :from-me="m.FromMe" />
+                                </div>
                                 <div v-else-if="isFile(m)" class="fileCard">
                                     <span class="fileIcon">📄</span>
                                     <span class="fileMeta">
@@ -1314,7 +1361,23 @@ onUnmounted(() => {
                             <button class="toolBtn" :disabled="uploading || isMuted" @click="chooseFile">
                                 {{ uploading ? '发送中…' : '发送图片 / 文件' }}
                             </button>
+                            <button
+                                class="toolBtn"
+                                :disabled="!canVoice || uploading || voiceSending"
+                                :title="voiceRecorder.notSupported ? '当前浏览器不支持语音' : '语音消息'"
+                                @click="onVoiceRecordClick">
+                                🎤 语音
+                            </button>
                             <input ref="fileInputEl" class="hiddenFileInput" type="file" @change="sendAttachment" />
+                        </div>
+                        <div v-if="voiceRecorder.recording.value" class="voiceRecordBar">
+                            <span class="voiceRecDot"></span>
+                            <span class="voiceRecTime">{{ voiceRecorder.seconds.value }}"</span>
+                            <span class="voiceRecTip">正在录音，最长 60 秒</span>
+                            <button class="voiceCancel" @click="cancelVoiceRecord">取消</button>
+                            <button class="voiceSend" :disabled="voiceSending" @click="sendVoiceRecord">
+                                {{ voiceSending ? '发送中…' : '发送语音' }}
+                            </button>
                         </div>
                         <span class="composerHint">Enter 发送，Shift + Enter 换行</span>
                     </div>
@@ -2408,6 +2471,11 @@ textarea:focus {
 .mine .fileCard {
     background: #e5f7ec;
 }
+.voiceBody {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+}
 .fileIcon {
     flex: 0 0 auto;
     font-size: 23px;
@@ -2534,6 +2602,60 @@ textarea:focus {
 .toolBtn:disabled {
     cursor: default;
     opacity: .65;
+}
+.voiceRecordBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    margin: 6px 0;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    background: #fef2f2;
+}
+.voiceRecDot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #dc2626;
+    animation: voiceRecPulse 1s infinite;
+}
+@keyframes voiceRecPulse {
+    0% { opacity: 1; }
+    50% { opacity: .35; }
+    100% { opacity: 1; }
+}
+.voiceRecTime {
+    font-weight: 600;
+    color: #dc2626;
+    font-variant-numeric: tabular-nums;
+}
+.voiceRecTip {
+    flex: 1;
+    color: #64748b;
+    font-size: 12px;
+}
+.voiceCancel {
+    padding: 5px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    font-size: 12px;
+}
+.voiceSend {
+    padding: 5px 12px;
+    border: none;
+    border-radius: 5px;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+    font-size: 12px;
+}
+.voiceSend:disabled {
+    opacity: .65;
+    cursor: default;
 }
 .hiddenFileInput {
     display: none;

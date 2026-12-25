@@ -1,4 +1,5 @@
-import { ChatQuote } from './chat'
+import { ChatQuote, ChatAttachmentType } from './chat'
+export { ChatAttachmentType }
 
 export interface GroupChatGroupItem {
     GroupId: number

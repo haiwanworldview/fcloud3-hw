@@ -37,10 +37,16 @@ namespace FCloud3.Services.Messages
         public const int MaxMentions = 20;
         public const int MaxImageBytes = 20 * 1024 * 1024;
         public const int MaxFileBytes = 200 * 1024 * 1024;
+        public const int MaxVoiceBytes = 5 * 1024 * 1024;
 
         private static readonly HashSet<string> imageExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"
+        };
+
+        private static readonly HashSet<string> voiceExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".webm", ".opus", ".ogg", ".oga", ".mp3", ".wav", ".m4a", ".aac"
         };
 
         private static readonly Dictionary<string, string> mimeTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -55,7 +61,14 @@ namespace FCloud3.Services.Messages
             [".txt"] = "text/plain",
             [".zip"] = "application/zip",
             [".mp3"] = "audio/mpeg",
-            [".mp4"] = "video/mp4"
+            [".mp4"] = "video/mp4",
+            [".webm"] = "audio/webm",
+            [".opus"] = "audio/opus",
+            [".ogg"] = "audio/ogg",
+            [".oga"] = "audio/ogg",
+            [".wav"] = "audio/wav",
+            [".m4a"] = "audio/mp4",
+            [".aac"] = "audio/aac"
         };
 
         public List<GroupChatGroupItem> Groups()
@@ -457,7 +470,8 @@ namespace FCloud3.Services.Messages
                 return false;
             }
             bool isImage = imageExtensions.Contains(extension);
-            int limit = isImage ? MaxImageBytes : MaxFileBytes;
+            bool isVoice = !isImage && voiceExtensions.Contains(extension);
+            int limit = isImage ? MaxImageBytes : isVoice ? MaxVoiceBytes : MaxFileBytes;
             if (byteCount <= 0)
             {
                 errmsg = "文件为空，无法发送";
@@ -467,9 +481,15 @@ namespace FCloud3.Services.Messages
             {
                 errmsg = isImage
                     ? $"图片不能超过{MaxImageBytes / 1024 / 1024}MB"
-                    : $"文件不能超过{MaxFileBytes / 1024 / 1024}MB";
+                    : isVoice
+                        ? $"语音不能超过{MaxVoiceBytes / 1024 / 1024}MB"
+                        : $"文件不能超过{MaxFileBytes / 1024 / 1024}MB";
                 return false;
             }
+
+            ChatAttachmentType attachmentType = isImage
+                ? ChatAttachmentType.Image
+                : isVoice ? ChatAttachmentType.Voice : ChatAttachmentType.File;
 
             string storePathName = $"groupchat/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
             if (!storage.Save(stream, storePathName, out errmsg))
@@ -485,7 +505,7 @@ namespace FCloud3.Services.Messages
             var extra = new GroupMessageExtra
             {
                 GroupMessageId = messageId,
-                AttachmentType = isImage ? ChatAttachmentType.Image : ChatAttachmentType.File,
+                AttachmentType = attachmentType,
                 StorePathName = storePathName,
                 DisplayName = safeName,
                 ByteCount = (int)byteCount,
@@ -836,6 +856,8 @@ namespace FCloud3.Services.Messages
                 return oneLine.Length > 40 ? oneLine[..40] + "..." : oneLine;
             if (extra?.AttachmentType == ChatAttachmentType.Image)
                 return "[图片]";
+            if (extra?.AttachmentType == ChatAttachmentType.Voice)
+                return "[语音]";
             if (extra?.AttachmentType == ChatAttachmentType.File)
                 return $"[文件] {extra.DisplayName}";
             if (extra is not null && extra.QuoteType != ChatQuoteType.None)

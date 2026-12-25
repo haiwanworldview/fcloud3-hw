@@ -50,7 +50,8 @@ export interface ChatQuote {
 export const ChatAttachmentType = {
     None: 0,
     File: 1,
-    Image: 2
+    Image: 2,
+    Voice: 3
 } as const
 
 export const ChatQuoteType = {
