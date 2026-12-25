@@ -23,6 +23,7 @@ import {
 import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
 import MessageSearchPanel from '@/components/Message/MessageSearchPanel.vue';
+import ImagePreviewModal from '@/components/Message/ImagePreviewModal.vue';
 import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 import {
     stickers,
@@ -90,6 +91,19 @@ const imageUrls = ref<Record<number, string>>({});
 const imageLoading = ref<Record<number, boolean>>({});
 const imageErrors = ref<Record<number, boolean>>({});
 const highlightedMessageId = ref(0);
+
+const previewSrc = ref('');
+const previewTitle = ref('');
+function openImagePreview(m: ChatMessage) {
+    if (!isImage(m) || !imageUrl(m.Id))
+        return;
+    previewSrc.value = imageUrl(m.Id);
+    previewTitle.value = m.Attachment?.DisplayName || '';
+}
+function closeImagePreview() {
+    previewSrc.value = '';
+    previewTitle.value = '';
+}
 
 interface UnreadSummary {
     Count: number
@@ -1154,8 +1168,8 @@ onUnmounted(() => {
                                             v-else-if="imageUrl(m.Id)"
                                             :src="imageUrl(m.Id)"
                                             :alt="m.Attachment?.DisplayName || '图片'"
-                                            title="点击下载原图"
-                                            @click.stop="downloadAttachment(m)" />
+                                            title="点击放大预览"
+                                            @click.stop="openImagePreview(m)" />
                                         <div v-else class="imageLoading">图片加载失败</div>
                                         <button class="imageDownload" @click.stop="downloadAttachment(m)">
                                             下载原图 {{ m.Attachment ? formatSize(m.Attachment.ByteCount) : '' }}
@@ -1320,6 +1334,12 @@ onUnmounted(() => {
             :error-message="reportError"
             @submit="submitReport"
             @close="reportOpen = false" />
+
+        <ImagePreviewModal
+            v-if="previewSrc"
+            :src="previewSrc"
+            :title="previewTitle"
+            @close="closeImagePreview" />
     </div>
 </template>
 
