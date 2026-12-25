@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { Api } from '@/utils/com/api';
 import { UserIndexItem, UserType } from '@/models/identities/user';
 import { injectApi } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { storeToRefs } from 'pinia';
 import { useIdentityRoutesJump } from './routes/routesJump';
+import IdentityCheckBox from '@/components/Identities/IdentityCheckBox.vue';
 
 const props = defineProps<{
     user:UserIndexItem
@@ -20,9 +21,24 @@ const isSelf = computed(()=> props.user.Id === iden.value.Id)
 const canChangeType = computed(()=> iden.value.Type >= UserType.Admin && !props.user.Deleted
     && !(isStationMaster.value && isSelf.value)
     && (isStationMaster.value || !targetIsStationMaster.value))
+const identityCheckBox = useTemplateRef<InstanceType<typeof IdentityCheckBox>>('identityCheckBox')
+async function checkUser(){
+    const detail = await api.etc.adminQuery.user(props.user.Id)
+    if(detail){
+        identityCheckBox.value?.check(detail.Id, detail.Type, {
+            name: detail.Name,
+            levelText: detail.Level
+        })
+    }else{
+        identityCheckBox.value?.check(props.user.Id, props.user.TypeEnum, {
+            name: props.user.Name
+        })
+    }
+}
 async function setType(){
     const resp = await api.identites.user.setUserType(props.user.Id, selectedType.value);
     if(resp){
+        await checkUser();
         emits('typeChanged')
     }
 }
@@ -61,6 +77,7 @@ const emits = defineEmits<{
                 <option :value="UserType.SuperAdmin">超管</option>
             </select>
             <button @click="setType">确定</button>
+            <button class="checkBtn" @click="checkUser">检验等级</button>
         </div>
         <div v-else-if="isStationMaster && isSelf && !user.Deleted" class="deactivatedTip">站长不能更改自己的等级</div>
         <div v-else-if="targetIsStationMaster && !user.Deleted" class="deactivatedTip">站长等级固定为 admin，不能调整</div>
@@ -75,6 +92,7 @@ const emits = defineEmits<{
             </RouterLink>
         </div>
     </div>
+    <IdentityCheckBox ref="identityCheckBox"></IdentityCheckBox>
 </template>
 
 <style scoped>
@@ -101,6 +119,19 @@ const emits = defineEmits<{
 }
 select{
     width: 150px;
+}
+.checkBtn{
+    margin-left: 8px;
+    padding: 7px 16px;
+    border: 1px solid #cbd5e1;
+    background-color: #f1f5f9;
+    color: #334155;
+    border-radius: 7px;
+    font-size: 13px;
+    cursor: pointer;
+}
+.checkBtn:hover{
+    background-color: #e2e8f0;
 }
 .chatBtn{
     padding: 8px 18px;

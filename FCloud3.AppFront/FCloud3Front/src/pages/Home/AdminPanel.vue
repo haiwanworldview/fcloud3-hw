@@ -7,6 +7,7 @@ import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail
 import { ChatReportItem, ChatReportStatus } from '@/models/messages/chatModeration';
 import { applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
+import IdentityCheckBox from '@/components/Identities/IdentityCheckBox.vue';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { useWikiParsingRoutesJump } from '../WikiParsing/routes/routesJump';
 import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
@@ -442,6 +443,14 @@ const restrictionTarget = ref('');
 const restrictions = ref<LoginRestrictionItem[]>([]);
 const restrictionLoading = ref(false);
 const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
+const identityCheckBox = useTemplateRef<InstanceType<typeof IdentityCheckBox>>('identityCheckBox');
+function checkCurrentUser(){
+    if(!userRes.value) return;
+    identityCheckBox.value?.check(userRes.value.Id, userRes.value.Type, {
+        name: userRes.value.Name,
+        levelText: userRes.value.Level
+    });
+}
 async function getAdminPwd(action:string){
     return await highRisk.value?.requestPassword(action);
 }
@@ -596,8 +605,10 @@ async function changeUserType(){
     const pwd = await getAdminPwd('修改用户等级');
     if(!pwd) return;
     adminActing.value = true;
-    if(await api.etc.adminQuery.setUserType(userRes.value.Id, userNewType.value, pwd))
+    if(await api.etc.adminQuery.setUserType(userRes.value.Id, userNewType.value, pwd)){
         await reloadQuery();
+        checkCurrentUser();
+    }
     adminActing.value = false;
 }
 async function toggleWikiSealed(){
@@ -1155,6 +1166,7 @@ onUnmounted(()=>{
                                 <option value="9">超管</option>
                             </select>
                             <button :disabled="adminActing" @click="changeUserType">保存等级</button>
+                            <button class="minorBtn" :disabled="adminActing" @click="checkCurrentUser">检验等级</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改等级</span>
@@ -1313,6 +1325,7 @@ onUnmounted(()=>{
                                 <option value="9">超管</option>
                             </select>
                             <button :disabled="adminActing" @click="changeUserType">保存等级</button>
+                            <button class="minorBtn" :disabled="adminActing" @click="checkCurrentUser">检验等级</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改等级</span>
@@ -1481,6 +1494,7 @@ onUnmounted(()=>{
                                 <option value="9">超管</option>
                             </select>
                             <button :disabled="adminActing" @click="changeUserType">保存等级</button>
+                            <button class="minorBtn" :disabled="adminActing" @click="checkCurrentUser">检验等级</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改等级</span>
@@ -1924,6 +1938,7 @@ onUnmounted(()=>{
         </template>
     </div>
     <HighRiskPassword ref="highRisk"></HighRiskPassword>
+    <IdentityCheckBox ref="identityCheckBox"></IdentityCheckBox>
 </template>
 
 <style scoped lang="scss">
@@ -2621,6 +2636,21 @@ h2{
     cursor: pointer;
     &:hover{
         background-color: #b91c1c;
+    }
+    &:disabled{
+        opacity: .6;
+        cursor: default;
+    }
+}
+.minorBtn{
+    background-color: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 6px 14px;
+    cursor: pointer;
+    &:hover{
+        background-color: #e2e8f0;
     }
     &:disabled{
         opacity: .6;
