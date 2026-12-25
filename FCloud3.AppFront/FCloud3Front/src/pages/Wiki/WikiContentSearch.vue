@@ -66,13 +66,16 @@ const api = injectApi();
         <input v-model="str" maxlength="32" placeholder="搜索正文内容" @keydown="inputKeydownHandler"/>
         <button @click="search">搜索</button>    
     </div>
-    <span v-if="!data" class="hint">暂不支持直接跳转到位置，请在词条页面使用浏览器的页面内搜素功能</span>
+    <span v-if="!data" class="hint">输入关键词，搜索词条正文内容</span>
     <div class="result" v-if="data">
         <div v-for="i,wIdx in data.WikiItems" class="w">
             <a class="wTitle" :href="`/#/w/${i.WikiUrlPathName}`" target="_blank" rel="noopener noreferrer">{{ i.WikiTitle }}</a>
             <div v-for="p,pIdx in i.Paras" class="p">
-                <div class="pTitle">{{ p.ParaTitle }}</div>
-                <div v-for="t,tIdx in p.Took" :id="domId(wIdx, pIdx, tIdx)">
+                <div class="pTitle">
+                    <span>{{ p.ParaTitle }}</span>
+                    <a class="jumpLink" :href="`/#/w/${i.WikiUrlPathName}?para=${p.ParaId}`" target="_blank" rel="noopener noreferrer">跳转至位置</a>
+                </div>
+                <div v-for="t,tIdx in p.Took" :id="domId(wIdx, pIdx, tIdx)" class="tookLine">
                     {{ t.Text }}
                 </div>
             </div>
@@ -90,6 +93,22 @@ const api = injectApi();
     font-size: 16px;
     font-weight: bold;
     margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.jumpLink{
+    font-size: 13px;
+    font-weight: normal;
+    color: #2563eb;
+    white-space: nowrap;
+    &:hover{
+        text-decoration: underline;
+    }
+}
+.tookLine{
+    margin-top: 2px;
 }
 .p{
     margin-top: 4px;

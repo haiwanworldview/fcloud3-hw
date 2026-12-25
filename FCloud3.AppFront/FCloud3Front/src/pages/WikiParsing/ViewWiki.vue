@@ -192,6 +192,30 @@ function moveToTitleByText(titleText:string):boolean{
     return false;
 }
 
+// 由正文搜索跳转：按段落 ParaId 定位到词条内对应段落并短暂高亮
+function moveToParaByParaId(paraId:number):boolean{
+    if(!data.value || !Number.isInteger(paraId) || paraId <= 0) return false;
+    const idx = data.value.Paras.findIndex(p => p.ParaId === paraId);
+    if(idx < 0) return false;
+    const para = data.value.Paras[idx];
+    const dom = document.querySelector(`.para[data-para-index="${idx + 1}"]`) as HTMLElement | null;
+    if(dom){
+        const h1 = dom.querySelector('h1') as HTMLElement | null;
+        const top = h1 ? h1.offsetTop : dom.offsetTop;
+        if(wikiViewArea.value){
+            customScrollTo(wikiViewArea.value, top - 10);
+        }
+        dom.classList.add('para-jump-target');
+        window.setTimeout(()=>dom.classList.remove('para-jump-target'), 2600);
+        return true;
+    }
+    if(para.TitleId > 0){
+        moveToTitle(para.TitleId);
+        return true;
+    }
+    return false;
+}
+
 
 let lastScrollTime = 0;
 const commentsLoaded = ref(false);
@@ -293,6 +317,11 @@ watch(()=>route.query['title'],async(newVal, oldVal)=>{
             return;
         }
         customScrollTo(wikiViewArea.value, 0);
+    }
+})
+watch(()=>route.query['para'],(newVal)=>{
+    if(typeof newVal === 'string' && newVal && data.value){
+        moveToParaByParaId(parseInt(newVal, 10));
     }
 })
 const { jumpToDiffContentHistoryRoute, jumpToDiffContentHistoryForWikiRoute } = useDiffRoutesJump();
@@ -593,6 +622,12 @@ async function init(changedPathName?:boolean){
     if(typeof titleQuery === 'string' && titleQuery){
         moveToTitleByText(titleQuery);
         suppressScrollToTopOnTitleQueryClear = true;
+        router.replace(jumpToViewWikiRoute(props.wikiPathName));
+    }
+
+    const paraQuery = route.query['para'];
+    if(typeof paraQuery === 'string' && paraQuery){
+        moveToParaByParaId(parseInt(paraQuery, 10));
         router.replace(jumpToViewWikiRoute(props.wikiPathName));
     }
 }
@@ -946,6 +981,11 @@ onUnmounted(()=>{
     &.allowCopy{
         user-select: auto
     }
+}
+.para-jump-target{
+    background-color: #fff3bf;
+    border-radius: 6px;
+    transition: background-color 0.5s;
 }
 .wikiView>*{
     max-width: 1100px;

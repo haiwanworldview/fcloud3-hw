@@ -65,7 +65,7 @@ namespace FCloud3.Services.Etc
                         });
                     }
                     var paraRes = 
-                        new WikiContentSearchResult.WikiContentSearchResultWikiPara(paraTitle, displays);
+                        new WikiContentSearchResult.WikiContentSearchResultWikiPara(paraTitle, displays, p.Id, p.Type, p.ObjectId);
                     item.Paras.Add(paraRes);
                 }
                 res.WikiItems.Add(item);
@@ -107,10 +107,16 @@ namespace FCloud3.Services.Etc
                 public List<WikiContentSearchResultWikiPara> Paras { get; set; } = [];
             }
             public class WikiContentSearchResultWikiPara
-                (string paraTitle, List<DiffDisplayFrag> took)
+            (string paraTitle, List<DiffDisplayFrag> took, int paraId, WikiParaType paraType, int objectId)
             {
                 public string ParaTitle { get; set; } = paraTitle;
                 public List<DiffDisplayFrag> Took { get; set; } = took;
+                /// <summary>对应 WikiPara 记录Id，用于在词条页定位段落</summary>
+                public int ParaId { get; set; } = paraId;
+                /// <summary>段落类型：文本/表格/文件</summary>
+                public WikiParaType ParaType { get; set; } = paraType;
+                /// <summary>段落对应的文本段/表格/文件Id</summary>
+                public int ObjectId { get; set; } = objectId;
             }
         }
     }
