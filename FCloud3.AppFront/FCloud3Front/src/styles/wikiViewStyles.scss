@@ -299,6 +299,40 @@
         text-decoration: underline;
     }
 
+    /* 以下元素可能超宽，让它们各自成为横向滚动容器，而不依赖段落级滚动
+       （textPara 在 table-float 插件激活时 overflow-x 为 initial，段落级滚动不可用） */
+    .textOrTableContent {
+        /* au-floated-table 类名由 AuTableFloat 插件（table-float 触发词）添加/移除，
+           浮动中的表格不能被压缩为内部滚动，否则会破坏文字环绕，故此处排除；
+           带 data-autb-sticky-contain 的表（AuTableCellStickifier 写入）也需排除：
+           overflow-x: auto 会使表格自身成为滚动容器，单元格 position: sticky 将参照
+           不滚动的表格自身，吸附失效；这类表的双向滚动由限高的父容器承担 */
+        table:not(.au-floated-table):not([data-autb-sticky-contain]) {
+            display: block;
+            width: fit-content;
+            max-width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+            overflow-x: auto;
+        }
+        pre.mermaid {
+            max-width: 100%;
+            overflow-x: auto;
+            justify-content: center;
+            justify-content: safe center;
+        }
+        pre.latex {
+            max-width: 100%;
+            overflow-x: auto;
+        }
+        span.latex-inline {
+            display: inline-block;
+            max-width: 100%;
+            overflow-x: auto;
+            vertical-align: middle;
+        }
+    }
+
     table{
         margin: auto;
         td{

@@ -235,6 +235,19 @@ describe('AuParaMover', () => {
       expect(divs[0].innerHTML).toBe('<p>段落1</p><p>段落2</p>')
     })
 
+    it('should set overflow-x: auto on moved element', () => {
+      const h1 = document.createElement('h1')
+      h1.textContent = '项目简介'
+      const content = document.createElement('div')
+      document.body.appendChild(h1)
+      document.body.appendChild(content)
+      createSingleCellTable('AuParaMover(简介)')
+      run()
+      const moved = document.querySelector<HTMLDivElement>('div')
+      expect(moved).not.toBeNull()
+      expect(moved!.style.overflowX).toBe('auto')
+    })
+
     it('should handle trigger inside nested elements', () => {
       createSingleCellTable('<span>AuParaMover(简介)</span>')
       const h1 = document.createElement('h1')

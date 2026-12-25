@@ -36,7 +36,7 @@ pnpm collect-renderers
 ```
 
 该脚本会：
-- 从 npm registry / unpkg 下载对应版本的资源
+- 从 npm registry 下载对应版本的 tarball 并提取资源
 - 输出到 `public/renderers/`，目录名包含版本号，例如：
   - `katex@0.17.0/`
   - `mermaid@11.15.0/`

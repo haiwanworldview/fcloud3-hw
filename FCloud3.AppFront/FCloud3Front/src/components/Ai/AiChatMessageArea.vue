@@ -746,6 +746,7 @@ function markAssistantFailed(errorMessage: string) {
         font-weight: bold;
         cursor: pointer;
         min-width: 0;
+        width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

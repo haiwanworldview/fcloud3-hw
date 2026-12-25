@@ -26,8 +26,8 @@ function ensureStyles() {
     const style = document.createElement('style')
     style.id = styleElementId
     style.textContent = `
-        .wikiView .au-floated-paras .para,
-        .wikiView .au-floated-paras .para .indent {
+        .wikiView .au-floated-paras .para.textPara,
+        .wikiView .au-floated-paras .para.textPara .indent {
             overflow-x: initial;
         }
         .wikiView .au-floated-paras .para .quote {

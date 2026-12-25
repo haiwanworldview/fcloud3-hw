@@ -1,5 +1,5 @@
-// CDN 加载库的类型声明
-// 这些库通过 <script> 标签从 unpkg CDN 加载，不通过 npm 安装
+// 渲染器库的类型声明
+// 这些库通过 <script> 标签加载（生产环境自托管于 public/renderers，见 README「渲染器资源自托管」），不通过 npm 安装
 
 declare global {
     const katex: {

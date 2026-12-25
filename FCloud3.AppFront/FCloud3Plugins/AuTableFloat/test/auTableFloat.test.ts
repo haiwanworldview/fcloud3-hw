@@ -353,6 +353,8 @@ describe('AuTableFloat', () => {
       expect(style.textContent).toContain('.au-table-float-drawer')
       expect(style.textContent).toContain('padding: 6px')
       expect(style.textContent).toContain('min-width: 100%')
+      expect(style.textContent).toContain('.para.textPara')
+      expect(style.textContent).toContain('overflow-x: initial')
     })
 
     it('should not inject duplicate style tags on multiple runs', () => {

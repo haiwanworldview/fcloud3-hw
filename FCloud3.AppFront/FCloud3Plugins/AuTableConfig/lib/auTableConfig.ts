@@ -33,7 +33,7 @@ export function run() {
         }
         const firstCellText = firstCell.textContent?.trim() ?? ''
         const parts = firstCellText.split(/\s+/)
-        if (parts.length < 2 || !getTriggerPattern().test(parts[0])) {
+        if (!getTriggerPattern().test(parts[0])) {
             continue
         }
 

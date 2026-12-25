@@ -3,8 +3,8 @@
  * 开发脚本：下载 KaTeX、Mermaid、PrismJS 的渲染资源到 public/renderers，
  * 用于生产环境自托管，避免运行时依赖外部 CDN。
  *
- * KaTeX / PrismJS 通过 npm registry tarball 批量提取（内容与 unpkg 同源），
- * Mermaid 的 npm tarball 过大，改为直链下载其压缩后的 dist 产物。
+ * KaTeX / Mermaid / PrismJS 均通过 npm registry tarball 批量提取，
+ * 不再依赖 unpkg 等外部 CDN（unpkg 在部分网络环境下不可达）。
  *
  * 用法：
  *   node collect-renderers.mjs
@@ -44,12 +44,12 @@ const packages = [
     {
         name: 'mermaid',
         version: VERSIONS.mermaid,
-        files: [
-            {
-                url: `https://unpkg.com/mermaid@${VERSIONS.mermaid}/dist/mermaid.min.js`,
-                to: `mermaid@${VERSIONS.mermaid}/mermaid.min.js`,
-            },
-        ],
+        tarball: {
+            url: `https://registry.npmjs.org/mermaid/-/mermaid-${VERSIONS.mermaid}.tgz`,
+            copy: [
+                { from: 'dist/mermaid.min.js', to: `mermaid@${VERSIONS.mermaid}/mermaid.min.js` },
+            ],
+        },
     },
     {
         name: 'prismjs',
@@ -143,7 +143,8 @@ async function processTarballPackage(pkg, tempRoot) {
     console.log(`  大小: ${(buffer.length / 1024 / 1024).toFixed(2)} MB`);
 
     console.log(`  解压到临时目录`);
-    await execFileAsync('tar', ['-xzf', tarballPath, '-C', pkgTempDir]);
+    // 使用相对路径，避免 Windows 下 GNU tar 把 "C:" 误认为远程主机
+    await execFileAsync('tar', ['-xzf', 'package.tgz', '-C', '.'], { cwd: pkgTempDir });
 
     let totalFiles = 0;
     for (const item of pkg.tarball.copy) {
@@ -157,33 +158,13 @@ async function processTarballPackage(pkg, tempRoot) {
     return { name: pkg.name, files: totalFiles };
 }
 
-async function processFilePackage(pkg) {
-    if (!pkg.files) {
-        throw new Error(`package ${pkg.name} 缺少 files 配置`);
-    }
-
-    for (const item of pkg.files) {
-        console.log(`  下载: ${item.url}`);
-        const buffer = await fetchBuffer(item.url);
-        const dest = path.join(OUT_DIR, item.to);
-        await fs.mkdir(path.dirname(dest), { recursive: true });
-        await fs.writeFile(dest, buffer);
-        console.log(`  保存: ${item.to} (${(buffer.length / 1024).toFixed(1)} KB)`);
-    }
-
-    return { name: pkg.name, files: pkg.files.length };
-}
-
 async function processPackage(pkg, tempRoot) {
     console.log(`\n[${pkg.name}@${pkg.version}]`);
 
     if (pkg.tarball) {
         return processTarballPackage(pkg, tempRoot);
     }
-    if (pkg.files) {
-        return processFilePackage(pkg);
-    }
-    throw new Error(`package ${pkg.name} 缺少 source 配置`);
+    throw new Error(`package ${pkg.name} 缺少 tarball 配置`);
 }
 
 async function main() {

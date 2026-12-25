@@ -777,7 +777,7 @@ onUnmounted(()=>{
         </div>
         <div v-if="displayInfo.Sealed" class="sealed">该词条已被隐藏</div>
         <div class="paras" ref="parasArea">
-            <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx)}" :data-para-index="idx + 1">
+            <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx), textPara: p.ParaType==WikiParaType.Text}" :data-para-index="idx + 1">
                 <div v-if="p.ParaType==WikiParaType.Text || p.ParaType==WikiParaType.Table">
                     <h1 :id="titleElementId(p.TitleId)" :class="[paraTitleHiddenClass(p.Title)]">
                         <span v-html="sanitizeWikiHtml(p.Title)" class="paraTitleText"></span>

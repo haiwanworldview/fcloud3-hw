@@ -244,7 +244,10 @@ describe('AuTableConfig', () => {
         <tr><td>数据</td></tr>
       `)
       run()
-      const cell = qs<HTMLTableCellElement>('table tr:nth-child(1) td')
+      const rows = qsa<HTMLTableRowElement>('table tr')
+      expect(rows.length).toBe(1)
+      const cell = rows[0].querySelector<HTMLTableCellElement>('td')!
+      expect(cell.textContent).toBe('数据')
       expect(cell.style.width).toBe('')
       expect(cell.style.whiteSpace).toBe('')
     })
@@ -279,6 +282,31 @@ describe('AuTableConfig', () => {
       expect(cells[2].style.whiteSpace).toBe('nowrap')
       expect(cells[2].style.textAlign).toBe('right')
       expect(cells[2].style.verticalAlign).toBe('bottom')
+    })
+
+    it('should apply other columns config when first column only has trigger', () => {
+      createTable(`
+        <tr>
+          <td>au-tc</td>
+          <td>200px center middle</td>
+          <td>nowrap right</td>
+        </tr>
+        <tr><td>A1</td><td>B1</td><td>C1</td></tr>
+        <tr><td>A2</td><td>B2</td><td>C2</td></tr>
+      `)
+      run()
+      const rows = qsa<HTMLTableRowElement>('table tr')
+      expect(rows.length).toBe(2)
+
+      const row1 = rows[0]
+      const cells = row1.querySelectorAll<HTMLTableCellElement>('td')
+      expect(cells[0].style.width).toBe('')
+      expect(cells[0].style.whiteSpace).toBe('')
+      expect(cells[1].style.width).toBe('200px')
+      expect(cells[1].style.textAlign).toBe('center')
+      expect(cells[1].style.verticalAlign).toBe('middle')
+      expect(cells[2].style.whiteSpace).toBe('nowrap')
+      expect(cells[2].style.textAlign).toBe('right')
     })
 
     it('should skip missing cells in data rows', () => {

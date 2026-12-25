@@ -159,10 +159,10 @@
     </ul>
 
     <h2>注入样式</h2>
-    <p>本插件启动时，会略微改变页面原有行为，水平方向滚动条将不会再出现，以下是将会注入的样式：</p>
+    <p>本插件启动时，会略微改变页面原有行为，<b>纯文本段落（带 <code>textPara</code> 类名的段落）</b>内水平方向滚动条将不会再出现（浮动表格需要文字环绕，段落不能是滚动容器）；表格段落、图片、文件等其他类型段落不受影响，仍保持横向滚动（这些内容本身是矩形的，无法环绕浮动元素，无需移除滚动）。以下是将会注入的样式：</p>
     <pre><code>&lt;style id="au-table-float-styles"&gt;
-        .wikiView .au-floated-paras .para,
-        .wikiView .au-floated-paras .para .indent {
+        .wikiView .au-floated-paras .para.textPara,
+        .wikiView .au-floated-paras .para.textPara .indent {
             overflow-x: initial;
         }
         .wikiView .au-floated-paras .para .quote {

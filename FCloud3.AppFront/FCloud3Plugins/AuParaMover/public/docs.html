@@ -53,6 +53,7 @@
         <li>h1 标题后面必须有<strong>下一个兄弟元素</strong>，否则移动失败。</li>
         <li>每个关键词只会匹配<strong>第一个</strong>符合条件的 h1。</li>
         <li>找不到匹配时表格位置会显示红色错误信息。</li>
+        <li>移动完成后，内容元素的 <code>overflow-x</code> 样式会被设为 <code>auto</code>（内容过宽时可横向滚动），这是为了确保在使用 table-float 插件（会移除段落的滚动）的词条内也能横向滚动表格段落。</li>
         <li>触发词区分大小写。</li>
     </ul>
 </body>

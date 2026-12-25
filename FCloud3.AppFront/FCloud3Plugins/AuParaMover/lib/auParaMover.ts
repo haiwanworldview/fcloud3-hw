@@ -47,6 +47,8 @@ export function run(){
         if(!titleNext)
             continue
         target.target.parentNode?.insertBefore(titleNext, target.target)
+        if(titleNext instanceof HTMLElement || titleNext instanceof SVGElement)
+            titleNext.style.overflowX = 'auto'
         title.remove()
         target.target.remove()
         target.resolved = true
