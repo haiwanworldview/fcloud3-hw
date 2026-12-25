@@ -27,6 +27,15 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        public IActionResult Search(int groupId, string? keyword = null, string? date = null, string? type = null, int senderId = 0)
+        {
+            var list = _groupChatService.TrySearchHistory(groupId, keyword, date, type, senderId, out string? errmsg);
+            if (list is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(list);
+        }
+
+        [UserTypeRestricted]
         public IActionResult MarkRead(int groupId)
         {
             if (!_groupChatService.TryMarkRead(groupId, out string? errmsg))

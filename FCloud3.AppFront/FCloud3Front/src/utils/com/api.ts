@@ -1482,6 +1482,14 @@ export class Api{
                     "/api/Chat/SetMuted", "postForm", {userId, muted}
                 )
                 return resp.success
+            },
+            search: async(userId:number, opt:{keyword?:string,date?:string,type?:string,senderId?:number})=>{
+                const resp = await this.httpClient.request(
+                    "/api/Chat/Search", "get",
+                    {userId, keyword:opt.keyword, date:opt.date, type:opt.type, senderId:opt.senderId ?? 0}
+                )
+                if(resp.success)
+                    return resp.data as ChatMessage[]
             }
         },
         groupChat:{
@@ -1524,6 +1532,14 @@ export class Api{
                     "/api/GroupChat/SetMuted", "postForm", {groupId, muted}
                 )
                 return resp.success
+            },
+            search: async(groupId:number, opt:{keyword?:string,date?:string,type?:string,senderId?:number})=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Search", "get",
+                    {groupId, keyword:opt.keyword, date:opt.date, type:opt.type, senderId:opt.senderId ?? 0}
+                )
+                if(resp.success)
+                    return resp.data as GroupChatMessage[]
             },
             send: async(groupId:number, content:string, quoteType = 0, quoteTargetId = 0)=>{
                 const resp = await this.httpClient.request(

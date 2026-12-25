@@ -23,6 +23,7 @@ import {
 } from '@/models/messages/chatModeration';
 import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
+import MessageSearchPanel from '@/components/Message/MessageSearchPanel.vue';
 import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 import {
     stickers,
@@ -77,6 +78,7 @@ const errorText = ref('');
 const authChecked = ref(false);
 const mentionOpen = ref(false);
 const mentionFilter = ref('');
+const searchOpen = ref(false);
 
 interface UserActionTarget {
     Id: number
@@ -893,6 +895,16 @@ function scrollToQuotedMessage(messageId: number) {
     }, 1800);
 }
 
+function jumpToMessage(messageId: number) {
+    const exist = messages.value.find(x => x.Id === messageId);
+    if (exist) {
+        scrollToQuotedMessage(messageId);
+        return;
+    }
+    void loadGroup(false);
+    nextTick(() => scrollToQuotedMessage(messageId));
+}
+
 async function refreshView() {
     if (!isMember.value) {
         groups.value = [];
@@ -1086,10 +1098,19 @@ onUnmounted(() => {
                     <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
                 </div>
                 <div class="threadActions">
+                    <button class="searchOpenBtn" title="查找聊天记录" @click="searchOpen = true">查找记录</button>
                     <RouterLink class="privateChatLink compact" to="/Chat">去私聊</RouterLink>
                     <RouterLink class="groupDetailLink" :to="`/UserGroup/${groupId}`">用户组详情</RouterLink>
                 </div>
             </div>
+
+            <MessageSearchPanel
+                v-if="searchOpen"
+                mode="group"
+                :target-id="groupId"
+                :members="history?.Members ?? []"
+                @close="searchOpen = false"
+                @jump="jumpToMessage" />
 
             <div v-if="historyError" class="emptyBox">
                 <div>{{ historyError }}</div>
@@ -1384,6 +1405,18 @@ onUnmounted(() => {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    position: relative;
+}
+.searchOpenBtn {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    border: 1px solid #dbeafe;
+    border-radius: 9px;
+    background: #f8fbff;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+    &:hover { background: #eff6ff; border-color: #93c5fd; }
 }
 .pageHead, .threadHead {
     flex: 0 0 auto;

@@ -11,6 +11,7 @@ using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
 using FCloud3.Services.Identities;
 using System.Text.RegularExpressions;
+using System.Globalization;
 
 namespace FCloud3.Services.Messages
 {
@@ -234,6 +235,60 @@ namespace FCloud3.Services.Messages
             if (afterId == 0 && beforeId == 0)
                 FillUnreadSummary(result, groupId, messages);
             return true;
+        }
+
+        private const int SearchLimit = 100;
+
+        public List<GroupChatMessageItem>? TrySearchHistory(
+            int groupId, string? keyword, string? date, string? type, int senderId,
+            out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (groupId < 0)
+            {
+                errmsg = "请选择用户组";
+                return null;
+            }
+            var group = userGroupRepo.GetById(groupId);
+            if (group is null)
+            {
+                errmsg = "用户组不存在";
+                return null;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能查看和发送组内群发";
+                return null;
+            }
+
+            var query = groupMessageRepo.OfGroup(groupId).Where(x => !x.Deleted);
+            var kw = (keyword ?? "").Trim();
+            if (kw.Length > 0)
+                query = query.Where(x => x.Content != null && x.Content.Contains(kw));
+            if (senderId > 0)
+                query = query.Where(x => x.CreatorUserId == senderId);
+            if (!string.IsNullOrWhiteSpace(date)
+                && DateTime.TryParseExact(date.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var day))
+            {
+                var dayStart = day.Date;
+                var dayEnd = dayStart.AddDays(1);
+                query = query.Where(x => x.Created >= dayStart && x.Created < dayEnd);
+            }
+
+            var messages = query.OrderByDescending(x => x.Id).Take(SearchLimit).ToList();
+            var extras = groupMessageExtraRepo.GetByMessageIds(messages.Select(x => x.Id));
+            IEnumerable<GroupMessage> matched = messages;
+            if (type == "image")
+                matched = messages.Where(x => extras.GetValueOrDefault(x.Id)?.AttachmentType == ChatAttachmentType.Image);
+            else if (type == "file")
+                matched = messages.Where(x => extras.GetValueOrDefault(x.Id)?.AttachmentType == ChatAttachmentType.File);
+
+            var members = Members(groupId, group.OwnerUserId);
+            return matched
+                .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id)))
+                .ToList();
         }
 
         /// <summary>

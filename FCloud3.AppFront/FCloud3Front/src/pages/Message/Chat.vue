@@ -22,6 +22,7 @@ import {
 } from '@/models/messages/chatModeration';
 import ReportChatDialog from '@/components/Message/ReportChatDialog.vue';
 import ForwardChatDialog from '@/components/Message/ForwardChatDialog.vue';
+import MessageSearchPanel from '@/components/Message/MessageSearchPanel.vue';
 import { ChatForwardSourceKind } from '@/models/messages/chatForward';
 import {
     stickers,
@@ -124,6 +125,7 @@ const reportDetail = ref('');
 const reportMessageId = ref(0);
 const reportSubmitting = ref(false);
 const reportError = ref('');
+const searchOpen = ref(false);
 
 let presenceTimer: number | undefined;
 let typingPollTimer: number | undefined;
@@ -900,6 +902,16 @@ function scrollToQuotedMessage(messageId: number) {
     }, 1600);
 }
 
+function jumpToMessage(messageId: number) {
+    const exist = messages.value.find(x => x.Id === messageId);
+    if (exist) {
+        scrollToQuotedMessage(messageId);
+        return;
+    }
+    void loadConversation(activeUserId.value, loadToken);
+    nextTick(() => scrollToQuotedMessage(messageId));
+}
+
 function syncVisibleChat() {
     if (document.hidden)
         return;
@@ -1072,8 +1084,16 @@ onUnmounted(() => {
                             </span>
                         </span>
                     </div>
+                    <button class="searchOpenBtn" title="查找聊天记录" @click="searchOpen = true">查找记录</button>
                     <RouterLink class="threadSwitchLink" to="/GroupChat">群聊 ›</RouterLink>
                 </header>
+
+                <MessageSearchPanel
+                    v-if="searchOpen"
+                    mode="private"
+                    :target-id="activeUserId"
+                    @close="searchOpen = false"
+                    @jump="jumpToMessage" />
 
                 <div v-if="dragActive" class="dropOverlay">
                     <div class="dropOverlayBox">松开鼠标，上传图片 / 文件</div>
@@ -1372,6 +1392,17 @@ h1 {
     color: #2563eb;
     font-size: 12px;
     text-decoration: none;
+}
+.searchOpenBtn {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    border: 1px solid #dbeafe;
+    border-radius: 9px;
+    background: #f8fbff;
+    color: #2563eb;
+    font-size: 12px;
+    cursor: pointer;
+    &:hover { background: #eff6ff; border-color: #93c5fd; }
 }
 .threadSwitchLink:hover {
     border-color: #93c5fd;

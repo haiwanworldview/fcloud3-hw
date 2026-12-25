@@ -10,6 +10,7 @@ using FCloud3.Repos.Sys;
 using FCloud3.Repos.Wiki;
 using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.Json.Serialization;
+using System.Globalization;
 
 namespace FCloud3.Services.Messages
 {
@@ -230,6 +231,59 @@ namespace FCloud3.Services.Messages
             result.Avatar = AvatarUrl(peer.AvatarMaterialId);
             result.PeerType = peer.Type;
             return true;
+        }
+
+        private const int SearchLimit = 100;
+
+        public List<ChatMessageItem>? TrySearchHistory(
+            int peerUserId, string? keyword, string? date, string? type, int senderId,
+            out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (peerUserId <= 0)
+            {
+                errmsg = "请选择聊天对象";
+                return null;
+            }
+            if (peerUserId == currentUserId)
+            {
+                errmsg = "不能和自己私聊";
+                return null;
+            }
+            var peer = userRepo.GetById(peerUserId);
+            if (peer is null)
+            {
+                errmsg = "找不到该用户，或该账户已注销";
+                return null;
+            }
+
+            var query = messageRepo.Between(currentUserId, peerUserId).Where(x => !x.Deleted);
+            var kw = (keyword ?? "").Trim();
+            if (kw.Length > 0)
+                query = query.Where(x => x.Content != null && x.Content.Contains(kw));
+            if (senderId > 0)
+                query = query.Where(x => x.CreatorUserId == senderId);
+            if (!string.IsNullOrWhiteSpace(date)
+                && DateTime.TryParseExact(date.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var day))
+            {
+                var dayStart = day.Date;
+                var dayEnd = dayStart.AddDays(1);
+                query = query.Where(x => x.Created >= dayStart && x.Created < dayEnd);
+            }
+
+            var messages = query.OrderByDescending(x => x.Id).Take(SearchLimit).ToList();
+            var extras = extraRepo.GetByMessageIds(messages.Select(x => x.Id));
+            IEnumerable<Message> matched = messages;
+            if (type == "image")
+                matched = messages.Where(x => extras.GetValueOrDefault(x.Id)?.AttachmentType == ChatAttachmentType.Image);
+            else if (type == "file")
+                matched = messages.Where(x => extras.GetValueOrDefault(x.Id)?.AttachmentType == ChatAttachmentType.File);
+
+            return matched
+                .Select(x => BuildMessageItem(x, currentUserId, extras.GetValueOrDefault(x.Id)))
+                .ToList();
         }
 
         public bool TrySend(

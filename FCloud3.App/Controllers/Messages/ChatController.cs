@@ -33,6 +33,15 @@ namespace FCloud3.App.Controllers.Messages
         }
 
         [UserTypeRestricted]
+        public IActionResult Search(int userId, string? keyword = null, string? date = null, string? type = null, int senderId = 0)
+        {
+            var list = _chatService.TrySearchHistory(userId, keyword, date, type, senderId, out string? errmsg);
+            if (list is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(list);
+        }
+
+        [UserTypeRestricted]
         [UserActiveOperation]
         [RateLimited(slidingWindowMs: 60000, maxCountWithin: 30)]
         public IActionResult Send([FromBody] ChatSendRequest req)
