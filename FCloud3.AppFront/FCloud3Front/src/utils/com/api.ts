@@ -1359,6 +1359,22 @@ export class Api{
                 if(resp.success){
                     return resp.data as CommentViewResult[]
                 }
+            },
+            uploadImage:async(file:File)=>{
+                const form = new FormData()
+                form.append("file", file, file.name)
+                const resp = await this.httpClient.request(
+                    "/api/Comment/UploadImage", "postForm", form, "图片已上传", true)
+                if(resp.success)
+                    return (resp.data as { path: string })?.path ?? ""
+                return ""
+            },
+            downloadImage:async(path:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Comment/Image", "download", {path})
+                if(resp.success)
+                    return resp.data as Blob
+                return undefined
             }
         },
         notification:{

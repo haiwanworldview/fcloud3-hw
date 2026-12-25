@@ -38,6 +38,29 @@ namespace FCloud3.App.Controllers.Messages
             return this.ApiResp();
         }
 
+        [Authorize]
+        [UserTypeRestricted]
+        [UserActiveOperation]
+        public IActionResult UploadImage([FromForm] IFormFile file)
+        {
+            if (file is null)
+                return this.ApiFailedResp("请选择要发送的图片");
+            using var stream = file.OpenReadStream();
+            if (!_commentService.TryUploadImage(stream, file.Length, file.FileName,
+                    out string storePath, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(new { path = storePath });
+        }
+
+        [Authorize]
+        [UserTypeRestricted]
+        public IActionResult Image(string path)
+        {
+            if (!_commentService.TryReadImage(path, out Stream? stream, out string mimeType, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return File(stream!, mimeType);
+        }
+
         public class WikiReportRequest
         {
             public int WikiId { get; set; }

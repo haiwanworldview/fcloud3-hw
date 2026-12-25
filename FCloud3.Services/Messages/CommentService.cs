@@ -5,6 +5,7 @@ using FCloud3.Entities.Identities;
 using FCloud3.Repos.Wiki;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Files;
+using FCloud3.Services.Files.Storage.Abstractions;
 using System.Text.RegularExpressions;
 
 namespace FCloud3.Services.Messages
@@ -15,8 +16,10 @@ namespace FCloud3.Services.Messages
         MaterialRepo materialRepo,
         UserService userService,
         NotificationService notificationService,
+        IStorage storage,
         IOperatingUserIdProvider userIdProvider)
     {
+        private readonly IStorage _storage = storage;
 
         public bool Create(Comment comment, out string? errmsg)
         {
@@ -75,6 +78,78 @@ namespace FCloud3.Services.Messages
                     result.Add(uid);
             }
             return result;
+        }
+
+        /// <summary>评论图片允许的扩展名</summary>
+        private static readonly HashSet<string> imageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"
+        };
+
+        /// <summary>单条评论图片大小上限：20MB</summary>
+        public const int MaxCommentImageBytes = 20 * 1024 * 1024;
+
+        /// <summary>
+        /// 上传评论图片，保存到 comment/ 目录，返回存储相对路径
+        /// </summary>
+        public bool TryUploadImage(Stream stream, long byteCount, string? fileName, out string storePath, out string? errmsg)
+        {
+            storePath = "";
+            var name = Path.GetFileName((fileName ?? "").Trim());
+            var extension = Path.GetExtension(name);
+            if (string.IsNullOrWhiteSpace(extension) || !imageExtensions.Contains(extension))
+            {
+                errmsg = "仅支持 png/jpg/jpeg/gif/webp/bmp 图片";
+                return false;
+            }
+            if (byteCount <= 0)
+            {
+                errmsg = "文件为空，无法发送";
+                return false;
+            }
+            if (byteCount > MaxCommentImageBytes)
+            {
+                errmsg = "图片不能超过 20MB";
+                return false;
+            }
+            var path = $"comment/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
+            if (!_storage.Save(stream, path, out errmsg))
+                return false;
+            storePath = path;
+            return true;
+        }
+
+        /// <summary>
+        /// 读取评论图片，仅允许读取 comment/ 目录下的文件
+        /// </summary>
+        public bool TryReadImage(string? path, out Stream? stream, out string mimeType, out string? errmsg)
+        {
+            stream = null;
+            mimeType = "image/png";
+            errmsg = null;
+            if (string.IsNullOrWhiteSpace(path)
+                || !path.StartsWith("comment/")
+                || path.Contains("..")
+                || path.Contains("\\"))
+            {
+                errmsg = "图片路径无效";
+                return false;
+            }
+            stream = _storage.Read(path);
+            if (stream is null)
+            {
+                errmsg = "图片不存在";
+                return false;
+            }
+            mimeType = Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".bmp" => "image/bmp",
+                _ => "image/png"
+            };
+            return true;
         }
 
         /// <summary>

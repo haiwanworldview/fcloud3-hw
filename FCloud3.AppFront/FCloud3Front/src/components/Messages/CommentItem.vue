@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { CommentViewResult, Comment, CommentTargetType } from '@/models/messages/comment';
 import { injectApi, injectPop } from '@/provides';
 import { truncate } from 'lodash-es'; 
@@ -12,6 +12,7 @@ import LongPress from '@/components/LongPress.vue';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
 import MentionInput from './MentionInput.vue';
 import { useTemplateRef } from 'vue';
+import { stickerKeyOf } from '@/utils/stickers';
 
 const props = defineProps<{
     c:CommentViewResult,
@@ -118,34 +119,80 @@ async function submitReport(){
     }
 }
 
-interface MentionPart {
+interface ContentPart {
     text: string
     mention: boolean
+    image: string
+    sticker: string
 }
-//把评论正文中真实@到的用户渲染成高亮片段
-function contentParts(content?:string|null, names?:string[]):MentionPart[]{
+//把评论正文拆成 普通文本 / @提及 / 图片 / 表情 片段
+function contentParts(content?:string|null, names?:string[]):ContentPart[]{
     const text = content ?? "";
     if(!text)
         return [];
     const valid = (names ?? []).filter(x => x && x.trim().length > 0)
         .sort((a, b) => b.length - a.length);
-    if(valid.length === 0)
-        return [{ text, mention: false }];
-    const escapeRegExp = (v:string)=>v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`@(${valid.map(escapeRegExp).join('|')})(?![A-Za-z0-9_\\u4E00-\\u9FA5])`, 'g');
-    const parts:MentionPart[] = [];
-    let lastIndex = 0;
-    let match:RegExpExecArray|null;
-    while((match = pattern.exec(text)) !== null){
-        if(match.index > lastIndex)
-            parts.push({ text: text.slice(lastIndex, match.index), mention: false });
-        parts.push({ text: match[0], mention: true });
-        lastIndex = pattern.lastIndex;
+    const parts: ContentPart[] = [];
+
+    const pushPlain = (plain:string) => {
+        if(!plain) return;
+        if(valid.length === 0){
+            parts.push({ text: plain, mention: false, image: '', sticker: '' });
+            return;
+        }
+        const escapeRegExp = (v:string)=>v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pattern = new RegExp(`@(${valid.map(escapeRegExp).join('|')})(?![A-Za-z0-9_\\u4E00-\\u9FA5])`, 'g');
+        let lastIndex = 0;
+        let match:RegExpExecArray|null;
+        while((match = pattern.exec(plain)) !== null){
+            if(match.index > lastIndex)
+                parts.push({ text: plain.slice(lastIndex, match.index), mention: false, image: '', sticker: '' });
+            parts.push({ text: match[0], mention: true, image: '', sticker: '' });
+            lastIndex = pattern.lastIndex;
+        }
+        if(lastIndex < plain.length)
+            parts.push({ text: plain.slice(lastIndex), mention: false, image: '', sticker: '' });
+    };
+
+    const tokenRe = /\[图片:([^\]]+)\]|\[表情:([^\]]+)\]/g;
+    let last = 0, match:RegExpExecArray|null;
+    while((match = tokenRe.exec(text)) !== null){
+        if(match.index > last)
+            pushPlain(text.slice(last, match.index));
+        if(match[1] !== undefined){
+            parts.push({ text: '', mention: false, image: match[1], sticker: '' });
+        }else{
+            const key = match[2] ?? '';
+            const token = `[表情:${key}]`;
+            if(stickerKeyOf(token))
+                parts.push({ text: '', mention: false, image: '', sticker: key });
+            else
+                pushPlain(match[0]);
+        }
+        last = tokenRe.lastIndex;
     }
-    if(lastIndex < text.length)
-        parts.push({ text: text.slice(lastIndex), mention: false });
+    if(last < text.length)
+        pushPlain(text.slice(last));
     return parts;
 }
+
+const imageUrls = ref<Record<string,string>>({})
+const loadedImages = new Set<string>()
+async function loadCommentImage(path:string){
+    if(!path || loadedImages.has(path))
+        return
+    loadedImages.add(path)
+    const blob = await api.messages.comment.downloadImage(path)
+    if(blob)
+        imageUrls.value[path] = URL.createObjectURL(blob)
+}
+watch(()=>props.c.Content, ()=>{
+    contentParts(props.c.Content, props.c.MentionedNames)
+        .forEach(p => { if(p.image) void loadCommentImage(p.image) })
+}, {immediate:true})
+onBeforeUnmount(()=>{
+    Object.values(imageUrls.value).forEach(u => URL.revokeObjectURL(u))
+})
 </script>
 
 <template>
@@ -161,7 +208,12 @@ function contentParts(content?:string|null, names?:string[]):MentionPart[]{
         <div class="replyInfo" v-if="replyInfo">回复: {{ replyInfo.userName }} "{{ replyInfo.cmtBrief }}"</div>
         <div class="content" :class="{hidden:c.Hidden}">
             <span v-if="c.Hidden" class="hiddenTag">已隐藏（仅管理/超管可见）</span>
-            <template v-for="(p, i) in contentParts(c.Content, c.MentionedNames)" :key="i"><span v-if="p.mention" class="atMention">{{ p.text }}</span><template v-else>{{ p.text }}</template></template>
+            <template v-for="(p, i) in contentParts(c.Content, c.MentionedNames)" :key="i">
+                <img v-if="p.image" class="cmtImg" :src="imageUrls[p.image]" alt="评论图片" loading="lazy"/>
+                <img v-else-if="p.sticker" class="cmtSticker" :src="`/stickers/${p.sticker}`" alt="表情" loading="lazy"/>
+                <span v-else-if="p.mention" class="atMention">{{ p.text }}</span>
+                <template v-else>{{ p.text }}</template>
+            </template>
         </div>
         <div class="ops">
             <div class="btn" v-if="needFold" @click="foldOpened = !foldOpened">查看{{c.Replies.length}}条回复</div>
@@ -294,6 +346,21 @@ function contentParts(content?:string|null, names?:string[]):MentionPart[]{
         background-color: #eff6ff;
         border-radius: 4px;
         padding: 0 2px;
+    }
+    .cmtImg{
+        max-width: 220px;
+        max-height: 180px;
+        border-radius: 8px;
+        margin: 3px 4px 3px 0;
+        cursor: pointer;
+        display: inline-block;
+    }
+    .cmtSticker{
+        max-width: 64px;
+        max-height: 64px;
+        margin: 2px 4px 2px 0;
+        display: inline-block;
+        vertical-align: middle;
     }
 }
 .content.hidden{
