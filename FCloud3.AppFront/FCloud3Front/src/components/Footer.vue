@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { FooterLinks, parseFooterLinks } from '@/models/etc/footerLinks';
 import { guideInfo } from '@/utils/guideInfo';
-import { onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { getTheme, toggleTheme, type ThemeName } from '@/utils/theme';
 
 const props = defineProps<{ fixed?: boolean }>()
 const model = ref<FooterLinks>();
 const display = ref<boolean>(true);
 const theme = ref<ThemeName>(getTheme());
+const router = useRouter();
+const route = useRoute();
+
+// 仅词条正文页与词条编辑页允许折叠 footer；切换页面后隐藏状态自动复位
+const foldableRouteNames = ['viewWiki', 'viewWikiFromId', 'viewWikiCmt', 'wikiEdit', 'wikiContentEdit'];
+const foldable = computed(() => foldableRouteNames.includes(route.name as string));
+const hidden = ref(false);
+watch(() => route.name, () => { hidden.value = false; });
+
 function onToggleTheme(){
     theme.value = toggleTheme();
 }
-const router = useRouter();
 function goBack(){
     const back = router.options.history.state.back
     if(typeof back === 'string' && back.length > 0)
@@ -27,9 +35,17 @@ defineExpose({display})
 </script>
 
 <template>
-<div class="footer" :class="{fixedStory: props.fixed}" v-show="display">
-    <div class="footerInner">
-        <div class="left">
+    <div v-if="foldable && hidden" class="footerExpandBar" :class="{fixedStory: props.fixed}">
+        <button class="footerExpandBtn" title="展开页脚" @click="hidden = false">
+            <span class="chev">⌃</span>
+        </button>
+    </div>
+    <div class="footer" :class="{fixedStory: props.fixed}" v-show="display && !(foldable && hidden)">
+        <div class="footerInner">
+            <button v-if="foldable" class="footerFoldBtn" title="收起页脚" @click="hidden = true">
+                <span class="chev">⌄</span>
+            </button>
+            <div class="left">
             <div class="vital" v-if="model && model.linksLeft.length>=1">
                 <div v-for="item in model?.linksLeft">
                     <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
@@ -87,6 +103,62 @@ defineExpose({display})
     align-items: center;
     gap: 16px;
     flex-shrink: 0;
+}
+.footerFoldBtn{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+    .chev{
+        font-size: 14px;
+        line-height: 1;
+    }
+    &:hover{
+        background-color: var(--bg-hover);
+        color: var(--text-primary);
+    }
+}
+.footerExpandBar{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid var(--border);
+    background-color: var(--bg-surface);
+}
+.footerExpandBar.fixedStory{
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+}
+.footerExpandBtn{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 26px;
+    border: none;
+    background-color: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    .chev{
+        font-size: 14px;
+        line-height: 1;
+    }
+    &:hover{
+        background-color: var(--bg-hover);
+        color: var(--text-primary);
+    }
 }
 .backBtn{
     padding: 2px 10px;
