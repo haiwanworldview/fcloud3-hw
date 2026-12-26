@@ -56,6 +56,7 @@ namespace FCloud3.DbContexts
         public DbSet<AiConversation> AiConversations { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
         public DbSet<AiUsageRecord> AiUsageRecords { get; set; }
+        public DbSet<DailyNews> DailyNews { get; set; }
     }
 
     //add-migration xxx -Context FCloudSqliteContext -OutputDir Migrations/SqliteMigrations

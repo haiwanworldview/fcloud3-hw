@@ -1144,6 +1144,41 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("RecentActivityViewGrants");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Sys.DailyNews", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MainImageFileItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MainLink")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MainTitle")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SmallNewsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DailyNews");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Sys.LastUpdate", b =>
                 {
                     b.Property<byte>("Type")

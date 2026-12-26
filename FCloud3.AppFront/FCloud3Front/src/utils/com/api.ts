@@ -34,6 +34,7 @@ import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/mod
 import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
+import { DailyNews, DailyNewsSaveRequest, DailyNewsImageItem } from '@/models/etc/dailyNews';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
 import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem, AdminStatusData } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
@@ -2202,6 +2203,35 @@ export class Api{
                 );
                 if(resp.success){
                     return resp.data as WikiCenteredHomePage
+                }
+            }
+        },
+        dailyNews:{
+            get:async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/DailyNews/Get",
+                    "get"
+                );
+                if(resp.success){
+                    return resp.data as DailyNews|null
+                }
+            },
+            save:async(reqObj:DailyNewsSaveRequest)=>{
+                const resp = await this.httpClient.request(
+                    "/api/DailyNews/Save",
+                    "postRaw",
+                    reqObj,
+                    "已保存",
+                    true);
+                return resp.success;
+            },
+            images:async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/DailyNews/Images",
+                    "get"
+                );
+                if(resp.success){
+                    return resp.data as Array<DailyNewsImageItem>
                 }
             }
         },

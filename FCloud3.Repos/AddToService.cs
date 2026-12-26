@@ -54,6 +54,7 @@ namespace FCloud3.Repos
 
             services.AddScoped<LastUpdateRepo>();
             services.AddScoped<TrafficRecordRepo>();
+            services.AddScoped<DailyNewsRepo>();
             return services;
         }
     }

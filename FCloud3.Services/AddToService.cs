@@ -22,6 +22,7 @@ using FCloud3.Services.Sys;
 using FCloud3.Repos.Identities;
 using FCloud3.Repos.Ai;
 using FCloud3.Repos.Messages;
+using FCloud3.Repos.Sys;
 
 namespace FCloud3.Services
 {
@@ -47,6 +48,7 @@ namespace FCloud3.Services
             services.AddScoped<IssueQueryService>();
             services.AddSingleton<DeploymentInfoService>();
             services.AddScoped<TrafficStatService>();
+            services.AddScoped<DailyNewsService>();
             services.AddScoped<AuthGrantService>();
 
             services.AddScoped<WikiItemService>();

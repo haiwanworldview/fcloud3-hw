@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import Loading from '@/components/Loading.vue';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
+import { DailyNews } from '@/models/etc/dailyNews';
 import { injectApi, injectPop } from '@/provides';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useWikiParsingRoutesJump } from '@/pages/WikiParsing/routes/routesJump';
 import { useFilesRoutesJump } from '../Files/routes/routesJump';
 import { useFeVersionChecker } from '@/utils/feVersionCheck/feVersionCheck';
@@ -11,6 +12,9 @@ import WikiSelectedSwiperContainer from '../../components/Swiper/WikiSelectedSwi
 import { sleep } from '@/utils/sleep';
 import { readLocalConfig, saveLocalConfig } from '@/utils/localConfig/localConfig';
 import { WikiCenteredHomePageLocalConfig, wikiCenteredHomePageLocalConfigDefault } from '@/utils/localConfig/models/wikiCenteredHomePage';
+import DailyNewsEdit from './DailyNewsEdit.vue';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { UserType } from '@/models/identities/user';
 
 const api = injectApi();
 const model = ref<WikiCenteredHomePage>();
@@ -19,9 +23,28 @@ const { jumpToRootDirRoute } = useFilesRoutesJump();
 const { checkAndPop } = useFeVersionChecker();
 const pop = injectPop()
 
+const identityStore = useIdentityInfoStore();
+// 每日新闻仅管理及以上可以修改
+const isAdmin = computed(() => identityStore.iden.Type >= UserType.Admin);
+const dailyNewsCfg = ref<DailyNews|null>(null);
+const editOpen = ref(false);
+
+async function loadDailyNews(){
+    const cfg = await api.etc.dailyNews.get();
+    dailyNewsCfg.value = cfg as DailyNews | null;
+}
+
+const mainLinkIsExternal = computed(()=> isExternal(dailyNewsCfg.value?.MainLink));
+function linkBind(path:string|null|undefined, isExt:boolean){
+    return isExt ? {href:path,target:'_blank',rel:'noopener'} : {to:jumpToViewWikiRoute(path ?? '')}
+}
+
 async function init(){
     const loadCount = getLoadCount()
-    const resp = await api.etc.wikiCenteredHomePage.get(loadCount);
+    const [resp] = await Promise.all([
+        api.etc.wikiCenteredHomePage.get(loadCount),
+        loadDailyNews()
+    ]);
     if(resp){
         model.value = resp;
     }
@@ -61,8 +84,8 @@ async function handleRefresh(){
     isRefreshing.value = false
 }
 
-function isExternal(path:string){
-    return path.startsWith('http://') || path.startsWith('https://')
+function isExternal(path?:string|null){
+    return !!path && (path.startsWith('http://') || path.startsWith('https://'))
 }
 onMounted(async()=>{
     checkAndPop();
@@ -102,6 +125,41 @@ onMounted(async()=>{
                 </div>
             </div>
         </div>
+    </div>
+
+    <div class="contentCard dailyNews" v-if="dailyNewsCfg || isAdmin">
+        <div class="cardHeader">
+            <span class="cardTitle">每日新闻</span>
+            <span v-if="isAdmin" class="cardBadge" @click="editOpen=true">编辑</span>
+        </div>
+        <template v-if="dailyNewsCfg">
+            <div class="dnMain">
+                <div class="dnMainTitleWrap">
+                    <component :is="mainLinkIsExternal?'a':'RouterLink'" v-if="dailyNewsCfg.MainTitle"
+                        v-bind="linkBind(dailyNewsCfg.MainLink, mainLinkIsExternal)" class="dnMainTitle">
+                        {{ dailyNewsCfg.MainTitle }}
+                        <img v-if="mainLinkIsExternal" class="externalLinkIcon" :src="externalLinkIcon"/>
+                    </component>
+                    <span v-else class="dnMainTitle empty">（未设置大事件）</span>
+                </div>
+                <div class="dnMainImgWrap" v-if="dailyNewsCfg.MainImageUrl">
+                    <component :is="mainLinkIsExternal?'a':'RouterLink'"
+                        v-bind="linkBind(dailyNewsCfg.MainLink, mainLinkIsExternal)" class="dnMainImg">
+                        <img :src="dailyNewsCfg.MainImageUrl" loading="lazy">
+                    </component>
+                </div>
+            </div>
+            <div class="dnSmall" v-if="dailyNewsCfg.SmallNews.length">
+                <component :is="isExternal(s.Link)?'a':'RouterLink'" v-for="(s,i) in dailyNewsCfg.SmallNews" :key="i"
+                    v-bind="linkBind(s.Link, isExternal(s.Link))" class="dnSmallItem">
+                    <span class="dot"></span>
+                    <span class="text">{{ s.Title }}</span>
+                    <img v-if="isExternal(s.Link)" class="externalLinkIcon" :src="externalLinkIcon"/>
+                </component>
+            </div>
+        </template>
+        <div class="dnEmpty" v-else>{{ isAdmin ? '暂无内容，点击右上角“编辑”' : '暂无内容' }}</div>
+        <DailyNewsEdit v-if="editOpen" @close="editOpen=false" @saved="loadDailyNews"></DailyNewsEdit>
     </div>
 
     <div class="swiperCard">
@@ -280,6 +338,97 @@ onMounted(async()=>{
     }
     .dirHeaderRight{
         text-align: right;
+    }
+}
+
+.dailyNews{
+    .dnMain{
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px 20px 0;
+        .dnMainTitleWrap{
+            min-width: 0;
+            .dnMainTitle{
+                color: var(--text-primary);
+                text-decoration: none;
+                font-weight: bold;
+                font-size: 16px;
+                line-height: 1.5;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+                &:hover{
+                    color: var(--primary-hover);
+                }
+                &.empty{
+                    color: var(--text-secondary);
+                    font-weight: normal;
+                    font-size: 13px;
+                }
+            }
+        }
+        .dnMainImgWrap{
+            width: 100%;
+            max-width: 480px;
+            aspect-ratio: 16/9;
+            .dnMainImg{
+                display: block;
+                width: 100%;
+                height: 100%;
+                border-radius: 6px;
+                overflow: hidden;
+                img{
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    display: block;
+                    transition: transform .2s;
+                }
+                &:hover img{
+                    transform: scale(1.03);
+                }
+            }
+        }
+    }
+    .dnSmall{
+        border-top: 1px dashed var(--border);
+        margin: 12px 20px 0;
+        padding: 10px 0 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        .dnSmallItem{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-primary);
+            text-decoration: none;
+            font-size: 14px;
+            min-width: 0;
+            .dot{
+                flex-shrink: 0;
+                width: 5px;
+                height: 5px;
+                border-radius: 50%;
+                background: var(--primary);
+            }
+            .text{
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            &:hover{
+                color: var(--primary-hover);
+                .dot{ background: var(--primary-hover); }
+            }
+        }
+    }
+    .dnEmpty{
+        color: var(--text-secondary);
+        font-size: 13px;
+        padding: 16px 20px;
     }
 }
 
