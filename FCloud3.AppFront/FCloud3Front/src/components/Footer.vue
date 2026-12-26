@@ -45,8 +45,8 @@ defineExpose({display})
 @use '@/styles/globalValues' as gv;
 
 .footer{
-    border-top: 1px solid gv.$slate-100;
-    background-color: gv.$white;
+    border-top: 1px solid var(--border);
+    background-color: var(--bg-surface);
 }
 // 常驻底部整条：贴底、通栏白底、盖在其他内容之上
 .fixedStory{
@@ -55,7 +55,7 @@ defineExpose({display})
     right: 0;
     bottom: 0;
     z-index: 30;
-    background-color: gv.$white;
+    background-color: var(--bg-surface);
     box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
 }
 .footerInner{
@@ -112,9 +112,9 @@ defineExpose({display})
 }
 a{
     font-size: 12px;
-    color: gv.$slate-400;
+    color: var(--text-secondary);
     &:hover{
-        color: gv.$blue-500;
+        color: var(--primary);
     }
 }
 </style>

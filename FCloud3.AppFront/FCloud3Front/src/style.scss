@@ -3,6 +3,46 @@
 @use './styles/globalValues' as gv;
 @use './styles/fileDir.scss';
 
+/* 主题配色变量：浅色为默认，深色在 [data-theme="dark"] 下覆盖 */
+:root{
+  --bg-page: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f1f5f9;
+  --bg-surface-3: #e2e8f0;
+  --bg-hover: #eff6ff;
+  --bg-soft: #f8fbff;
+  --text-primary: #334155;
+  --text-secondary: #64748b;
+  --text-tertiary: #475569;
+  --text-on-primary: #ffffff;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-soft: #eff6ff;
+  --topbar-bg: rgba(255,255,255,0.85);
+  --shadow-card: rgba(30, 64, 175, 0.06);
+}
+[data-theme="dark"]{
+  --bg-page: #0b1120;
+  --bg-surface: #161f30;
+  --bg-surface-2: #1e293b;
+  --bg-surface-3: #334155;
+  --bg-hover: #1e3a5f;
+  --bg-soft: #1b2739;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #cbd5e1;
+  --text-on-primary: #ffffff;
+  --border: #2a3748;
+  --border-strong: #3b4a5f;
+  --primary: #60a5fa;
+  --primary-hover: #3b82f6;
+  --primary-soft: #1e3a5f;
+  --topbar-bg: rgba(15,23,42,0.85);
+  --shadow-card: rgba(0,0,0,0.4);
+}
+
 
 *{
   margin: 0px;
@@ -10,9 +50,9 @@
 }
 
 body{
-  background-color: gv.$slate-50;
+  background-color: var(--bg-page);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  color: gv.$slate-700;
+  color: var(--text-primary);
 }
 
 .main {
@@ -33,16 +73,16 @@ body{
 
 table td {
   padding: 5px;
-  background-color: gv.$slate-100;
+  background-color: var(--bg-surface-2);
   text-align: center;
   border-radius: gv.$radius-sm;
 }
 table.index tr:hover td{
-  background-color: gv.$blue-100;
+  background-color: var(--bg-hover);
 }
 table th{
-  background-color: gv.$blue-500;
-  color: gv.$white;
+  background-color: var(--primary);
+  color: var(--text-on-primary);
   padding: 5px;
 }
 table tr.noneBackground td{
@@ -54,9 +94,11 @@ input {
   font-size: unset;
   margin: 5px;
   padding: 3px;
-  border: 1px solid gv.$slate-300;
+  border: 1px solid var(--border-strong);
   box-sizing: border-box;
   border-radius: gv.$radius-sm;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
   outline: none;
   transition: border-color 0.2s;
   &:focus{
@@ -65,7 +107,7 @@ input {
 }
 input[type=file]{
   width: 200px;
-  background-color: gv.$white;
+  background-color: var(--bg-surface);
 }
 input[type=checkbox]{
   height: 1.5em;
@@ -75,14 +117,16 @@ select {
   font-size: 18px;
   padding: 3px;
   vertical-align: middle;
-  border: 1px solid gv.$slate-300;
+  border: 1px solid var(--border-strong);
   border-radius: gv.$radius-sm;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
   margin: 5px;
 }
 
 button {
-  background-color: gv.$blue-500;
-  color: gv.$white;
+  background-color: var(--primary);
+  color: var(--text-on-primary);
   padding: 8px 20px;
   margin: 2px;
   border-radius: gv.$radius-md;
@@ -94,7 +138,7 @@ button {
   vertical-align: middle;
   cursor: pointer;
   &:hover{
-    background-color: gv.$blue-600;
+    background-color: var(--primary-hover);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
   }
@@ -118,14 +162,14 @@ button.queryAdjust{
   margin: 0px;
 }
 button.minor{
-  background-color: gv.$white;
-  border: 2px solid gv.$slate-300;
+  background-color: var(--bg-surface);
+  border: 2px solid var(--border-strong);
   padding: 3px;
-  color: gv.$slate-500;
+  color: var(--text-secondary);
 }
 button.minor:hover{
-  color: gv.$slate-700;
-  border-color: gv.$slate-500;
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
 }
 button.cancel{
   background-color: #c084fc;
@@ -148,7 +192,7 @@ button.off:hover{
 button.lite{
   background-color: transparent;
   border: none;
-  color: gv.$slate-500;
+  color: var(--text-secondary);
   padding: 0px;
   margin: 0px;
   &:hover{
@@ -169,7 +213,7 @@ button.lite{
 }
 .section>h2{
   font-size: 16px;
-  color: gv.$slate-500;
+  color: var(--text-secondary);
   letter-spacing: 0.1em;
   font-weight: normal;
   margin-bottom: 10px;
@@ -180,19 +224,19 @@ h1 {
   padding-bottom: 10px;
   margin-bottom: 10px;
   margin-top: 20px;
-  border-bottom: 2px solid gv.$slate-200;
-  color: gv.$slate-600;
+  border-bottom: 2px solid var(--border);
+  color: var(--text-tertiary);
   letter-spacing: 0.1em;
   font-weight: normal;
 }
 
 
 a{
-  color: gv.$slate-600;
+  color: var(--text-tertiary);
   text-decoration: none;
   cursor: pointer;
   &:hover{
-    color: gv.$blue-600;
+    color: var(--primary-hover);
     text-decoration: underline;
   }
 }
@@ -220,7 +264,7 @@ a{
 .bigAvatar{
   width: 150px;
   height: 150px;
-  border: 2px solid gv.$slate-200;
+  border: 2px solid var(--border);
   border-radius: 1000px;
   object-fit: contain;
 }
@@ -249,9 +293,9 @@ a{
   line-height: 20px;
   border-radius: 3px;
   text-align: center;
-  background-color: gv.$white;
-  border: 1px solid gv.$slate-400;
-  color: gv.$slate-700;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--text-secondary);
+  color: var(--text-primary);
   font-family: 'Times New Roman', Times, serif;
   font-size: 15px;
   flex-shrink: 0;

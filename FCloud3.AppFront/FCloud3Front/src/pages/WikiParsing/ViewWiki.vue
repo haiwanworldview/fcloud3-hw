@@ -934,19 +934,20 @@ onUnmounted(()=>{
     right: 15px;
     width: 30px;
     height: 30px;
-    background-color: white;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
     border-radius: 5px;
     cursor: pointer;
     text-align: center;
     display: none;
-    box-shadow: 0px 0px 3px 0px black;
+    box-shadow: 0px 0px 3px 0px rgba(0,0,0,0.3);
     div{
         width: 100%;
         height: 100%;
         mask-image: url('@/assets/menu.svg');
         mask-repeat: no-repeat;
         mask-size: contain;
-        background-color: black;
+        background-color: var(--text-primary);
     }
 }
 .bodyFindFoldBtn{
@@ -955,17 +956,18 @@ onUnmounted(()=>{
     right: 15px;
     width: 40px;
     height: 40px;
-    background-color: white;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
     border-radius: 5px;
     cursor: pointer;
     text-align: center;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: black;
-    box-shadow: 0px 0px 3px 0px black;
+    color: var(--text-primary);
+    box-shadow: 0px 0px 3px 0px rgba(0,0,0,0.3);
     &:hover{
-        background-color: #eee;
+        background-color: var(--bg-hover);
     }
 }
 .aiChatFoldBtn{
@@ -974,11 +976,12 @@ onUnmounted(()=>{
     right: 15px;
     width: 40px;
     height: 40px;
-    background-color: white;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
     border-radius: 5px;
     cursor: pointer;
     text-align: center;
-    box-shadow: 0px 0px 3px 0px black;
+    box-shadow: 0px 0px 3px 0px rgba(0,0,0,0.3);
     div{
         width: 100%;
         height: 100%;
@@ -988,8 +991,11 @@ onUnmounted(()=>{
         filter: brightness(0);
     }
     &:hover{
-        background-color: #eee;
+        background-color: var(--bg-hover);
     }
+}
+[data-theme="dark"] .aiChatFoldBtn div{
+    filter: brightness(1) invert(0.85);
 }
 .cover{
     z-index: 100;

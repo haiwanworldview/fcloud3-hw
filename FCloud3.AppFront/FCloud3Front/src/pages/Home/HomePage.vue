@@ -339,12 +339,12 @@ onMounted(async()=>{
 .heroCard{
     flex: 1;
     min-width: 0;
-    background: rgba(255,255,255,0.92);
+    background: var(--bg-surface);
     backdrop-filter: blur(16px);
     border-radius: gv.$radius-lg;
     padding: 36px 32px;
     box-shadow: 0 8px 32px rgba(30, 64, 175, 0.15);
-    border: 1px solid rgba(255,255,255,0.5);
+    border: 1px solid var(--border);
 }
 .heroCardContent{
     display: flex;
@@ -353,7 +353,7 @@ onMounted(async()=>{
 }
 .heroWelcome{
     font-size: 14px;
-    color: gv.$slate-500;
+    color: var(--text-secondary);
     text-align: center;
     white-space: pre-wrap;
     line-height: 1.6;
@@ -391,7 +391,7 @@ onMounted(async()=>{
     padding: 20px;
 }
 .announcementCard{
-    background-color: #ffffff;
+    background-color: var(--bg-surface);
     border-radius: 10px;
     max-width: 600px;
     width: 100%;
@@ -402,13 +402,13 @@ onMounted(async()=>{
 .annTitle{
     font-size: 20px;
     font-weight: 700;
-    color: #1f2937;
+    color: var(--text-primary);
     margin-bottom: 14px;
 }
 .annContent{
     font-size: 15px;
     line-height: 1.8;
-    color: #374151;
+    color: var(--text-primary);
     white-space: pre-wrap;
     text-align: left;
     max-height: 45vh;
@@ -477,17 +477,17 @@ onMounted(async()=>{
     gap: 16px;
 }
 .overviewCard{
-    background: gv.$white;
+    background: var(--bg-surface);
     border-radius: gv.$radius-md;
     padding: 24px 16px;
     text-align: center;
-    box-shadow: gv.$shadow-card;
-    border: 1px solid gv.$slate-100;
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--border);
     transition: 0.25s ease;
     &:hover{
         transform: translateY(-2px);
         box-shadow: gv.$shadow-md;
-        border-color: gv.$blue-100;
+        border-color: var(--primary-soft);
     }
     .overviewCardIcon{
         width: 40px;
@@ -513,13 +513,24 @@ onMounted(async()=>{
     .overviewCardNum{
         font-size: 26px;
         font-weight: 600;
-        color: gv.$slate-800;
+        color: var(--text-primary);
         margin-bottom: 4px;
     }
     .overviewCardLabel{
         font-size: 13px;
-        color: gv.$slate-400;
+        color: var(--text-secondary);
     }
+}
+
+/* 深色模式：首屏渐变压暗为深蓝墨色，避免亮色横幅突兀 */
+[data-theme="dark"] .heroGradient{
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 35%, #1e3a5f 60%, #16324f 100%);
+}
+[data-theme="dark"] .annCheck{
+    color: var(--text-secondary);
+}
+[data-theme="dark"] .annLink{
+    color: #4ade80;
 }
 
 @media screen and (max-width: 768px){

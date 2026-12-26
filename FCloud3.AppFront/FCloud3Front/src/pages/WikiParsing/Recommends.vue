@@ -70,8 +70,8 @@ watch(model, (m) => {
     justify-content: center;
 }
 .dirBox{
-    background-color: #fff;
-    border: 1px solid #e0e0e0;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
     border-radius: 8px;
     overflow: hidden;
     min-width: 200px;
@@ -88,9 +88,9 @@ watch(model, (m) => {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--border);
     &:hover{
-        background-color: #f8f8f8;
+        background-color: var(--bg-hover);
     }
 }
 .dirTitleText{
@@ -99,21 +99,21 @@ watch(model, (m) => {
 }
 .dirName{
     font-weight: bold;
-    color: cornflowerblue;
+    color: var(--primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .dirCount{
     font-size: 12px;
-    color: #888;
+    color: var(--text-secondary);
     margin-top: 2px;
 }
 .dirArrow{
     width: 18px;
     height: 18px;
     flex-shrink: 0;
-    color: cornflowerblue;
+    color: var(--primary);
     opacity: 0.7;
 }
 .wikiList{
@@ -124,15 +124,15 @@ watch(model, (m) => {
 }
 .wikiList div{
     padding: 6px 8px;
-    background-color: #f5f5f5;
+    background-color: var(--bg-surface-2);
     border-radius: 4px;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: #333;
+    color: var(--text-primary);
     &:hover{
-        background-color: #e8e8e8;
+        background-color: var(--bg-hover);
     }
 }
 .dirBoxEmpty{
@@ -143,7 +143,7 @@ watch(model, (m) => {
     gap: 8px;
     cursor: pointer;
     &:hover{
-        background-color: #f8f8f8;
+        background-color: var(--bg-hover);
     }
 }
 </style>

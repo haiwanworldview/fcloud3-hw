@@ -147,10 +147,10 @@ onMounted(async()=>{
 }
 
 .contentCard{
-    background: gv.$white;
+    background: var(--bg-surface);
     border-radius: gv.$radius-md;
-    box-shadow: gv.$shadow-card;
-    border: 1px solid gv.$slate-100;
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--border);
     overflow: hidden;
     transition: 0.25s ease;
     &:hover{
@@ -163,28 +163,28 @@ onMounted(async()=>{
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px;
-    border-bottom: 1px solid gv.$slate-100;
+    border-bottom: 1px solid var(--border);
     .cardTitle{
         font-size: 16px;
         font-weight: 600;
-        color: gv.$slate-800;
+        color: var(--text-primary);
     }
     .cardSubtitle{
         font-size: 13px;
-        color: gv.$slate-400;
+        color: var(--text-secondary);
     }
     .cardBadge{
         font-size: 12px;
-        color: gv.$blue-500;
+        color: var(--primary);
         cursor: pointer;
         padding: 4px 12px;
         border-radius: gv.$radius-sm;
-        background: gv.$blue-50;
+        background: var(--primary-soft);
         transition: 0.2s;
         user-select: none;
         &:hover{
-            background: gv.$blue-100;
-            color: gv.$blue-600;
+            background: var(--bg-hover);
+            color: var(--primary-hover);
         }
     }
     .refreshBadge{
@@ -202,13 +202,13 @@ onMounted(async()=>{
     display: flex;
     align-items: center;
     padding: 12px 20px;
-    border-bottom: 1px solid gv.$slate-50;
+    border-bottom: 1px solid var(--border);
     transition: 0.15s;
     &:last-child{
         border-bottom: none;
     }
     &:hover{
-        background-color: gv.$blue-50;
+        background-color: var(--bg-hover);
     }
     img.avt{
         flex-shrink: 0;
@@ -228,18 +228,18 @@ onMounted(async()=>{
         gap: 8px;
         .cardItemLink{
             font-size: 14px;
-            color: gv.$slate-700;
+            color: var(--text-primary);
             text-decoration: none;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
             &:hover{
-                color: gv.$blue-600;
+                color: var(--primary-hover);
                 text-decoration: none;
             }
         }
         .tInfo{
-            color: gv.$slate-400;
+            color: var(--text-secondary);
             font-size: 12px;
             white-space: nowrap;
             flex-shrink: 0;
@@ -256,7 +256,7 @@ onMounted(async()=>{
     .dirLeft{
         flex: 1;
         .cardItemLink{
-            color: gv.$slate-500;
+            color: var(--text-secondary);
         }
     }
     .cardItemText:last-child{
@@ -266,10 +266,10 @@ onMounted(async()=>{
 }
 
 .swiperCard{
-    background: gv.$white;
+    background: var(--bg-surface);
     border-radius: gv.$radius-md;
-    box-shadow: gv.$shadow-card;
-    border: 1px solid gv.$slate-100;
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--border);
     overflow: hidden;
     .selectedSwiper{
         padding: 0;

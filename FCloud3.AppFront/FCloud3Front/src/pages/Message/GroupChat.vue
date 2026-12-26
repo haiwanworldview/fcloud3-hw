@@ -1632,7 +1632,7 @@ onUnmounted(() => {
 .pageHead h1, .threadTitle h1 {
     margin: 0 0 6px;
     font-size: 24px;
-    color: #0f172a;
+    color: var(--text-primary);
 }
 .subtitle {
     color: #94a3b8;
@@ -1692,7 +1692,7 @@ onUnmounted(() => {
     color: #2563eb;
     font-size: 13px;
     text-decoration: none;
-    background: #fff;
+    background: var(--bg-surface);
 }
 .userListLink:hover, .groupDetailLink:hover {
     border-color: #93c5fd;
@@ -1709,14 +1709,14 @@ onUnmounted(() => {
     max-width: 420px;
     padding: 32px;
     text-align: center;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 16px;
-    background: #fff;
-    color: #64748b;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
 }
 .loginBox h2 {
     margin: 0 0 8px;
-    color: #0f172a;
+    color: var(--text-primary);
 }
 .loginBox p {
     margin: 0 0 20px;
@@ -1748,9 +1748,9 @@ onUnmounted(() => {
     align-items: center;
     gap: 14px;
     padding: 16px 18px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 14px;
-    background: #fff;
+    background: var(--bg-surface);
     color: inherit;
     text-decoration: none;
     transition: border-color .15s, box-shadow .15s, transform .15s;
@@ -1810,7 +1810,7 @@ onUnmounted(() => {
 .groupName {
     font-size: 16px;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--text-primary);
 }
 .groupMeta {
     margin-top: 2px;
@@ -1819,7 +1819,7 @@ onUnmounted(() => {
 }
 .lastMessage {
     margin-top: 6px;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 13px;
     overflow: hidden;
     white-space: nowrap;
@@ -1862,7 +1862,7 @@ onUnmounted(() => {
 .groupMute:hover,
 .groupPin:focus-visible,
 .groupMute:focus-visible {
-    color: #64748b;
+    color: var(--text-secondary);
 }
 .groupPin.pinned {
     color: #f59e0b;
@@ -1893,8 +1893,8 @@ onUnmounted(() => {
     font-weight: 600;
 }
 .unreadBadge.muted {
-    background: #e2e8f0;
-    color: #64748b;
+    background: var(--bg-surface-3);
+    color: var(--text-secondary);
 }
 .unreadGuide {
     position: sticky;
@@ -1969,7 +1969,7 @@ onUnmounted(() => {
 }
 .backToGroups {
     flex: 0 0 auto;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 13px;
     text-decoration: none;
 }
@@ -1992,10 +1992,10 @@ onUnmounted(() => {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 14px;
     overflow: hidden;
-    background: #f8fafc;
+    background: var(--bg-surface-2);
     position: relative;
 }
 .messageList {
@@ -2013,8 +2013,8 @@ onUnmounted(() => {
     padding: 4px 12px;
     border: 1px solid #dbe3ef;
     border-radius: 999px;
-    background: #fff;
-    color: #64748b;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
     font-size: 12px;
     cursor: pointer;
 }
@@ -2094,7 +2094,7 @@ onUnmounted(() => {
     overflow: hidden;
     border: 1px solid #dbe3ef;
     border-radius: 16px;
-    background: #fff;
+    background: var(--bg-surface);
     box-shadow: 0 24px 60px rgba(15, 23, 42, .24);
 }
 .userActionHead {
@@ -2121,7 +2121,7 @@ onUnmounted(() => {
 }
 .userActionIdentity strong {
     overflow: hidden;
-    color: #0f172a;
+    color: var(--text-primary);
     font-size: 16px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2137,15 +2137,15 @@ onUnmounted(() => {
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: #f1f5f9;
-    color: #64748b;
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
     font-size: 20px;
     line-height: 1;
     cursor: pointer;
 }
 .userActionClose:hover {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--bg-surface-3);
+    color: var(--text-primary);
 }
 .userActionList {
     display: flex;
@@ -2161,7 +2161,7 @@ onUnmounted(() => {
     padding: 11px 12px;
     border: 0;
     border-radius: 10px;
-    background: #fff;
+    background: var(--bg-surface);
     color: inherit;
     text-align: left;
     cursor: pointer;
@@ -2193,7 +2193,7 @@ onUnmounted(() => {
     gap: 2px;
 }
 .userActionItem strong {
-    color: #1e293b;
+    color: var(--text-primary);
     font-size: 14px;
 }
 .userActionItem small {
@@ -2226,9 +2226,9 @@ onUnmounted(() => {
 .bubble {
     padding: 9px 13px;
     border-radius: 4px 14px 14px 14px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    color: #1e293b;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
     font-size: 14px;
     line-height: 1.65;
     white-space: pre-wrap;
@@ -2248,7 +2248,7 @@ onUnmounted(() => {
     flex: 0 0 auto;
     padding: 8px 14px 12px;
     border-top: 1px solid #e2e8f0;
-    background: #fff;
+    background: var(--bg-surface);
 }
 .stickerBody {
     line-height: 0;
@@ -2262,9 +2262,9 @@ onUnmounted(() => {
     user-select: none;
 }
 .stickerPanel {
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: #f8fafc;
+    background: var(--bg-surface-2);
     padding: 8px 10px 10px;
     margin-bottom: 8px;
     max-height: 300px;
@@ -2275,7 +2275,7 @@ onUnmounted(() => {
     align-items: center;
     justify-content: space-between;
     font-size: 12px;
-    color: #64748b;
+    color: var(--text-secondary);
     margin-bottom: 8px;
 }
 .closeSticker {
@@ -2297,7 +2297,7 @@ onUnmounted(() => {
 .stickerItem {
     border: 1px solid transparent;
     border-radius: 8px;
-    background: #fff;
+    background: var(--bg-surface);
     padding: 4px;
     cursor: pointer;
     line-height: 0;
@@ -2319,12 +2319,12 @@ onUnmounted(() => {
     gap: 6px;
 }
 .stickerTabs button {
-    border: 1px solid #e2e8f0;
-    background: #fff;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
     border-radius: 6px;
     padding: 2px 10px;
     font-size: 12px;
-    color: #64748b;
+    color: var(--text-secondary);
     cursor: pointer;
 }
 .stickerTabs button.active {
@@ -2340,7 +2340,7 @@ onUnmounted(() => {
 }
 .customUploadBtn {
     border: 1px solid #cbd5e1;
-    background: #fff;
+    background: var(--bg-surface);
     border-radius: 6px;
     padding: 3px 12px;
     font-size: 12px;
@@ -2389,7 +2389,7 @@ onUnmounted(() => {
     padding: 3px 9px;
     border: 1px solid #dbe3ef;
     border-radius: 8px;
-    background: #fff;
+    background: var(--bg-surface);
     color: #2563eb;
     font-size: 12px;
     cursor: pointer;
@@ -2419,7 +2419,7 @@ textarea {
     font: inherit;
     font-size: 14px;
     line-height: 1.5;
-    color: #1e293b;
+    color: var(--text-primary);
     background: #fbfdff;
 }
 textarea:focus {
@@ -2466,7 +2466,7 @@ textarea:focus {
     flex-direction: column;
     border: 1px solid #dbe3ef;
     border-radius: 12px;
-    background: #fff;
+    background: var(--bg-surface);
     box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
     overflow: hidden;
     z-index: 20;
@@ -2478,7 +2478,7 @@ textarea:focus {
     padding: 10px 12px 6px;
     font-size: 13px;
     font-weight: 700;
-    color: #334155;
+    color: var(--text-primary);
 }
 .closeMention {
     border: none;
@@ -2490,7 +2490,7 @@ textarea:focus {
 .mentionSearch {
     margin: 0 12px 6px;
     padding: 6px 8px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 8px;
     outline: none;
     font-size: 12px;
@@ -2512,7 +2512,7 @@ textarea:focus {
     cursor: pointer;
 }
 .mentionItem:hover {
-    background: #f1f5f9;
+    background: var(--bg-surface-2);
 }
 .mentionAvatar {
     width: 26px;
@@ -2524,7 +2524,7 @@ textarea:focus {
 }
 .mentionName {
     flex: 1;
-    color: #334155;
+    color: var(--text-primary);
     font-size: 13px;
 }
 .ownerTag {
@@ -2562,8 +2562,8 @@ textarea:focus {
     border: none;
     border-left: 3px solid #93c5fd;
     border-radius: 6px;
-    background: #eef4ff;
-    color: #334155;
+    background: var(--primary-soft);
+    color: var(--text-primary);
     font-size: 12px;
     text-align: left;
     cursor: pointer;
@@ -2596,7 +2596,7 @@ textarea:focus {
 }
 .quotePreview {
     overflow: hidden;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2650,8 +2650,8 @@ textarea:focus {
     align-items: center;
     padding: 8px 10px;
     border-radius: 8px;
-    background: #f8fafc;
-    color: #334155;
+    background: var(--bg-surface-2);
+    color: var(--text-primary);
 }
 .mine .fileCard {
     background: #e5f7ec;
@@ -2681,7 +2681,7 @@ textarea:focus {
     white-space: nowrap;
 }
 .fileMeta span {
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 11px;
 }
 .fileDownload {
@@ -2689,7 +2689,7 @@ textarea:focus {
     padding: 3px 9px;
     border: 1px solid #bfdbfe;
     border-radius: 5px;
-    background: #fff;
+    background: var(--bg-surface);
     color: #2563eb;
     font-size: 12px;
     cursor: pointer;
@@ -2721,7 +2721,7 @@ textarea:focus {
     padding: 6px 8px;
     border-left: 3px solid #60a5fa;
     border-radius: 5px;
-    background: #f1f5ff;
+    background: var(--primary-soft);
     font-size: 12px;
 }
 .selectedQuoteType {
@@ -2735,7 +2735,7 @@ textarea:focus {
 .selectedQuoteTitle {
     overflow: hidden;
     max-width: 40%;
-    color: #334155;
+    color: var(--text-primary);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2743,7 +2743,7 @@ textarea:focus {
 .selectedQuotePreview {
     overflow: hidden;
     flex: 1;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2756,13 +2756,13 @@ textarea:focus {
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
 }
 .clearQuote:hover {
-    background: #e2e8f0;
+    background: var(--bg-surface-3);
 }
 .toolBtns {
     display: flex;
@@ -2774,7 +2774,7 @@ textarea:focus {
     padding: 3px 9px;
     border: 1px solid #dbe3ef;
     border-radius: 8px;
-    background: #fff;
+    background: var(--bg-surface);
     color: #2563eb;
     font-size: 12px;
     cursor: pointer;
@@ -2817,14 +2817,14 @@ textarea:focus {
 }
 .voiceRecTip {
     flex: 1;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 12px;
 }
 .voiceCancel {
     padding: 5px 12px;
     border: 1px solid #cbd5e1;
     border-radius: 5px;
-    background: #fff;
+    background: var(--bg-surface);
     color: #475569;
     cursor: pointer;
     font-size: 12px;
@@ -2859,7 +2859,7 @@ textarea:focus {
 }
 .dropOverlayBox {
     padding: 18px 28px;
-    background: #fff;
+    background: var(--bg-surface);
     border: 1px solid #3b82f6;
     border-radius: 12px;
     color: #2563eb;
@@ -2876,7 +2876,7 @@ textarea:focus {
     padding: 10px;
     border: 1px solid #dbe3ef;
     border-radius: 12px;
-    background: #fff;
+    background: var(--bg-surface);
     box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
     z-index: 21;
 }
@@ -2889,8 +2889,8 @@ textarea:focus {
     padding: 4px 12px;
     border: 1px solid transparent;
     border-radius: 5px;
-    background: #f1f5f9;
-    color: #64748b;
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
     font-size: 12px;
     cursor: pointer;
 }
@@ -2958,12 +2958,12 @@ textarea:focus {
     cursor: pointer;
 }
 .quoteResult:hover {
-    background: #f8fafc;
+    background: var(--bg-surface-2);
 }
 .quoteResultName {
     overflow: hidden;
     flex: 1;
-    color: #334155;
+    color: var(--text-primary);
     font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;

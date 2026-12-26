@@ -1638,9 +1638,9 @@ h1 {
 }
 .loginBox {
     padding: 48px 24px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: #fff;
+    background: var(--bg-surface);
     text-align: center;
 }
 .loginBox h2 {
@@ -1649,7 +1649,7 @@ h1 {
 }
 .loginBox p {
     margin: 0 0 18px;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 14px;
 }
 .primaryBtn {
@@ -1665,9 +1665,9 @@ h1 {
     height: calc(100vh - 210px);
     min-height: 520px;
     overflow: hidden;
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: #fff;
+    background: var(--bg-surface);
     box-shadow: 0 8px 28px rgba(15, 23, 42, .07);
 }
 .sidebar {
@@ -1675,22 +1675,23 @@ h1 {
     flex: 0 0 310px;
     flex-direction: column;
     min-width: 0;
-    border-right: 1px solid #e2e8f0;
-    background: #f8fafc;
+    border-right: 1px solid var(--border);
+    background: var(--bg-surface-2);
 }
 .newChat {
     display: flex;
     gap: 6px;
     padding: 12px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border);
 }
 .newChat input {
     min-width: 0;
     flex: 1;
     padding: 7px 9px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
-    background: #fff;
+    background: var(--bg-surface);
+    color: var(--text-primary);
     font-size: 13px;
     outline: none;
 }
@@ -1736,16 +1737,16 @@ h1 {
     align-items: center;
     padding: 12px 10px;
     border: none;
-    border-bottom: 1px solid #edf2f7;
+    border-bottom: 1px solid var(--border);
     background: transparent;
     text-align: left;
     cursor: pointer;
 }
 .conversation:hover {
-    background: #f1f5f9;
+    background: var(--bg-hover);
 }
 .conversation.active {
-    background: #e8f0fe;
+    background: var(--primary-soft);
 }
 .avatar {
     display: inline-flex;
@@ -1919,8 +1920,8 @@ h1 {
     align-items: center;
     gap: 10px;
     padding: 12px 18px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #fff;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
 }
 .threadIdentity {
     display: flex;
@@ -1930,13 +1931,13 @@ h1 {
 }
 .threadIdentity strong {
     overflow: hidden;
-    color: #0f172a;
+    color: var(--text-primary);
     font-size: 15px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .threadIdentity span {
-    color: #94a3b8;
+    color: var(--text-secondary);
     font-size: 12px;
 }
 .threadIdentity a {
@@ -1981,8 +1982,8 @@ h1 {
     align-items: center;
     gap: 4px;
     padding: 10px 14px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
     border-radius: 14px;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
@@ -2034,7 +2035,7 @@ h1 {
     flex: 1;
     overflow-y: auto;
     padding: 18px;
-    background: #f1f5f9;
+    background: var(--bg-surface-2);
 }
 .centerHint {
     padding: 28px 12px;
@@ -2083,8 +2084,8 @@ h1 {
     max-width: min(74%, 640px);
     padding: 9px 13px;
     border-radius: 4px 12px 12px 12px;
-    background: #fff;
-    color: #1e293b;
+    background: var(--bg-surface);
+    color: var(--text-primary);
     font-size: 14px;
     line-height: 1.55;
     overflow-wrap: anywhere;
@@ -2110,10 +2111,10 @@ h1 {
     margin-bottom: 8px;
     padding: 8px 10px;
     border: none;
-    border-left: 3px solid #93c5fd;
+    border-left: 3px solid var(--primary);
     border-radius: 6px;
-    background: #eef4ff;
-    color: #334155;
+    background: var(--primary-soft);
+    color: var(--text-primary);
     font-size: 12px;
     text-align: left;
     cursor: pointer;
@@ -2327,8 +2328,8 @@ h1 {
 .composer {
     position: relative;
     padding: 10px 14px 12px;
-    border-top: 1px solid #e2e8f0;
-    background: #fff;
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
 }
 .selectedQuote {
     display: flex;
@@ -2336,9 +2337,9 @@ h1 {
     align-items: center;
     margin-bottom: 7px;
     padding: 6px 8px;
-    border-left: 3px solid #60a5fa;
+    border-left: 3px solid var(--primary);
     border-radius: 5px;
-    background: #f1f5ff;
+    background: var(--primary-soft);
     font-size: 12px;
 }
 .selectedQuoteType {
@@ -2710,8 +2711,10 @@ h1 {
     max-height: 130px;
     box-sizing: border-box;
     padding: 9px 10px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong);
     border-radius: 8px;
+    background: var(--bg-page);
+    color: var(--text-primary);
     font: inherit;
     font-size: 14px;
     line-height: 1.45;
@@ -2751,7 +2754,7 @@ h1 {
 .placeholderPane {
     align-items: center;
     justify-content: center;
-    background: #f8fafc;
+    background: var(--bg-surface-2);
 }
 .placeholder {
     display: flex;
@@ -2759,7 +2762,7 @@ h1 {
     flex-direction: column;
     gap: 7px;
     padding: 24px;
-    color: #64748b;
+    color: var(--text-secondary);
     text-align: center;
 }
 .placeholderIcon {
@@ -2768,7 +2771,7 @@ h1 {
     opacity: .75;
 }
 .placeholder strong {
-    color: #334155;
+    color: var(--text-primary);
     font-size: 16px;
 }
 .placeholder span {

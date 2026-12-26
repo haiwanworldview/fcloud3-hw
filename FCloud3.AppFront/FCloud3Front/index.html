@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="cache-control" content="no-cache" />
     <script type="module" src="/plugins/runPlugin.js"></script>
+    <script>
+      // 在应用挂载前读取主题偏好并设置到根节点，避免首屏闪烁；默认浅色
+      (function () {
+        try {
+          var theme = localStorage.getItem('fcloud3-theme') === 'dark' ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
     <title>FicCloud</title>
   </head>
   <body>

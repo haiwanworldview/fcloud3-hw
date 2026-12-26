@@ -101,13 +101,13 @@ const emit = defineEmits<{
     display: flex;
     flex-direction: column;
     transition: 0.5s;
-    background-color: gv.$white;
+    background-color: var(--bg-surface);
     box-shadow: none;
     z-index: 1001;
 }
 .cover{
     opacity: 0;
-    background-color: black;
+    background-color: rgba(0,0,0,0.5);
     position: fixed;
     top: 0px;bottom:0px;
     left: 0px;right:0px;

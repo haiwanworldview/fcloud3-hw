@@ -11,6 +11,12 @@ import { useChatUnreadStore } from '@/utils/globalStores/chatUnread';
 import { useIdentityRoutesJump } from '@/pages/Identities/routes/routesJump';
 import { useRouter } from 'vue-router';
 import { UserType } from '@/models/identities/user';
+import { getTheme, toggleTheme, type ThemeName } from '@/utils/theme';
+
+const theme = ref<ThemeName>(getTheme());
+function onToggleTheme(){
+    theme.value = toggleTheme();
+}
 
 const topbarModel = ref<TopbarModel>();
 const visibleTopbarModel = computed<TopbarModel | undefined>(() => {
@@ -56,6 +62,17 @@ function toggleFold(){
         </div>
     </div>
     <div class="right">
+        <div class="notifIcon themeIcon" @click="onToggleTheme" :title="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'">
+            <svg v-if="theme === 'dark'" class="msgIcon" viewBox="0 0 24 24" width="26" height="26" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+            <svg v-else class="msgIcon" viewBox="0 0 24 24" width="26" height="26" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+        </div>
         <template v-if="isLoginValid && iden">
             <div v-if="(iden.Type ?? UserType.Tourist) >= UserType.Admin"
                 class="notifIcon" @click="router.push('/AdminPanel')" title="管理面板">
@@ -105,7 +122,7 @@ function toggleFold(){
     height: 8px;
     width: 8px;
     border-radius: 1000px;
-    border: 2px solid gv.$white;
+    border: 2px solid var(--bg-surface);
 }
 .logo{
     width: 130px;
@@ -127,7 +144,7 @@ function toggleFold(){
         justify-content: center;
         text-align: center;
         gap: 0px;
-        color: gv.$slate-800;
+        color: var(--text-primary);
         .logoText1{
             font-size: 17px;
             letter-spacing: 1px;
@@ -137,7 +154,7 @@ function toggleFold(){
             font-size: 10px;
             letter-spacing: 4px;
             padding-left: 4px;
-            color: gv.$slate-500;
+            color: var(--text-secondary);
         }
     }
 }
@@ -152,9 +169,10 @@ function toggleFold(){
     display: flex;
     justify-content: left;
     align-items: center;
-    background-color: rgba(255,255,255,0.85);
+    background-color: var(--topbar-bg);
     backdrop-filter: blur(12px);
-    border-bottom: 1px solid gv.$slate-200;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-primary);
 }
 .topbarParentShadow{
     display: none;
@@ -201,7 +219,7 @@ function toggleFold(){
         border-radius: gv.$radius-md;
         transition: 0.2s;
         &:hover{
-            background-color: gv.$blue-50;
+            background-color: var(--bg-hover);
         }
         .msgIcon{
             width: 26px;
@@ -222,7 +240,7 @@ function toggleFold(){
         border-radius: gv.$radius-xl;
         transition: 0.2s;
         &:hover{
-            background-color: gv.$blue-50;
+            background-color: var(--bg-hover);
         }
         img{
             width: 32px;
@@ -232,7 +250,7 @@ function toggleFold(){
         }
         .avtName{
             font-size: 14px;
-            color: gv.$slate-700;
+            color: var(--text-primary);
             max-width: 100px;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -258,11 +276,11 @@ function toggleFold(){
     }
     .registerBtn{
         background-color: transparent;
-        color: gv.$blue-500;
-        border: 1.5px solid gv.$blue-300;
+        color: var(--primary);
+        border: 1.5px solid var(--primary);
         &:hover{
-            background-color: gv.$blue-50;
-            border-color: gv.$blue-400;
+            background-color: var(--bg-hover);
+            border-color: var(--primary-hover);
         }
     }
     .foldBtn{
@@ -276,7 +294,7 @@ function toggleFold(){
         position: relative;
         transition: 0.2s;
         &:hover{
-            background-color: gv.$slate-100;
+            background-color: var(--bg-surface-2);
         }
         img{
             width: 22px;
