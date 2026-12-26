@@ -674,7 +674,7 @@ namespace FCloud3.Services.Messages
                 sender?.Avatar ?? User.defaultAvatar,
                 sender?.Type ?? UserType.Tourist,
                 message.Content ?? "",
-                message.Created.ToString("yyyy-MM-dd HH:mm"),
+                message.Created.ToString("yyyy-MM-dd HH:mm:ss"),
                 mentions,
                 message.CreatorUserId == currentUserId,
                 attachment,

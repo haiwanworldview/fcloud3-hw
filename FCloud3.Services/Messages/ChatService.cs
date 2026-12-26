@@ -799,7 +799,7 @@ namespace FCloud3.Services.Messages
             public int Id { get; set; } = id;
             public bool FromMe { get; set; } = fromMe;
             public string Content { get; set; } = content;
-            public string Time { get; set; } = timeValue.ToString("yyyy-MM-dd HH:mm");
+            public string Time { get; set; } = timeValue.ToString("yyyy-MM-dd HH:mm:ss");
             public bool Read { get; set; } = read;
             public ChatAttachmentView? Attachment { get; set; }
             public ChatQuoteView? Quote { get; set; }

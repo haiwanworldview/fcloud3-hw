@@ -39,6 +39,7 @@ import {
     stickerKindOf,
     customStickerToken
 } from '@/utils/stickers';
+import { formatMessageTime } from '@/utils/timeStamp';
 
 const api = injectApi();
 const pop = injectPop();
@@ -1339,7 +1340,7 @@ onUnmounted(() => {
                                     <div v-else-if="m.Content" class="textBody">{{ m.Content }}</div>
                                 </div>
                                 <div class="messageFooter">
-                                    <span class="messageTime">{{ m.Time.slice(11, 16) }}</span>
+                                    <span class="messageTime">{{ formatMessageTime(m.Time) }}</span>
                                     <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
                                     <button class="quoteAction" @click="copyMessage(m)">复制</button>
                                     <button
@@ -2279,6 +2280,7 @@ h1 {
 .messageTime {
     color: #94a3b8;
     font-size: 11px;
+    white-space: nowrap;
 }
 .quoteAction {
     padding: 0;

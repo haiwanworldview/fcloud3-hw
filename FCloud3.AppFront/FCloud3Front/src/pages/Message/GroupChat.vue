@@ -40,6 +40,7 @@ import {
     stickerKindOf,
     customStickerToken
 } from '@/utils/stickers';
+import { formatMessageTime } from '@/utils/timeStamp';
 
 const props = defineProps<{
     groupId?: string
@@ -1318,7 +1319,7 @@ onUnmounted(() => {
                         <div class="messageMain">
                             <div class="messageMeta">
                                 <span class="senderName">{{ m.FromMe ? '我' : m.SenderName }}</span>
-                                <span class="messageTime">{{ m.Time }}</span>
+                                <span class="messageTime">{{ formatMessageTime(m.Time) }}</span>
                                 <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
                                 <button class="quoteAction" @click="copyMessage(m)">复制</button>
                                 <button
@@ -2215,6 +2216,9 @@ onUnmounted(() => {
     margin-bottom: 4px;
     color: #94a3b8;
     font-size: 11px;
+}
+.messageTime {
+    white-space: nowrap;
 }
 .mine .messageMeta {
     flex-direction: row-reverse;
