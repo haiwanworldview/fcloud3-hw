@@ -698,6 +698,70 @@ async function sendStickerToken(token: string) {
     await scrollBottom(true);
 }
 
+// ===== 三击消息弹出快捷回复表情（类似 QQ）=====
+const QUICK_REPLY_GAP = 350;
+const quickReplyTarget = ref<GroupChatMessage | null>(null);
+let quickReplyClicks = 0;
+let quickReplyTimer: number | undefined;
+
+/** 快捷回复面板使用系统默认表情（QQ 小表情优先），横向滚动展示 */
+const quickReplyStickers = computed(() => {
+    const qq = stickers.filter(s => /^qq/.test(s.Key));
+    return qq.length > 0 ? qq.slice(0, 40) : stickers.slice(0, 40);
+});
+
+/** 目标消息靠近列表顶部时，面板改为向下展开，避免被列表上沿裁切 */
+const quickReplyBelow = ref(false);
+
+async function onBubbleClick(m: GroupChatMessage, ev?: MouseEvent) {
+    // 已在本条消息上展开快捷表情：再点一次关闭
+    if (quickReplyTarget.value && quickReplyTarget.value.Id === m.Id) {
+        closeQuickReply();
+        return;
+    }
+    // currentTarget 在 await 之后会被置空，需同步捕获所在行
+    const rowEl = (ev?.currentTarget as HTMLElement | null)?.closest('.messageRow') as HTMLElement | null;
+    quickReplyClicks++;
+    window.clearTimeout(quickReplyTimer);
+    if (quickReplyClicks >= 3) {
+        quickReplyTarget.value = m;
+        quickReplyClicks = 0;
+        quickReplyTimer = undefined;
+        await nextTick();
+        const listEl = document.querySelector('.messageList');
+        if (rowEl && listEl) {
+            const rowRect = rowEl.getBoundingClientRect();
+            const listRect = listEl.getBoundingClientRect();
+            quickReplyBelow.value = rowRect.top - 72 < listRect.top;
+        } else {
+            quickReplyBelow.value = false;
+        }
+    } else {
+        quickReplyTimer = window.setTimeout(() => { quickReplyClicks = 0; }, QUICK_REPLY_GAP);
+    }
+}
+
+function closeQuickReply() {
+    quickReplyTarget.value = null;
+    quickReplyBelow.value = false;
+    quickReplyClicks = 0;
+    window.clearTimeout(quickReplyTimer);
+}
+
+async function quickReplySticker(key: string) {
+    closeQuickReply();
+    await sendStickerToken(stickerToken(key));
+}
+
+function onQuickReplyDocClick(ev: MouseEvent) {
+    if (!quickReplyTarget.value)
+        return;
+    const el = ev.target as HTMLElement;
+    if (el.closest('.quickReplyPanel') || el.closest('.quickReplyBubble'))
+        return;
+    closeQuickReply();
+}
+
 function chooseCustomStickerFile() {
     customPackFileInput.value?.click();
 }
@@ -1116,12 +1180,14 @@ onMounted(() => {
     }, 10000);
     document.addEventListener('visibilitychange', syncVisibleGroupChat);
     window.addEventListener('focus', syncVisibleGroupChat);
+    document.addEventListener('click', onQuickReplyDocClick);
 });
 
 onUnmounted(() => {
     document.body.classList.remove('chatPageOpen');
     document.removeEventListener('visibilitychange', syncVisibleGroupChat);
     window.removeEventListener('focus', syncVisibleGroupChat);
+    document.removeEventListener('click', onQuickReplyDocClick);
     if (pollTimer)
         window.clearInterval(pollTimer);
     if (listTimer)
@@ -1304,6 +1370,22 @@ onUnmounted(() => {
                             class="messageRow"
                             :class="{ mine: m.FromMe, quotedHighlight: highlightedMessageId === m.Id }"
                         >
+                        <div
+                            v-if="quickReplyTarget && quickReplyTarget.Id === m.Id"
+                            class="quickReplyPanel"
+                            :class="{ below: quickReplyBelow }"
+                            @click.stop
+                        >
+                            <button
+                                v-for="s in quickReplyStickers"
+                                :key="s.Key"
+                                class="quickReplyItem"
+                                :title="s.Name"
+                                @click="quickReplySticker(s.Key)"
+                            >
+                                <img :src="`/stickers/${s.Key}`" :alt="s.Name"/>
+                            </button>
+                        </div>
                         <img
                             class="messageAvatar"
                             :class="{ actionable: !m.FromMe }"
@@ -1330,7 +1412,7 @@ onUnmounted(() => {
                                 <button class="quoteAction" :disabled="isMuted" @click="openForward(m)">转发</button>
                                 <button v-if="!m.FromMe && m.SenderType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                             </div>
-                            <div class="bubble" :class="{ attachmentBubble: !!m.Attachment }">
+                            <div class="bubble quickReplyBubble" :class="{ attachmentBubble: !!m.Attachment }" @click="onBubbleClick(m, $event)">
                                 <div v-if="m.ForwardFrom" class="forwardTag">本消息转发自 {{ m.ForwardFrom }}</div>
                                 <button
                                     v-if="m.Quote"
@@ -2026,6 +2108,7 @@ onUnmounted(() => {
     font-size: 13px;
 }
 .messageRow {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 9px;
@@ -2257,6 +2340,35 @@ onUnmounted(() => {
 .stickerBody {
     line-height: 0;
 }
+.quickReplyPanel {
+    position: absolute;
+    bottom: 100%;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 380px;
+    padding: 8px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    overflow-x: auto;
+}
+:not(.mine) .quickReplyPanel { left: 49px; right: auto; }
+.mine .quickReplyPanel { right: 49px; left: auto; }
+.quickReplyPanel.below { top: 100%; bottom: auto; }
+.quickReplyItem {
+    flex: 0 0 auto;
+    padding: 2px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-radius: 6px;
+    line-height: 0;
+}
+.quickReplyItem:hover { background: var(--bg-hover); }
+.quickReplyItem img { width: 36px; height: 36px; object-fit: contain; }
 .stickerImg {
     display: block;
     width: 108px;
