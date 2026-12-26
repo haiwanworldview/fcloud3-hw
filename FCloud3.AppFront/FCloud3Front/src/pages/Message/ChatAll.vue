@@ -30,6 +30,23 @@ const isMember = computed(() => idenStore.iden.Type >= UserType.Member);
 const showLogin = computed(() => authChecked.value && !loggedIn.value);
 const showMemberOnly = computed(() => authChecked.value && loggedIn.value && !isMember.value);
 
+const pinnedPrivate = computed(() => privateConvs.value.filter(c => c.Pinned));
+const normalPrivate = computed(() => privateConvs.value.filter(c => !c.Pinned));
+const pinnedGroup = computed(() => groups.value.filter(g => g.Pinned));
+const normalGroup = computed(() => groups.value.filter(g => !g.Pinned));
+
+type PinnedItem =
+    | { kind: 'p'; conv: ChatConversation; time: string }
+    | { kind: 'g'; group: GroupChatGroupItem; time: string };
+const pinnedItems = computed<PinnedItem[]>(() => {
+    const arr: PinnedItem[] = [
+        ...pinnedPrivate.value.map(c => ({ kind: 'p' as const, conv: c, time: c.LastTime })),
+        ...pinnedGroup.value.map(g => ({ kind: 'g' as const, group: g, time: g.LastTime }))
+    ];
+    arr.sort((a, b) => b.time.localeCompare(a.time));
+    return arr;
+});
+
 function sortPrivate() {
     privateConvs.value.sort((a, b) =>
         Number(b.Pinned) - Number(a.Pinned)
@@ -168,14 +185,119 @@ onUnmounted(() => {
         <template v-else>
             <section class="sessionSection">
                 <div class="sectionHead">
-                    <span class="sectionTitle">私聊</span>
-                    <span class="sectionCount">{{ privateConvs.length }}</span>
+                    <span class="sectionTitle">置顶</span>
+                    <span class="sectionCount">{{ pinnedItems.length }}</span>
                 </div>
                 <div v-if="!loaded" class="emptyList">正在加载会话...</div>
-                <div v-else-if="privateConvs.length === 0" class="emptyList">暂无私聊会话</div>
+                <div v-else-if="pinnedItems.length === 0" class="emptyList">暂无置顶会话</div>
+                <div v-else class="sessionList">
+                    <template v-for="it in pinnedItems" :key="it.kind === 'p' ? `p-${it.conv.UserId}` : `g-${it.group.GroupId}`">
+                        <button
+                            v-if="it.kind === 'p'"
+                            class="session"
+                            @click="openPrivate(it.conv)">
+                            <img class="avatar" :src="it.conv.Avatar || userDefaultAvatar" :alt="it.conv.UserName + ' 头像'"/>
+                            <span class="sessionBody">
+                                <span class="sessionTop">
+                                    <span class="sessionName">
+                                        <span class="kindTag">私聊</span>{{ it.conv.UserName }}
+                                    </span>
+                                    <span class="sessionTime">{{ it.conv.LastTime.slice(5) }}</span>
+                                </span>
+                                <span class="sessionPreview">{{ stickerPreviewText(it.conv.LastContent) || '暂无消息' }}</span>
+                            </span>
+                            <span v-if="it.conv.UnreadCount > 0" class="unreadBadge" :class="{ muted: it.conv.Muted }" :title="`${it.conv.UnreadCount} 条未读`">{{ it.conv.UnreadCount > 9 ? '9+' : it.conv.UnreadCount }}</span>
+                            <span
+                                class="sessionPin pinned"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="`取消置顶 ${it.conv.UserName}`"
+                                title="取消置顶"
+                                @click.stop="togglePrivatePin(it.conv)"
+                                @keydown.enter.stop.prevent="togglePrivatePin(it.conv)"
+                                @keydown.space.stop.prevent="togglePrivatePin(it.conv)">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                    <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7h5.98v-2c-1.66 0-3-1.34-3-3z"/>
+                                </svg>
+                            </span>
+                            <span
+                                class="sessionMute"
+                                :class="{ muted: it.conv.Muted }"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="it.conv.Muted ? `取消免打扰 ${it.conv.UserName}` : `免打扰 ${it.conv.UserName}`"
+                                :title="it.conv.Muted ? '消息免打扰中，点击恢复提醒' : '消息免打扰'"
+                                @click.stop="togglePrivateMute(it.conv)"
+                                @keydown.enter.stop.prevent="togglePrivateMute(it.conv)"
+                                @keydown.space.stop.prevent="togglePrivateMute(it.conv)">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h12s-3-2-3-9"/>
+                                    <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+                                    <path v-if="it.conv.Muted" d="M3 3l18 18"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <button
+                            v-else
+                            class="session"
+                            @click="openGroup(it.group)">
+                            <img class="avatar" :src="it.group.Avatar || userDefaultAvatar" :alt="it.group.Name + ' 头像'"/>
+                            <span class="sessionBody">
+                                <span class="sessionTop">
+                                    <span class="sessionName">
+                                        <span class="kindTag group">群聊</span>{{ it.group.Name }}
+                                    </span>
+                                    <span class="sessionTime">{{ it.group.LastTime }}</span>
+                                </span>
+                                <span class="sessionPreview">
+                                    <span v-if="it.group.MentionCount > 0" class="atMeTag">[有人@我]</span>{{ groupPreview(it.group) }}
+                                </span>
+                            </span>
+                            <span v-if="it.group.UnreadCount > 0" class="unreadBadge" :class="{ muted: it.group.Muted }" :title="`${it.group.UnreadCount} 条未读${it.group.MentionCount > 0 ? `，其中 ${it.group.MentionCount} 条 @我` : ''}`">{{ it.group.UnreadCount > 9 ? '9+' : it.group.UnreadCount }}</span>
+                            <span
+                                class="sessionPin pinned"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="`取消置顶 ${it.group.Name}`"
+                                title="取消置顶"
+                                @click.stop="toggleGroupPin(it.group)"
+                                @keydown.enter.stop.prevent="toggleGroupPin(it.group)"
+                                @keydown.space.stop.prevent="toggleGroupPin(it.group)">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                    <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7h5.98v-2c-1.66 0-3-1.34-3-3z"/>
+                                </svg>
+                            </span>
+                            <span
+                                class="sessionMute"
+                                :class="{ muted: it.group.Muted }"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="it.group.Muted ? `取消免打扰 ${it.group.Name}` : `免打扰 ${it.group.Name}`"
+                                :title="it.group.Muted ? '消息免打扰中，点击恢复提醒' : '消息免打扰'"
+                                @click.stop="toggleGroupMute(it.group)"
+                                @keydown.enter.stop.prevent="toggleGroupMute(it.group)"
+                                @keydown.space.stop.prevent="toggleGroupMute(it.group)">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h12s-3-2-3-9"/>
+                                    <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+                                    <path v-if="it.group.Muted" d="M3 3l18 18"/>
+                                </svg>
+                            </span>
+                        </button>
+                    </template>
+                </div>
+            </section>
+
+            <section class="sessionSection">
+                <div class="sectionHead">
+                    <span class="sectionTitle">私聊</span>
+                    <span class="sectionCount">{{ normalPrivate.length }}</span>
+                </div>
+                <div v-if="!loaded" class="emptyList">正在加载会话...</div>
+                <div v-else-if="normalPrivate.length === 0" class="emptyList">暂无私聊会话</div>
                 <div v-else class="sessionList">
                     <button
-                        v-for="c in privateConvs"
+                        v-for="c in normalPrivate"
                         :key="`p-${c.UserId}`"
                         class="session"
                         @click="openPrivate(c)">
@@ -225,13 +347,13 @@ onUnmounted(() => {
             <section class="sessionSection">
                 <div class="sectionHead">
                     <span class="sectionTitle">群聊</span>
-                    <span class="sectionCount">{{ groups.length }}</span>
+                    <span class="sectionCount">{{ normalGroup.length }}</span>
                 </div>
                 <div v-if="!loaded" class="emptyList">正在加载会话...</div>
-                <div v-else-if="groups.length === 0" class="emptyList">暂无群聊会话</div>
+                <div v-else-if="normalGroup.length === 0" class="emptyList">暂无群聊会话</div>
                 <div v-else class="sessionList">
                     <button
-                        v-for="g in groups"
+                        v-for="g in normalGroup"
                         :key="`g-${g.GroupId}`"
                         class="session"
                         @click="openGroup(g)">
@@ -436,6 +558,21 @@ h1 {
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+.kindTag {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 6px;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 600;
+}
+.kindTag.group {
+    background: #f0fdf4;
+    color: #16a34a;
 }
 .sessionTime {
     flex-shrink: 0;
