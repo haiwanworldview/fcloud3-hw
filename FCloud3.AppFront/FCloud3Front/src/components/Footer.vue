@@ -12,8 +12,8 @@ const theme = ref<ThemeName>(getTheme());
 const router = useRouter();
 const route = useRoute();
 
-// 仅词条正文页与词条编辑页允许折叠 footer；切换页面后隐藏状态自动复位
-const foldableRouteNames = ['viewWiki', 'viewWikiFromId', 'viewWikiCmt', 'wikiEdit', 'wikiContentEdit'];
+// 仅词条正文页与词条/分节编辑页允许折叠 footer；切换页面后隐藏状态自动复位
+const foldableRouteNames = ['viewWiki', 'viewWikiFromId', 'viewWikiCmt', 'wikiEdit', 'wikiContentEdit', 'textSectionEdit', 'tableEdit'];
 const foldable = computed(() => foldableRouteNames.includes(route.name as string));
 const hidden = ref(false);
 watch(() => route.name, () => { hidden.value = false; });
