@@ -35,15 +35,17 @@ defineExpose({display})
 </script>
 
 <template>
-    <div v-if="foldable && hidden" class="footerExpandBar" :class="{fixedStory: props.fixed}">
-        <button class="footerExpandBtn" title="展开页脚" @click="hidden = false">
-            <span class="chev">⌃</span>
-        </button>
-    </div>
+    <button v-if="foldable && hidden" class="footerExpandBtn" title="展开页脚" @click="hidden = false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 15l6-6 6 6"/>
+        </svg>
+    </button>
     <div class="footer" :class="{fixedStory: props.fixed}" v-show="display && !(foldable && hidden)">
         <div class="footerInner">
             <button v-if="foldable" class="footerFoldBtn" title="收起页脚" @click="hidden = true">
-                <span class="chev">⌄</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6"/>
+                </svg>
             </button>
             <div class="left">
             <div class="vital" v-if="model && model.linksLeft.length>=1">
@@ -117,43 +119,36 @@ defineExpose({display})
     color: var(--text-secondary);
     cursor: pointer;
     flex-shrink: 0;
-    .chev{
-        font-size: 14px;
-        line-height: 1;
+    svg{
+        width: 16px;
+        height: 16px;
+        flex: none;
     }
     &:hover{
         background-color: var(--bg-hover);
         color: var(--text-primary);
     }
 }
-.footerExpandBar{
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-top: 1px solid var(--border);
-    background-color: var(--bg-surface);
-}
-.footerExpandBar.fixedStory{
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 30;
-    box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
-}
 .footerExpandBtn{
+    position: fixed;
+    bottom: 15px;
+    right: 15px;
+    width: 40px;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    height: 26px;
-    border: none;
-    background-color: transparent;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background-color: var(--bg-surface);
     color: var(--text-secondary);
     cursor: pointer;
-    .chev{
-        font-size: 14px;
-        line-height: 1;
+    z-index: 30;
+    box-shadow: 0 0 3px 0 rgba(0,0,0,0.3);
+    svg{
+        width: 16px;
+        height: 16px;
+        flex: none;
     }
     &:hover{
         background-color: var(--bg-hover);
