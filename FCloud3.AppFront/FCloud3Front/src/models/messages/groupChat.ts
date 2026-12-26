@@ -52,6 +52,19 @@ export interface GroupChatMessage {
     Attachment?: GroupChatAttachment | null
     Quote?: ChatQuote | null
     ForwardFrom?: string | null
+    Reactions?: GroupChatReaction[]
+}
+
+export interface GroupChatReaction {
+    EmojiKey: string
+    Count: number
+    ReactedByMe: boolean
+}
+
+export interface GroupChatReactor {
+    UserId: number
+    Name: string
+    Avatar: string
 }
 
 export interface GroupChatAttachment {

@@ -939,6 +939,40 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("GroupMessageExtras");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Messages.GroupMessageReaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EmojiKey")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GroupMessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupMessageId", "EmojiKey", "CreatorUserId")
+                        .IsUnique();
+
+                    b.ToTable("GroupMessageReactions");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Messages.Message", b =>
                 {
                     b.Property<int>("Id")

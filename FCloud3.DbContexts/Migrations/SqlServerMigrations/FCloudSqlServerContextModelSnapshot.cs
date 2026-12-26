@@ -310,6 +310,41 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
                     b.ToTable("DiffSingles");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Files.CustomSticker", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("StorePathName")
+                        .HasMaxLength(96)
+                        .HasColumnType("nvarchar(96)");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
+
+                    b.ToTable("CustomStickers");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Files.FileDir", b =>
                 {
                     b.Property<int>("Id")
@@ -949,6 +984,42 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
                     b.ToTable("GroupMessageExtras");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Messages.GroupMessageReaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("EmojiKey")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("GroupMessageId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupMessageId", "EmojiKey", "CreatorUserId")
+                        .IsUnique();
+
+                    b.ToTable("GroupMessageReactions");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Messages.Message", b =>
                 {
                     b.Property<int>("Id")
@@ -1020,13 +1091,15 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
 
                     b.Property<bool>("Read")
                         .HasColumnType("bit");
-                    b.Property<bool>("Silent");
 
                     b.Property<int>("Receiver")
                         .HasColumnType("int");
 
                     b.Property<int>("Sender")
                         .HasColumnType("int");
+
+                    b.Property<bool>("Silent")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Type")
                         .HasColumnType("int");
@@ -1137,6 +1210,55 @@ namespace FCloud3.DbContexts.Migrations.SqlServerMigrations
                     b.HasKey("Type");
 
                     b.ToTable("LastUpdates");
+                });
+
+            modelBuilder.Entity("FCloud3.Entities.Sys.TrafficRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ElapsedMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<long>("ReqBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RespBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Created");
+
+                    b.HasIndex("Path");
+
+                    b.ToTable("TrafficRecords");
                 });
 
             modelBuilder.Entity("FCloud3.Entities.Sys.UserConfig", b =>

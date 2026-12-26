@@ -110,6 +110,21 @@ namespace FCloud3.App.Controllers.Messages
             return File(result!.Stream, result.MimeType, result.DownloadName);
         }
 
+        [UserTypeRestricted]
+        [UserActiveOperation]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 30)]
+        public IActionResult Reaction([FromBody] GroupChatReactionRequest req)
+        {
+            if (!_groupChatService.TryToggleReaction(req.MessageId, req.EmojiKey,
+                out var result, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(result);
+        }
+
+        [UserTypeRestricted]
+        public IActionResult Reactors(int messageId, string? emojiKey)
+            => this.ApiResp(_groupChatService.GetReactors(messageId, emojiKey));
+
         [HttpDelete]
         [UserTypeRestricted]
         public IActionResult Delete(int messageId)
@@ -130,6 +145,12 @@ namespace FCloud3.App.Controllers.Messages
             public ChatQuoteType QuoteType { get; set; }
             public int QuoteTargetId { get; set; }
             public IFormFile? File { get; set; }
+        }
+
+        public class GroupChatReactionRequest
+        {
+            public int MessageId { get; set; }
+            public string? EmojiKey { get; set; }
         }
     }
 }

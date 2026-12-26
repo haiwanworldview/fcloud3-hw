@@ -41,6 +41,7 @@ namespace FCloud3.DbContexts
         public DbSet<ChatMessageExtra> ChatMessageExtras { get; set; }
         public DbSet<GroupMessage> GroupMessages { get; set; }
         public DbSet<GroupMessageExtra> GroupMessageExtras { get; set; }
+        public DbSet<GroupMessageReaction> GroupMessageReactions { get; set; }
         public DbSet<ChatReport> ChatReports { get; set; }
         public DbSet<ChatRestriction> ChatRestrictions { get; set; }
         public DbSet<Comment> Comments { get; set; }

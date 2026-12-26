@@ -18,6 +18,7 @@ namespace FCloud3.Services.Messages
     public class GroupChatService(
         GroupMessageRepo groupMessageRepo,
         GroupMessageExtraRepo groupMessageExtraRepo,
+        GroupMessageReactionRepo groupMessageReactionRepo,
         UserGroupRepo userGroupRepo,
         UserToGroupRepo userToGroupRepo,
         UserRepo userRepo,
@@ -236,9 +237,13 @@ namespace FCloud3.Services.Messages
             }
 
             var extras = groupMessageExtraRepo.GetByMessageIds(messages.Select(x => x.Id));
+            var reactions = groupMessageReactionRepo.OfMessages(messages.Select(x => x.Id));
+            var reactionsByMessage = reactions.GroupBy(x => x.GroupMessageId)
+                .ToDictionary(g => g.Key, g => g.ToList());
             var members = Members(groupId, group.OwnerUserId);
             var items = messages
-                .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id)))
+                .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id),
+                    reactionsByMessage.GetValueOrDefault(x.Id) ?? []))
                 .ToList();
             var groupAvatarPath = materialRepo.GetById(group.AvatarMaterialId)?.StorePathName;
             result = new GroupChatHistoryResult(
@@ -293,6 +298,9 @@ namespace FCloud3.Services.Messages
             var messages = query.OrderByDescending(x => x.Id).Take(SearchLimit).ToList();
             var extras = groupMessageExtraRepo.GetByMessageIds(messages.Select(x => x.Id));
             IEnumerable<GroupMessage> matched = messages;
+            var reactions = groupMessageReactionRepo.OfMessages(messages.Select(x => x.Id));
+            var reactionsByMessage = reactions.GroupBy(x => x.GroupMessageId)
+                .ToDictionary(g => g.Key, g => g.ToList());
             if (type == "image")
                 matched = messages.Where(x => extras.GetValueOrDefault(x.Id)?.AttachmentType == ChatAttachmentType.Image);
             else if (type == "file")
@@ -300,7 +308,8 @@ namespace FCloud3.Services.Messages
 
             var members = Members(groupId, group.OwnerUserId);
             return matched
-                .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id)))
+                .Select(x => BuildMessageItem(x, currentUserId, members, extras.GetValueOrDefault(x.Id),
+                    reactionsByMessage.GetValueOrDefault(x.Id) ?? []))
                 .ToList();
         }
 
@@ -426,7 +435,7 @@ namespace FCloud3.Services.Messages
                 };
                 groupMessageExtraRepo.Add(extra);
             }
-            result = BuildMessageItem(message, currentUserId, members, extra);
+            result = BuildMessageItem(message, currentUserId, members, extra, []);
             notificationService.GroupChat(groupId, messageId, members.Select(x => x.Id), mentionedIds);
             if (mentionedIds.Count > 0)
                 notificationService.GroupMention(groupId, messageId, mentionedIds);
@@ -524,7 +533,7 @@ namespace FCloud3.Services.Messages
             }
             var members = Members(groupId, group.OwnerUserId);
             var mentionedIds = ParseMentionIds(message.MentionedUserIds);
-            result = BuildMessageItem(message, currentUserId, members, extra);
+            result = BuildMessageItem(message, currentUserId, members, extra, []);
             notificationService.GroupChat(groupId, messageId, members.Select(x => x.Id), mentionedIds);
             if (mentionedIds.Count > 0)
                 notificationService.GroupMention(groupId, messageId, mentionedIds);
@@ -561,6 +570,73 @@ namespace FCloud3.Services.Messages
                 extra.DisplayName ?? "附件",
                 extra.MimeType ?? "application/octet-stream");
             return true;
+        }
+
+        public bool TryToggleReaction(int messageId, string? emojiKey,
+            out List<GroupChatReactionSummary>? result, out string? errmsg)
+        {
+            result = null;
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (currentUserId <= 0)
+            {
+                errmsg = "请先登录";
+                return false;
+            }
+            var message = groupMessageRepo.GetById(messageId);
+            if (message is null)
+            {
+                errmsg = "消息不存在";
+                return false;
+            }
+            if (!IsFormalMember(message.GroupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能回应";
+                return false;
+            }
+            var emoji = (emojiKey ?? "").Trim();
+            if (emoji.Length == 0)
+            {
+                errmsg = "表情不能为空";
+                return false;
+            }
+            var existing = groupMessageReactionRepo.FindMineAny(messageId, emoji, currentUserId);
+            if (existing is null)
+                groupMessageReactionRepo.AddReaction(new GroupMessageReaction { GroupMessageId = messageId, EmojiKey = emoji });
+            else if (existing.Deleted)
+                groupMessageReactionRepo.RestoreReaction(existing);
+            else
+                groupMessageReactionRepo.RemoveReaction(existing);
+            result = BuildReactionSummaries(messageId,
+                groupMessageReactionRepo.OfMessage(messageId).ToList(), currentUserId);
+            return true;
+        }
+
+        public List<GroupChatReactorItem> GetReactors(int messageId, string? emojiKey)
+        {
+            var emoji = (emojiKey ?? "").Trim();
+            var reactors = groupMessageReactionRepo.OfMessage(messageId)
+                .Where(x => x.EmojiKey == emoji).ToList();
+            var userIds = reactors.Select(x => x.CreatorUserId).Distinct().ToList();
+            if (userIds.Count == 0)
+                return [];
+            var users = userRepo.All.Where(x => userIds.Contains(x.Id)).ToList();
+            var avatarMatIds = users.Select(x => x.AvatarMaterialId).Where(x => x > 0).Distinct().ToList();
+            var avatarPaths = materialRepo.Existing
+                .Where(x => avatarMatIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.StorePathName }).ToList();
+            return userIds
+                .Select(id =>
+                {
+                    var u = users.FirstOrDefault(x => x.Id == id);
+                    var name = u is null ? $"用户{id}"
+                        : (u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? $"用户{id}"));
+                    var avatar = u is null ? User.defaultAvatar
+                        : (AvatarUrl(avatarPaths.FirstOrDefault(x => x.Id == u.AvatarMaterialId)?.StorePathName) ?? User.defaultAvatar);
+                    return new GroupChatReactorItem(id, name, avatar);
+                })
+                .OrderBy(x => x.Name)
+                .ToList();
         }
 
         private UserGroup? ValidateGroupAndMember(int groupId, int currentUserId, out string? errmsg)
@@ -642,7 +718,7 @@ namespace FCloud3.Services.Messages
         }
 
         private GroupChatMessageItem BuildMessageItem(GroupMessage message, int currentUserId,
-            List<GroupChatMemberItem> members, GroupMessageExtra? extra)
+            List<GroupChatMemberItem> members, GroupMessageExtra? extra, List<GroupMessageReaction> reactions)
         {
             var sender = members.FirstOrDefault(x => x.Id == message.CreatorUserId);
             var senderName = sender?.Name ?? SenderFallbackName(message.CreatorUserId);
@@ -678,10 +754,23 @@ namespace FCloud3.Services.Messages
                 mentions,
                 message.CreatorUserId == currentUserId,
                 attachment,
-                quote)
+                quote,
+                BuildReactionSummaries(message.Id, reactions, currentUserId))
             {
                 ForwardFrom = message.ForwardFrom
             };
+        }
+
+        private List<GroupChatReactionSummary> BuildReactionSummaries(int messageId,
+            List<GroupMessageReaction> reactions, int currentUserId)
+        {
+            return reactions
+                .GroupBy(r => r.EmojiKey)
+                .Select(g => new GroupChatReactionSummary(
+                    g.Key, g.Count(), g.Any(x => x.CreatorUserId == currentUserId)))
+                .OrderByDescending(x => x.Count)
+                .ThenBy(x => x.EmojiKey)
+                .ToList();
         }
 
         private GroupChatQuoteView BuildQuoteView(ChatQuoteType type, int targetId,
@@ -949,7 +1038,8 @@ namespace FCloud3.Services.Messages
     public class GroupChatMessageItem(
         int id, int senderId, string senderName, string senderAvatar, UserType senderType,
         string content, string time, List<GroupChatMentionItem> mentions, bool fromMe,
-        GroupChatAttachmentView? attachment, GroupChatQuoteView? quote)
+        GroupChatAttachmentView? attachment, GroupChatQuoteView? quote,
+        List<GroupChatReactionSummary>? reactions = null)
     {
         public int Id { get; set; } = id;
         public int SenderId { get; set; } = senderId;
@@ -963,6 +1053,21 @@ namespace FCloud3.Services.Messages
         public GroupChatAttachmentView? Attachment { get; set; } = attachment;
         public GroupChatQuoteView? Quote { get; set; } = quote;
         public string? ForwardFrom { get; set; }
+        public List<GroupChatReactionSummary> Reactions { get; set; } = reactions ?? [];
+    }
+
+    public class GroupChatReactionSummary(string emojiKey, int count, bool reactedByMe)
+    {
+        public string EmojiKey { get; set; } = emojiKey;
+        public int Count { get; set; } = count;
+        public bool ReactedByMe { get; set; } = reactedByMe;
+    }
+
+    public class GroupChatReactorItem(int userId, string name, string avatar)
+    {
+        public int UserId { get; set; } = userId;
+        public string Name { get; set; } = name;
+        public string Avatar { get; set; } = avatar;
     }
 
     public class GroupChatMentionItem(int userId, string name)

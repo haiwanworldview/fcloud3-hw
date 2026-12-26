@@ -27,7 +27,7 @@ import { HeartbeatRequest } from '@/models/etc/heartbeat';
 import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages/comment';
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
-import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage } from '@/models/messages/groupChat';
+import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage, GroupChatReaction, GroupChatReactor } from '@/models/messages/groupChat';
 import { ChatDirectMuteResult, ChatModerationStatus, ChatReportListResult } from '@/models/messages/chatModeration';
 import { ChatForwardResult } from '@/models/messages/chatForward';
 import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/models/messages/opRecord';
@@ -1630,6 +1630,20 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as Blob
+            },
+            reaction: async(messageId:number, emojiKey:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Reaction", "postRaw", {messageId, emojiKey}
+                )
+                if(resp.success)
+                    return resp.data as GroupChatReaction[]
+            },
+            reactors: async(messageId:number, emojiKey:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Reactors", "get", {messageId, emojiKey}
+                )
+                if(resp.success)
+                    return resp.data as GroupChatReactor[]
             }
         },
         chatForward:{

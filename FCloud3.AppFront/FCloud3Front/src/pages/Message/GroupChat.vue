@@ -12,7 +12,8 @@ import {
     GroupChatGroupItem,
     GroupChatHistory,
     GroupChatMember,
-    GroupChatMessage
+    GroupChatMessage,
+    GroupChatReactor
 } from '@/models/messages/groupChat';
 import { ChatAttachmentType, ChatQuoteType } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
@@ -748,9 +749,54 @@ function closeQuickReply() {
     window.clearTimeout(quickReplyTimer);
 }
 
+async function toggleReaction(m: GroupChatMessage, emojiKey: string) {
+    if (groupId.value < 0 || m.Id <= 0)
+        return;
+    const res = await api.messages.groupChat.reaction(m.Id, emojiKey);
+    if (res)
+        m.Reactions = res;
+}
+
 async function quickReplySticker(key: string) {
+    const target = quickReplyTarget.value;
     closeQuickReply();
-    await sendStickerToken(stickerToken(key));
+    if (target)
+        await toggleReaction(target, key);
+}
+
+// ===== 表情回应名单弹窗（长按标签查看谁回应了该表情）=====
+const reactorPopup = ref<{ messageId: number; emojiKey: string; reactors: GroupChatReactor[] } | null>(null);
+let reactionPressTimer: number | undefined;
+let reactionLongPressed = false;
+
+function onReactionPressStart(m: GroupChatMessage, emojiKey: string) {
+    reactionLongPressed = false;
+    window.clearTimeout(reactionPressTimer);
+    reactionPressTimer = window.setTimeout(() => {
+        reactionLongPressed = true;
+        void openReactors(m, emojiKey);
+    }, 500);
+}
+
+function onReactionPressEnd() {
+    window.clearTimeout(reactionPressTimer);
+}
+
+async function onReactionChipClick(m: GroupChatMessage, emojiKey: string) {
+    if (reactionLongPressed) {
+        reactionLongPressed = false;
+        return;
+    }
+    await toggleReaction(m, emojiKey);
+}
+
+async function openReactors(m: GroupChatMessage, emojiKey: string) {
+    const list = await api.messages.groupChat.reactors(m.Id, emojiKey);
+    reactorPopup.value = { messageId: m.Id, emojiKey, reactors: list ?? [] };
+}
+
+function closeReactorPopup() {
+    reactorPopup.value = null;
 }
 
 function onQuickReplyDocClick(ev: MouseEvent) {
@@ -1459,6 +1505,21 @@ onUnmounted(() => {
                                     </template>
                                 </div>
                             </div>
+                            <div v-if="m.Reactions && m.Reactions.length" class="reactionBar">
+                                <div
+                                    v-for="r in m.Reactions"
+                                    :key="r.EmojiKey"
+                                    class="reactionChip"
+                                    :class="{ mine: r.ReactedByMe }"
+                                    @pointerdown="onReactionPressStart(m, r.EmojiKey)"
+                                    @pointerup="onReactionPressEnd"
+                                    @pointerleave="onReactionPressEnd"
+                                    @click="onReactionChipClick(m, r.EmojiKey)"
+                                >
+                                    <img :src="`/stickers/${r.EmojiKey}`" :alt="r.EmojiKey"/>
+                                    <span class="reactionCount">{{ r.Count }}</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     </div>
@@ -1681,6 +1742,27 @@ onUnmounted(() => {
             :src="previewSrc"
             :title="previewTitle"
             @close="closeImagePreview" />
+
+        <Teleport to="body">
+            <div v-if="reactorPopup" class="reactorMask" @click.self="closeReactorPopup">
+                <div class="reactorDialog">
+                    <div class="reactorHead">
+                        <div class="reactorTitle">
+                            <img class="reactorTitleEmoji" :src="`/stickers/${reactorPopup.emojiKey}`" :alt="reactorPopup.emojiKey"/>
+                            回应成员
+                        </div>
+                        <button class="reactorClose" @click="closeReactorPopup">×</button>
+                    </div>
+                    <div class="reactorBody">
+                        <div v-if="!reactorPopup.reactors.length" class="reactorEmpty">暂无成员回应</div>
+                        <div v-for="u in reactorPopup.reactors" :key="u.UserId" class="reactorItem">
+                            <img class="reactorAvatar" :src="u.Avatar || userDefaultAvatar" :alt="u.Name"/>
+                            <span class="reactorName">{{ u.Name }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>
 
@@ -2369,6 +2451,39 @@ onUnmounted(() => {
 }
 .quickReplyItem:hover { background: var(--bg-hover); }
 .quickReplyItem img { width: 36px; height: 36px; object-fit: contain; }
+.reactionBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+.reactionChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg-surface-2);
+    cursor: pointer;
+    line-height: 0;
+    user-select: none;
+}
+.reactionChip img { width: 20px; height: 20px; object-fit: contain; }
+.reactionChip .reactionCount { font-size: 12px; color: var(--text-primary); line-height: 1; }
+.reactionChip.mine { background: var(--primary); border-color: var(--primary); }
+.reactionChip.mine .reactionCount { color: #fff; }
+.reactorMask { position: fixed; inset: 0; background: #0008; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.reactorDialog { width: min(360px, 92vw); background: var(--bg-surface); border-radius: 14px; box-shadow: 0 20px 50px #0003; overflow: hidden; display: flex; flex-direction: column; }
+.reactorHead { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--border); }
+.reactorTitle { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.reactorTitleEmoji { width: 22px; height: 22px; object-fit: contain; }
+.reactorClose { border: 0; background: transparent; font-size: 24px; line-height: 1; color: var(--text-secondary); cursor: pointer; }
+.reactorBody { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+.reactorEmpty { font-size: 13px; color: var(--text-secondary); padding: 14px 0; text-align: center; }
+.reactorItem { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+.reactorAvatar { width: 32px; height: 32px; border-radius: 50%; object-fit: contain; }
+.reactorName { font-size: 13px; color: var(--text-primary); }
 .stickerImg {
     display: block;
     width: 108px;
