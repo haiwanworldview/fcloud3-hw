@@ -952,7 +952,7 @@ onUnmounted(()=>{
 }
 .bodyFindFoldBtn{
     position: fixed;
-    bottom: 102px;
+    bottom: 137px;
     right: 15px;
     width: 40px;
     height: 40px;
@@ -972,7 +972,7 @@ onUnmounted(()=>{
 }
 .aiChatFoldBtn{
     position: fixed;
-    bottom: 54px;
+    bottom: 89px;
     right: 15px;
     width: 40px;
     height: 40px;
@@ -1313,13 +1313,13 @@ onUnmounted(()=>{
         width: 30px;
         height: 30px;
         //目录按钮正上方：54 + 30(目录按钮高) + 8(间距)
-        bottom: 92px;
+        bottom: 127px;
     }
     .bodyFindFoldBtn{
         width: 30px;
         height: 30px;
-        //AI 按钮正上方：92 + 30(AI按钮高) + 8(间距)
-        bottom: 130px;
+        //AI 按钮正上方：127 + 30(AI按钮高) + 8(间距)
+        bottom: 165px;
     }
 
     .cover{
