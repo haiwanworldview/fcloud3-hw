@@ -46,6 +46,14 @@ namespace FCloud3.App.Services.Authentication
                     await context.Response.WriteAsync("{\"success\":false,\"code\":401,\"errmsg\":\"密码已修改，请重新登录\"}");
                     return;
                 }
+                if (userIdClaim is not null && int.TryParse(userIdClaim.Value, out int sessionUserId)
+                    && UserSessionRevokeService.IsTokenRevoked(sessionUserId, issuedAtMs))
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    context.Response.ContentType = "application/json; charset=utf-8";
+                    await context.Response.WriteAsync("{\"success\":false,\"code\":401,\"errmsg\":\"该账号已退出全部登录设备，请重新登录\"}");
+                    return;
+                }
             }
             await next(context);
         }

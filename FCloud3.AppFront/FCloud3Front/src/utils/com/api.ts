@@ -1934,6 +1934,18 @@ export class Api{
                     true
                 )
                 return resp.success
+            },
+            forceLogout: async(target:string|undefined, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    "/api/Security/ForceLogout",
+                    "postForm",
+                    {target: target ?? "", verifyPwd},
+                    "已退出该账号全部设备",
+                    true
+                )
+                if(resp.success){
+                    return resp.data as {Id:number,Name:string}
+                }
             }
         },
         adminQuery:{

@@ -75,6 +75,9 @@ namespace FCloud3.App.Services.Middlewares
                 await _inner.WriteAsync(buffer, offset, count, cancellationToken);
             }
 
+            public override Task FlushAsync(CancellationToken cancellationToken)
+                => _inner.FlushAsync(cancellationToken);
+
             public override void Flush() => _inner.Flush();
             public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
             public override void SetLength(long value) => _inner.SetLength(value);

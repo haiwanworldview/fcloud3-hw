@@ -198,6 +198,23 @@ function logout(){
     router.push({name:'login'})
 }
 
+const forceLogoutAllDevicesLoading = ref(false)
+async function forceLogoutAllDevices(){
+    if(forceLogoutAllDevicesLoading.value) return
+    const verifyPwd = await highRisk.value?.requestPassword('退出全部设备')
+    if(!verifyPwd) return
+    forceLogoutAllDevicesLoading.value = true
+    const res = await api.etc.security.forceLogout(undefined, verifyPwd)
+    forceLogoutAllDevicesLoading.value = false
+    if(res){
+        httpClient.clearToken()
+        identityInfoProvider.clearCache()
+        notifCountStore.enforceRefresh()
+        pop.value.show('已退出全部登录设备，请重新登录','success')
+        router.push({name:'login'})
+    }
+}
+
 const deactivating = ref<boolean>(false)
 async function deactivateAccount(){
     if(deactivating.value) return
@@ -468,6 +485,11 @@ onMounted(async()=>{
         <div class="section logoutSection">
             <p class="logoutHint">退出当前账号并返回登录页。退出不会影响你的词条、设置或已绑定邮箱。</p>
             <button class="logoutBtn" @click="logout">退出登录</button>
+        </div>
+        <h1>退出全部设备</h1>
+        <div class="section logoutSection">
+            <p class="logoutHint">退出本账号在所有设备上的登录态（包括当前设备），其他设备下次访问需重新登录。属于账号安全操作，需要验证当前密码。</p>
+            <button class="logoutBtn" :disabled="forceLogoutAllDevicesLoading" @click="forceLogoutAllDevices">{{ forceLogoutAllDevicesLoading ? '处理中…' : '退出全部设备' }}</button>
         </div>
         <h1 class="dangerTitle">注销账户</h1>
         <div class="section dangerSection" v-if="myType < UserType.StationMaster">

@@ -87,6 +87,9 @@ namespace FCloud3.Services.Etc
         public static void RecordUnrestrict(int operatorId, string? operatorName, int targetUserId, string? targetUserName)
             => Record("unrestrict", operatorId, operatorName, targetUserId, targetUserName);
 
+        public static void RecordForceLogout(int operatorId, string? operatorName, int targetUserId, string? targetUserName)
+            => Record("forceLogout", operatorId, operatorName, targetUserId, targetUserName);
+
         public static void RecordHumanVerification(int operatorId, string? operatorName, bool enabled)
             => Record("humanVerification", operatorId, operatorName, 0, enabled ? "启用" : "禁用");
 

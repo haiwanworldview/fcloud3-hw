@@ -20,6 +20,36 @@ namespace FCloud3.App.Controllers.Identities
             return this.ApiResp();
         }
 
+        /// <summary>
+        /// 退出指定账号的全部设备登录态；target 为空表示退出本人。
+        /// 退出他人账号需要管理及以上身份。
+        /// </summary>
+        [Authorize]
+        [PasswordConfirmed]
+        public IActionResult ForceLogout(string? target)
+        {
+            var trimmed = (target ?? "").Trim();
+            User? targetUser;
+            if (trimmed.Length == 0)
+            {
+                targetUser = userRepo.All.FirstOrDefault(x => x.Id == userInfo.Id && !x.Deleted);
+            }
+            else
+            {
+                targetUser = ResolveUser(trimmed, out string? errmsg);
+                if (targetUser is null)
+                    return this.ApiFailedResp(errmsg);
+            }
+            if (targetUser is null)
+                return this.ApiFailedResp("找不到指定用户");
+            bool targetingSelf = targetUser.Id == userInfo.Id;
+            if (!targetingSelf && userInfo.Type < UserType.Admin)
+                return this.ApiFailedResp("需要管理及以上身份才能退出其他用户");
+            UserSessionRevokeService.Revoke(targetUser.Id);
+            SecurityActionLogService.RecordForceLogout(userInfo.Id, userInfo.Name, targetUser.Id, targetUser.Name);
+            return this.ApiResp(new { targetUser.Id, targetUser.Name });
+        }
+
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]
         public IActionResult ListLoginRestrictions()

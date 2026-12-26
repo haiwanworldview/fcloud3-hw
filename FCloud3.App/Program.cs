@@ -105,6 +105,7 @@ try
     FCloud3.Services.Etc.GlobalLogoutService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.LoginRestrictionService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.PasswordRevokeService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Etc.UserSessionRevokeService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.SecurityActionLogService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Identities.EmailSettingsService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.HumanVerificationSettingService.BaseDir = app.Environment.ContentRootPath;

@@ -447,6 +447,10 @@ async function loadHvFailures(){
 const restrictionTarget = ref('');
 const restrictions = ref<LoginRestrictionItem[]>([]);
 const restrictionLoading = ref(false);
+
+/** 强制下线指定用户（全部设备） */
+const forceLogoutTarget = ref('');
+const forceLogoutLoading = ref(false);
 const highRisk = useTemplateRef<InstanceType<typeof HighRiskPassword>>('highRisk');
 const identityCheckBox = useTemplateRef<InstanceType<typeof IdentityCheckBox>>('identityCheckBox');
 function checkCurrentUser(){
@@ -736,6 +740,25 @@ async function unrestrictLogin(item:LoginRestrictionItem){
     if(res){
         await loadRestrictions();
         pop.value?.show(`已取消 ${res.Name}（ID:${res.Id}）的限制登录`,'success');
+    }
+}
+
+async function forceLogoutUser(){
+    const target = forceLogoutTarget.value.trim();
+    if(!target){
+        pop.value?.show('请输入目标用户ID或用户名','warning');
+        return;
+    }
+    if(!window.confirm(`确定退出用户“${target}”在所有设备上的登录吗？该用户会被要求重新登录。`))
+        return;
+    const verifyPwd = await highRisk.value?.requestPassword('强制下线用户');
+    if(!verifyPwd) return;
+    forceLogoutLoading.value = true;
+    const res = await api.etc.security.forceLogout(target, verifyPwd);
+    forceLogoutLoading.value = false;
+    if(res){
+        forceLogoutTarget.value = '';
+        pop.value?.show(`已退出 ${res.Name}（ID:${res.Id}）的全部设备`,'success');
     }
 }
 
@@ -1934,6 +1957,15 @@ onUnmounted(()=>{
                     </tbody>
                 </table>
                 <div v-else class="issueEmpty">当前没有被限制登录的用户</div>
+            </div>
+
+            <div v-if="isAdmin" class="card dangerCard">
+                <h2>强制下线</h2>
+                <p class="hint">退出指定用户在所有设备上的登录态（包括你本人）。执行后该用户下次访问需重新登录，属于高危操作，需要输入操作者密码确认。</p>
+                <div class="queryRow">
+                    <input v-model="forceLogoutTarget" placeholder="目标用户ID或用户名" @keyup.enter="forceLogoutUser"/>
+                    <button class="dangerBtn" :disabled="forceLogoutLoading" @click="forceLogoutUser">{{ forceLogoutLoading ? '处理中…' : '退出全部设备' }}</button>
+                </div>
             </div>
 
             <div v-if="isSuperAdmin" class="card dangerCard">
