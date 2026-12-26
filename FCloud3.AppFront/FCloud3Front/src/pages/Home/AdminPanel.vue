@@ -470,6 +470,9 @@ const hvSettingLoading = ref(false)
 const hvSaving = ref(false)
 const hvPresetName = ref('')
 const hvUsePresetName = ref('')
+const hvPresetSearch = ref('')
+const hvPresetOpen = ref(false)
+const hvPresetPanelRef = ref<HTMLElement|null>(null)
 const hvOverrideKind = ref<'user'|'level'>('level')
 const hvOverrideTargetId = ref<number|string>('')
 const hvOverrideInterval = ref<number|string>(20)
@@ -576,6 +579,27 @@ async function useHvDefault(){
     finally{
         hvSaving.value = false
     }
+}
+
+const filteredHvPresets = computed(()=>{
+    const q = hvPresetSearch.value.trim().toLowerCase()
+    const list = hvSetting.value?.Presets ?? []
+    if(!q) return list
+    return list.filter(p => p.Name.toLowerCase().includes(q))
+})
+
+function openHvPresetPanel(){
+    hvPresetSearch.value = hvUsePresetName.value
+    hvPresetOpen.value = true
+}
+function pickHvPreset(name: string){
+    hvUsePresetName.value = name
+    hvPresetSearch.value = name
+    hvPresetOpen.value = false
+}
+function onPresetPanelDocDown(e: MouseEvent){
+    if(hvPresetPanelRef.value && !hvPresetPanelRef.value.contains(e.target as Node))
+        hvPresetOpen.value = false
 }
 
 async function saveHvPreset(){
@@ -1125,6 +1149,7 @@ async function directUnmute(){
 
 onMounted(()=>{
     setTitleTo('管理员操作');
+    document.addEventListener('mousedown', onPresetPanelDocDown)
 })
 watch(isAdmin, (v)=>{
     if(v){
@@ -1141,6 +1166,7 @@ watch(isAdmin, (v)=>{
 }, {immediate:true})
 onUnmounted(()=>{
     recoverTitle()
+    document.removeEventListener('mousedown', onPresetPanelDocDown)
 })
 </script>
 
@@ -1919,12 +1945,27 @@ onUnmounted(()=>{
                         <input v-model="hvPresetName" placeholder="名称" />
                         <button class="saveBtn" :disabled="hvSaving" @click="saveHvPreset">保存</button>
                     </div>
-                    <div class="hvPresetEdit">
+                    <div class="hvPresetEdit" ref="hvPresetPanelRef">
                         <span class="hvPresetTag">使用预设</span>
-                        <select v-model="hvUsePresetName">
-                            <option value="">请选择预设</option>
-                            <option v-for="p in hvSetting.Presets" :key="p.Name" :value="p.Name">{{ p.Name }}</option>
-                        </select>
+                        <div class="hvPresetSelect">
+                            <input
+                                v-model="hvPresetSearch"
+                                placeholder="搜索并选择预设"
+                                autocomplete="off"
+                                @focus="openHvPresetPanel"
+                                @click.stop="openHvPresetPanel"
+                            />
+                            <div v-if="hvPresetOpen" class="hvPresetDropdown">
+                                <div v-if="filteredHvPresets.length === 0" class="hvPresetEmpty">无匹配预设</div>
+                                <div
+                                    v-for="p in filteredHvPresets"
+                                    :key="p.Name"
+                                    class="hvPresetItem"
+                                    :class="{ active: p.Name === hvUsePresetName }"
+                                    @click="pickHvPreset(p.Name)"
+                                >{{ p.Name }}</div>
+                            </div>
+                        </div>
                         <button class="saveBtn" :disabled="hvSaving" @click="useHvPreset">使用</button>
                     </div>
                 </div>
@@ -2997,6 +3038,38 @@ h2{
 .hvPresetEdit input,
 .hvPresetEdit select{
     padding: 6px 8px;
+}
+.hvPresetSelect{
+    position: relative;
+}
+.hvPresetSelect input{
+    width: 150px;
+}
+.hvPresetDropdown{
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 100%;
+    max-height: 180px;
+    overflow-y: auto;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px var(--shadow-card);
+    z-index: 30;
+}
+.hvPresetItem{
+    padding: 7px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.hvPresetItem:hover,
+.hvPresetItem.active{
+    background: var(--bg-hover);
+}
+.hvPresetEmpty{
+    padding: 8px 10px;
+    color: var(--text-secondary);
 }
 .hvOverrideRow{
     display: flex;
