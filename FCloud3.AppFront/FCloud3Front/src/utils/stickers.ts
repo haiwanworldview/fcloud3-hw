@@ -386,28 +386,70 @@ export const stickers: StickerItem[] = [
     { Key: "qq524.png", Name: "朵莉亚" },
 ];
 
-const tokenPattern = /^\[表情:([a-z0-9_.\-一-龥]+)\]$/;
+const tokenPattern = /^\[表情:([^\]]+)\]$/;
+
+export type StickerKind = 'default' | 'custom' | '';
+
+export interface StickerToken {
+    kind: StickerKind
+    /** 内置表情文件名；自定义表情为空串 */
+    key: string
+    /** 自定义表情文件名；内置表情为空串 */
+    fileName: string
+}
+
+function parseSticker(content: string | null | undefined): StickerToken {
+    const match = tokenPattern.exec((content ?? '').trim());
+    if (!match) return { kind: '', key: '', fileName: '' };
+    const raw = match[1];
+    if (raw.startsWith('custom:')) {
+        return { kind: 'custom', key: '', fileName: raw.slice('custom:'.length) };
+    }
+    if (stickers.some(x => x.Key === raw)) {
+        return { kind: 'default', key: raw, fileName: '' };
+    }
+    return { kind: '', key: '', fileName: '' };
+}
 
 export function stickerToken(key: string): string {
     return `[表情:${key}]`;
 }
 
+export function customStickerToken(fileName: string): string {
+    return `[表情:custom:${fileName}]`;
+}
+
+export function stickerKindOf(content: string | null | undefined): StickerKind {
+    return parseSticker(content).kind;
+}
+
+/** 是否为表情消息（内置或自定义），用于预览折叠 */
+export function isStickerMessage(content: string | null | undefined): boolean {
+    return parseSticker(content).kind !== '';
+}
+
+/** 仅当为内置表情时返回文件名，否则返回空串（保持原有行为） */
 export function stickerKeyOf(content: string | null | undefined): string {
-    const match = tokenPattern.exec((content ?? '').trim());
-    if (!match)
-        return '';
-    return stickers.some(x => x.Key === match[1]) ? match[1] : '';
+    const parsed = parseSticker(content);
+    return parsed.kind === 'default' ? parsed.key : '';
+}
+
+export function stickerCustomFileNameOf(content: string | null | undefined): string {
+    return parseSticker(content).fileName;
 }
 
 export function stickerSrcOf(content: string | null | undefined): string {
-    const key = stickerKeyOf(content);
-    return key ? `/stickers/${key}` : '';
+    const parsed = parseSticker(content);
+    if (parsed.kind === 'default')
+        return `/stickers/${parsed.key}`;
+    if (parsed.kind === 'custom')
+        return `/material/${parsed.fileName}`;
+    return '';
 }
 
 // 列表预览、引用预览等只显示文字的位置，把表情标记折叠成 [表情]
 export function stickerPreviewText(text: string | null | undefined): string {
-    const value = (text ?? '').trim();
-    if (stickerKeyOf(value))
+    if (isStickerMessage(text))
         return '[表情]';
     return (text ?? '');
 }

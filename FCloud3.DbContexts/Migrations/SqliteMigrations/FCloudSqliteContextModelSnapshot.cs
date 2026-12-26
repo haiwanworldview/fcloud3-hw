@@ -293,6 +293,39 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("DiffSingles");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Files.CustomSticker", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StorePathName")
+                        .HasMaxLength(96)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
+
+                    b.ToTable("CustomStickers");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Files.FileDir", b =>
                 {
                     b.Property<int>("Id")
@@ -973,12 +1006,14 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
 
                     b.Property<bool>("Read")
                         .HasColumnType("INTEGER");
-                    b.Property<bool>("Silent");
 
                     b.Property<int>("Receiver")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Sender")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Silent")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Type")

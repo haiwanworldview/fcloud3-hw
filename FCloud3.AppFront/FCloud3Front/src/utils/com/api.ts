@@ -7,6 +7,7 @@ import { WikiParaType } from "@/models/wiki/wikiParaType";
 import { HttpClient } from "./httpClient";
 import { IdentityInfo } from "../globalStores/identityInfo";
 import { FileItem, FileItemDetail, FileUploadRequest, StagingFile } from "@/models/files/fileItem";
+import { CustomStickerItem } from "@/models/files/customSticker";
 import { FileDirIndexResult, PutInFileRequest, PutInThingsRequest, FileDirPutInResult, FileDirCreateRequest, FileDirShortcut } from '@/models/files/fileDir';
 import { FileDir } from "@/models/files/fileDir";
 import { QuickSearchResult } from '@/models/etc/quickSearch';
@@ -1237,6 +1238,45 @@ export class Api{
             delete: async(id:number)=>{
                 const resp = await this.httpClient.request(
                     "/api/Material/Delete",
+                    "postForm",
+                    {id},
+                    "删除成功",
+                    true
+                )
+                return resp.success
+            }
+        },
+        customSticker: {
+            index: async()=>{
+                const resp = await this.httpClient.request(
+                    "/api/CustomSticker/Index", "get"
+                )
+                if(resp.success)
+                    return resp.data as CustomStickerItem[]
+            },
+            add: async(content:File)=>{
+                const resp = await this.httpClient.request(
+                    "/api/CustomSticker/Add",
+                    "postForm",
+                    { content },
+                    "上传成功",
+                    true
+                )
+                return resp.data as number
+            },
+            addFromMessage: async(messageId:number, isGroup:boolean)=>{
+                const resp = await this.httpClient.request(
+                    "/api/CustomSticker/AddFromMessage",
+                    "postRaw",
+                    { messageId, isGroup },
+                    "已加入我的表情包",
+                    true
+                )
+                return resp.data as number
+            },
+            delete: async(id:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/CustomSticker/Delete",
                     "postForm",
                     {id},
                     "删除成功",

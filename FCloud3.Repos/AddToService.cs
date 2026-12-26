@@ -40,6 +40,7 @@ namespace FCloud3.Repos
             services.AddScoped<FileItemRepo>();
             services.AddScoped<FileDirRepo>();
             services.AddScoped<MaterialRepo>();
+            services.AddScoped<CustomStickerRepo>();
 
             services.AddScoped<CommentRepo>();
             services.AddScoped<NotificationRepo>();

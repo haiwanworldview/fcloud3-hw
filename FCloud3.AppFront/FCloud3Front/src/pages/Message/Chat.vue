@@ -15,6 +15,7 @@ import {
     ChatQuoteType
 } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
+import { CustomStickerItem } from '@/models/files/customSticker';
 import { userDefaultAvatar } from '@/models/files/material';
 import { UserType } from '@/models/identities/user';
 import {
@@ -34,7 +35,9 @@ import {
     stickerToken,
     stickerKeyOf,
     stickerSrcOf,
-    stickerPreviewText
+    stickerPreviewText,
+    stickerKindOf,
+    customStickerToken
 } from '@/utils/stickers';
 
 const api = injectApi();
@@ -87,6 +90,10 @@ const voiceRecorder = useVoiceRecorder();
 const voiceSending = ref(false);
 const quotePanelOpen = ref(false);
 const stickerPanelOpen = ref(false);
+const stickerTab = ref<'default' | 'custom'>('default');
+const customStickers = ref<CustomStickerItem[]>([]);
+const customStickersLoading = ref(false);
+const customPackFileInput = ref<HTMLInputElement>();
 const quoteSearchType = ref<QuoteSearchType>('file');
 const quoteKeyword = ref('');
 const quoteResults = ref<QuickSearchResultItem[]>([]);
@@ -717,16 +724,42 @@ async function sendMessage() {
 
 function toggleStickerPanel() {
     stickerPanelOpen.value = !stickerPanelOpen.value;
-    if (stickerPanelOpen.value)
+    if (stickerPanelOpen.value) {
         quotePanelOpen.value = false;
+        void loadCustomStickers();
+    }
 }
 
-async function sendSticker(key: string) {
+function selectStickerTab(tab: 'default' | 'custom') {
+    stickerTab.value = tab;
+    if (tab === 'custom')
+        void loadCustomStickers();
+}
+
+async function loadCustomStickers() {
+    if (customStickersLoading.value)
+        return;
+    customStickersLoading.value = true;
+    const list = await api.files.customSticker.index();
+    customStickersLoading.value = false;
+    customStickers.value = list ?? [];
+}
+
+async function sendDefaultSticker(key: string) {
+    await sendStickerToken(stickerToken(key));
+}
+
+async function sendCustomSticker(item: CustomStickerItem) {
+    const fileName = item.Src.split('/').pop() || '';
+    await sendStickerToken(customStickerToken(fileName));
+}
+
+async function sendStickerToken(token: string) {
     if (sending.value || isMuted.value || !isMember.value || activeUserId.value <= 0)
         return;
     const targetId = activeUserId.value;
     sending.value = true;
-    const res = await api.messages.chat.send(targetId, stickerToken(key), ChatQuoteType.None, 0);
+    const res = await api.messages.chat.send(targetId, token, ChatQuoteType.None, 0);
     sending.value = false;
     if (!res) {
         void loadModerationStatus();
@@ -735,6 +768,33 @@ async function sendSticker(key: string) {
     messages.value.push(res);
     updateConversationAfterSend(targetId, res);
     await scrollToBottom(true);
+}
+
+function chooseCustomStickerFile() {
+    customPackFileInput.value?.click();
+}
+
+async function uploadCustomSticker(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file)
+        return;
+    const id = await api.files.customSticker.add(file);
+    if (id)
+        await loadCustomStickers();
+}
+
+async function saveAsSticker(m: ChatMessage) {
+    const id = await api.files.customSticker.addFromMessage(m.Id, false);
+    if (id)
+        await loadCustomStickers();
+}
+
+async function removeCustomSticker(item: CustomStickerItem) {
+    const ok = await api.files.customSticker.delete(item.Id);
+    if (ok)
+        await loadCustomStickers();
 }
 
 function chooseFile() {
@@ -1282,6 +1342,11 @@ onUnmounted(() => {
                                     <span class="messageTime">{{ m.Time.slice(11, 16) }}</span>
                                     <button class="quoteAction" @click="selectMessageQuote(m)">引用</button>
                                     <button class="quoteAction" @click="copyMessage(m)">复制</button>
+                                    <button
+                                        v-if="isImage(m) || stickerKindOf(m.Content) === 'custom'"
+                                        class="quoteAction"
+                                        title="保存到我的表情包"
+                                        @click="saveAsSticker(m)">存为表情</button>
                                     <button class="quoteAction" :disabled="isMuted" @click="openForward(m)">转发</button>
                                     <button v-if="!m.FromMe && activeUserType !== UserType.StationMaster" class="quoteAction reportAction" @click="openReport(m)">举报</button>
                                 </div>
@@ -1381,19 +1446,42 @@ onUnmounted(() => {
 
                     <div v-if="stickerPanelOpen" class="stickerPanel">
                         <div class="stickerPanelHead">
-                            <span>选择表情包，点击即发送</span>
+                            <div class="stickerTabs">
+                                <button
+                                    :class="{ active: stickerTab === 'default' }"
+                                    @click="selectStickerTab('default')">默认</button>
+                                <button
+                                    :class="{ active: stickerTab === 'custom' }"
+                                    @click="selectStickerTab('custom')">自定义</button>
+                            </div>
                             <button class="closeSticker" title="收起表情" @click="stickerPanelOpen = false">×</button>
                         </div>
-                        <div class="stickerGrid">
+                        <div v-if="stickerTab === 'default'" class="stickerGrid">
                             <button
                                 v-for="s in stickers"
                                 :key="s.Key"
                                 class="stickerItem"
                                 :title="s.Name"
-                                @click="sendSticker(s.Key)">
+                                @click="sendDefaultSticker(s.Key)">
                                 <img :src="`/stickers/${s.Key}`" :alt="s.Name"/>
                             </button>
                         </div>
+                        <div v-else class="customStickerPanel">
+                            <div class="customStickerBar">
+                                <button class="customUploadBtn" :disabled="isMuted" @click="chooseCustomStickerFile">上传表情</button>
+                                <span v-if="customStickersLoading" class="customHint">加载中...</span>
+                                <span v-else-if="customStickers.length === 0" class="customHint">还没有自定义表情，可直接上传，或在聊天图片上点“存为表情”</span>
+                            </div>
+                            <div class="stickerGrid">
+                                <div v-for="item in customStickers" :key="item.Id" class="customStickerItem">
+                                    <button class="stickerItem" :title="item.Name" @click="sendCustomSticker(item)">
+                                        <img :src="item.Src" :alt="item.Name"/>
+                                    </button>
+                                    <button class="customStickerRemove" title="删除该表情" @click="removeCustomSticker(item)">×</button>
+                                </div>
+                            </div>
+                        </div>
+                        <input ref="customPackFileInput" class="hiddenFileInput" type="file" accept="image/*" @change="uploadCustomSticker"/>
                     </div>
                     <textarea
                         ref="composerEl"
@@ -2356,6 +2444,71 @@ h1 {
     width: 100%;
     aspect-ratio: 1 / 1;
     object-fit: contain;
+}
+.stickerTabs {
+    display: flex;
+    gap: 6px;
+}
+.stickerTabs button {
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    border-radius: 6px;
+    padding: 2px 10px;
+    font-size: 12px;
+    color: #64748b;
+    cursor: pointer;
+}
+.stickerTabs button.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+}
+.customStickerBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.customUploadBtn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 6px;
+    padding: 3px 12px;
+    font-size: 12px;
+    color: #2563eb;
+    cursor: pointer;
+}
+.customUploadBtn:disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+.customHint {
+    font-size: 12px;
+    color: #94a3b8;
+}
+.customStickerItem {
+    position: relative;
+}
+.customStickerItem .stickerItem {
+    width: 100%;
+}
+.customStickerRemove {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 50%;
+    background: #ef4444;
+    color: #fff;
+    font-size: 12px;
+    line-height: 18px;
+    cursor: pointer;
+    display: none;
+}
+.customStickerItem:hover .customStickerRemove {
+    display: block;
 }
 .composerTools {
     display: flex;

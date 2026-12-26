@@ -55,6 +55,7 @@ namespace FCloud3.Services
             services.AddScoped<FileItemService>();
             services.AddScoped<FileDirService>();
             services.AddScoped<MaterialService>();
+            services.AddScoped<CustomStickerService>();
             services.AddScoped<DiffContentService>();
             services.AddScoped<WikiSelectedService>();
             services.AddScoped<WikiCoverService>();

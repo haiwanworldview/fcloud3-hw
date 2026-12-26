@@ -34,6 +34,7 @@ namespace FCloud3.DbContexts
         public DbSet<FileItem> FileItems { get; set; }
         public DbSet<FileDir> FileDirs { get; set; }
         public DbSet<Material> Materials { get; set; }
+        public DbSet<CustomSticker> CustomStickers { get; set; }
         public DbSet<DiffContent> DiffContents { get; set; }
         public DbSet<DiffSingle> DiffSingles { get; set; }
         public DbSet<Message> Messages { get; set; }
