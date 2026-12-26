@@ -12,7 +12,49 @@ const props = defineProps<{
     accept?:string
 }>();
 
-async function inputChange(e:Event){
+const dragActive = ref(false);
+let dragDepth = 0;
+
+function dropHasFiles(e: DragEvent) {
+    return Array.from(e.dataTransfer?.types ?? []).includes('Files');
+}
+
+async function addFiles(newFiles: File[]) {
+    if (props.single && fileList.value.length >= 1) {
+        pop.value.show('单文件上传，列表中已有文件', 'warning');
+        return;
+    }
+    const sf:StagingFile[] = [];
+    for(let i=0;i<newFiles.length;i++){
+        let x = newFiles[i];
+        const nameNow = fileNameTruncateKeepingExt(x.name)
+        const displayNameWithoutExt = fileNameWithoutExt(x.name)
+        if(x.size > fileUploadMaxSize){
+            pop.value.show(`${nameNow}过大，请改为放网盘链接`,"failed")
+            continue
+        }
+        const md5Str = await jsFileObjectMd5(x)
+        if(!md5Str){
+            pop.value.show(`${nameNow}读取失败`, 'failed')
+            continue
+        }
+        const same = fileList.value.find(f=>f.md5===md5Str)
+        if(same){
+            const nameFound = fileNameTruncateKeepingExt(same.displayName)
+            pop.value.show(`${nameNow}与列表中${nameFound}内容完全相同`,"warning")
+            continue;
+        } //如果暂存区已经有md5相同的文件，则不添加
+        sf.push({
+            file:x,
+            displayName:x.name,
+            displayNameWithoutExt,
+            md5: md5Str,
+        })
+    }
+    fileList.value.push(...sf);
+}
+
+function inputChange(e:Event){
     const tar = e.target as HTMLInputElement;
     if(!tar || !tar.files){
         return;
@@ -20,36 +62,46 @@ async function inputChange(e:Event){
     const newFiles = Array.from(tar.files);
     tar.value='';
     if(newFiles.length>0){
-        const sf:StagingFile[] = [];
-        for(let i=0;i<newFiles.length;i++){
-            let x = newFiles[i];
-            const nameNow = fileNameTruncateKeepingExt(x.name)
-            const displayNameWithoutExt = fileNameWithoutExt(x.name)
-            if(x.size > fileUploadMaxSize){
-                pop.value.show(`${nameNow}过大，请改为放网盘链接`,"failed")
-                continue
-            }
-            const md5Str = await jsFileObjectMd5(x)
-            if(!md5Str){
-                pop.value.show(`${nameNow}读取失败`, 'failed')
-                continue
-            }
-            const same = fileList.value.find(f=>f.md5===md5Str)
-            if(same){
-                const nameFound = fileNameTruncateKeepingExt(same.displayName)
-                pop.value.show(`${nameNow}与列表中${nameFound}内容完全相同`,"warning")
-                continue;
-            } //如果暂存区已经有md5相同的文件，则不添加
-            sf.push({
-                file:x,
-                displayName:x.name,
-                displayNameWithoutExt,
-                md5: md5Str,
-            })
-        }
-        fileList.value.push(...sf);
+        void addFiles(newFiles);
     }
 }
+
+function onDragEnter(e:DragEvent){
+    if(!dropHasFiles(e) || (props.single && fileList.value.length>=1)){
+        return;
+    }
+    e.preventDefault();
+    dragDepth++;
+    dragActive.value = true;
+}
+
+function onDragOver(e:DragEvent){
+    if(dropHasFiles(e)){
+        e.preventDefault();
+    }
+}
+
+function onDragLeave(e:DragEvent){
+    if(!dropHasFiles(e)){
+        return;
+    }
+    dragDepth--;
+    if(dragDepth<=0){
+        dragDepth = 0;
+        dragActive.value = false;
+    }
+}
+
+function onDrop(e:DragEvent){
+    e.preventDefault();
+    dragDepth = 0;
+    dragActive.value = false;
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if(files.length>0){
+        void addFiles(files);
+    }
+}
+
 function delFile(idx:number){
     pullAt(fileList.value,idx)
 }
@@ -108,7 +160,9 @@ onMounted(()=>{
 
 <template>
     <div class="fileUpload">
-        <div class="staging" :class="{single:props.single}">
+        <div class="staging" :class="{single:props.single, dragging:dragActive}"
+            @dragenter="onDragEnter" @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDrop">
+            <div v-if="dragActive" class="dropHint">松开鼠标，上传文件</div>
             <div class="fileItem" v-for="f,i in fileList" :key="f.file.name">
                 <div class="fileIcon" :style="getFileIconStyle(f.file.name)">{{ getFileExt(f.file.name) }}</div>
                 <div class="fileBody">
@@ -252,6 +306,25 @@ onMounted(()=>{
     overflow-y: scroll;
     display: flex;
     flex-direction: column;
+    position: relative;
+    border: 2px dashed transparent;
+    box-sizing: border-box;
+}
+.staging.dragging{
+    background-color: #cfd8e6;
+    border-color: cornflowerblue;
+}
+.dropHint{
+    position: absolute;
+    inset: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: cornflowerblue;
+    font-weight: bold;
+    pointer-events: none;
+    z-index: 20;
 }
 .controls{
     display: flex;
