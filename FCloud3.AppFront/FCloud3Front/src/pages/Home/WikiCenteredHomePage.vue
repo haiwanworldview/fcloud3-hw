@@ -115,8 +115,11 @@ onMounted(async()=>{
 
     <div class="contentCard">
         <div class="cardHeader">
-            <span class="cardTitle">根文件夹(单最小单位)</span>
-            <span class="cardSubtitle">该文件夹最新更新</span>
+            <span class="cardTitle">词条目录</span>
+        </div>
+        <div class="dirHeader">
+            <span class="dirHeaderCol">根文件夹(单最小单位)</span>
+            <span class="dirHeaderCol dirHeaderRight">该文件夹最新更新</span>
         </div>
         <div v-for="p in model.TopDirs" class="cardItem dirItem">
             <div class="cardItemText dirLeft">
@@ -168,10 +171,6 @@ onMounted(async()=>{
         font-size: 16px;
         font-weight: 600;
         color: var(--text-primary);
-    }
-    .cardSubtitle{
-        font-size: 13px;
-        color: var(--text-secondary);
     }
     .cardBadge{
         font-size: 12px;
@@ -261,6 +260,25 @@ onMounted(async()=>{
     }
     .cardItemText:last-child{
         flex: 1;
+        text-align: right;
+    }
+}
+
+.dirHeader{
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+    .dirHeaderCol{
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .dirHeaderRight{
         text-align: right;
     }
 }
