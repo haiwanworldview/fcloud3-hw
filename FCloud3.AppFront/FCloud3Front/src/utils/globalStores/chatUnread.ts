@@ -6,7 +6,7 @@ import { UserType } from "@/models/identities/user";
 
 const chatUnreadPollIntervalSec = 10;
 
-//私聊未读消息数量（自动轮询，供顶栏私聊入口显示红点）
+//消息未读消息数量（私聊+群聊，自动轮询，供顶栏消息入口显示红点）
 export const useChatUnreadStore = defineStore('chatUnread', ()=>{
     let api:Api|undefined
     let showTopbar:Ref<boolean>|undefined
@@ -35,8 +35,12 @@ export const useChatUnreadStore = defineStore('chatUnread', ()=>{
             unreadChatCount.value = 0;
             return
         }
-        const count = await api!.messages.chat.unreadCount();
-        unreadChatCount.value = count ?? 0;
+        const [priv, grp] = await Promise.all([
+            api!.messages.chat.unreadCount(),
+            api!.messages.groupChat.unreadCount()
+        ]);
+        //顶栏消息红点 = 私聊未读 + 群聊未读（免打扰会话已由后端排除，@我 仍计入）
+        unreadChatCount.value = (priv ?? 0) + (grp ?? 0);
     }
 
     function setCount(count:number){
