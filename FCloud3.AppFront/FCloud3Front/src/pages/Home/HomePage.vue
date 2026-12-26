@@ -176,7 +176,7 @@ onMounted(async()=>{
                     <div class="overviewCard" v-if="canSeeVisit">
                         <div class="overviewCardIcon overviewIconVisit"></div>
                         <div class="overviewCardNum">{{ fmtCount(visitCount) }}</div>
-                        <div class="overviewCardLabel">本网站今日访问量</div>
+                        <div class="overviewCardLabel">今日访问人数</div>
                     </div>
                 </div>
             </div>
