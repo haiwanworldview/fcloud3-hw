@@ -1123,6 +1123,53 @@ namespace FCloud3.DbContexts.Migrations.SqliteMigrations
                     b.ToTable("LastUpdates");
                 });
 
+            modelBuilder.Entity("FCloud3.Entities.Sys.TrafficRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ElapsedMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ReqBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("RespBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Created");
+
+                    b.HasIndex("Path");
+
+                    b.ToTable("TrafficRecords");
+                });
+
             modelBuilder.Entity("FCloud3.Entities.Sys.UserConfig", b =>
                 {
                     b.Property<int>("Id")

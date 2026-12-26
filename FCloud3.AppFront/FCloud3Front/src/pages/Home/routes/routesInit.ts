@@ -8,6 +8,7 @@ import Tools from "../Tools.vue";
 import Terraflight from "../Terraflight.vue";
 import rules from "../rules.vue";
 import AdminPanel from "../AdminPanel.vue";
+import AdminPanelStatus from "../AdminPanelStatus.vue";
 
 export function addHomePage(r:Router){
     addToRouter(r,routes);
@@ -49,5 +50,9 @@ const routes = [
     {
         path:"/AdminPanel",
         component:AdminPanel
+    },
+    {
+        path:"/AdminPanel/Status",
+        component:AdminPanelStatus
     }
 ]

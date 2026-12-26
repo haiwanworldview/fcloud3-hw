@@ -107,6 +107,7 @@ try
     FCloud3.Services.Identities.EmailSettingsService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.HumanVerificationSettingService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.HumanVerificationFailureLogService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Sys.DeploymentInfoService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.ContentHiddenService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Wiki.WikiViolationService.BaseDir = app.Environment.ContentRootPath;
 
@@ -121,6 +122,8 @@ try
     app.UseFileServer();
 
     app.UseRouting();
+
+    app.UseMiddleware<FCloud3.App.Services.Middlewares.TrafficRecorderMiddleware>();
 
     app.UseAnomalyMonitoring();
     

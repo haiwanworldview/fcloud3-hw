@@ -1,0 +1,361 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { injectApi, injectPop } from '@/provides';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { UserType } from '@/models/identities/user';
+import { formatMessageTime } from '@/utils/timeStamp';
+import type { AdminStatusData } from '@/models/etc/adminPanel';
+
+const api = injectApi();
+const pop = injectPop();
+const router = useRouter();
+const idenStore = useIdentityInfoStore();
+
+const isLoggedIn = computed(() => idenStore.iden.Id > 0);
+const isAdmin = computed(() => (idenStore.iden.Type ?? 0) >= UserType.Admin);
+
+const ranges = [
+    { key: '1h', label: '1小时' },
+    { key: '3h', label: '3小时' },
+    { key: '12h', label: '12小时' },
+    { key: '1d', label: '1天' },
+    { key: '3d', label: '3天' },
+    { key: '7d', label: '7天' },
+    { key: '1m', label: '1月' },
+    { key: '3m', label: '3月' },
+    { key: '6m', label: '6月' },
+    { key: '1y', label: '1年' },
+    { key: 'all', label: '全部' },
+];
+const dayBucketRanges = ['1m', '3m', '6m', '1y', 'all'];
+
+const range = ref('all');
+const status = ref<AdminStatusData | null>(null);
+const loading = ref(false);
+
+async function load() {
+    loading.value = true;
+    try {
+        const data = await api.etc.adminStatus.status(range.value);
+        status.value = data ?? null;
+    } catch (e) {
+        pop.value?.show('站点状态加载失败', 'warning');
+    } finally {
+        loading.value = false;
+    }
+}
+
+onMounted(load);
+watch(range, load);
+
+function fmtBytes(n: number | undefined): string {
+    const v = n ?? 0;
+    if (v <= 0) return '0 B';
+    if (v < 1024) return `${v} B`;
+    if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`;
+    if (v < 1024 * 1024 * 1024) return `${(v / 1024 / 1024).toFixed(1)} MB`;
+    return `${(v / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+function fmtAxis(raw: string | undefined): string {
+    if (!raw) return '';
+    const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'));
+    if (Number.isNaN(d.getTime())) return raw;
+    const day = `${d.getMonth() + 1}/${pad2(d.getDate())}`;
+    if (dayBucketRanges.includes(range.value)) return day;
+    return `${day} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function fmtTime(raw: string | undefined): string {
+    if (!raw) return '—';
+    const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'));
+    if (Number.isNaN(d.getTime())) return raw;
+    return formatMessageTime(raw);
+}
+
+const trendMax = computed(() => {
+    if (!status.value || status.value.Trend.length === 0) return 1;
+    return Math.max(1, ...status.value.Trend.map(t => t.Count));
+});
+
+const totals = computed(() => status.value?.Totals);
+const deploy = computed(() => status.value?.Deploy);
+</script>
+
+<template>
+    <div class="statusPage">
+        <div class="head">
+            <button class="backBtn" @click="router.push('/AdminPanel')">← 返回管理面板</button>
+            <h1>站点状态</h1>
+            <div class="rangeBox">
+                <button
+                    v-for="r in ranges"
+                    :key="r.key"
+                    class="rangeBtn"
+                    :class="{ active: range === r.key }"
+                    @click="range = r.key"
+                >{{ r.label }}</button>
+            </div>
+        </div>
+
+        <div v-if="!isLoggedIn" class="guard">
+            <div>请先登录管理员账号</div>
+        </div>
+        <div v-else-if="!isAdmin" class="guard">
+            <div>该页面仅站长/超管/管理可访问</div>
+        </div>
+        <template v-else>
+            <div v-if="loading" class="loading">加载中…</div>
+
+            <!-- 版本信息 -->
+            <div class="card">
+                <h2>版本信息</h2>
+                <div class="infoGrid">
+                    <div class="infoItem"><span class="k">分支</span><span class="v">{{ deploy?.Branch ?? '—' }}</span></div>
+                    <div class="infoItem"><span class="k">构建提交</span><span class="v">{{ deploy?.Commit ?? '—' }}</span></div>
+                    <div class="infoItem"><span class="k">构建提交时间</span><span class="v">{{ fmtTime(deploy?.CommitTime) }}</span></div>
+                    <div class="infoItem"><span class="k">服务器更新时间</span><span class="v">{{ fmtTime(deploy?.ServerStartTime) }}</span></div>
+                </div>
+            </div>
+
+            <!-- 总量 -->
+            <div class="card">
+                <h2>流量概览</h2>
+                <div class="statGrid">
+                    <div class="statBox"><div class="num">{{ totals?.RequestCount ?? 0 }}</div><div class="label">请求次数</div></div>
+                    <div class="statBox"><div class="num">{{ fmtBytes(totals?.ReqBytes) }}</div><div class="label">请求流量</div></div>
+                    <div class="statBox"><div class="num">{{ fmtBytes(totals?.RespBytes) }}</div><div class="label">响应流量</div></div>
+                    <div class="statBox"><div class="num">{{ fmtBytes(totals?.TotalBytes) }}</div><div class="label">总流量</div></div>
+                    <div class="statBox"><div class="num">{{ totals?.PathCount ?? 0 }}</div><div class="label">访问路径数</div></div>
+                </div>
+            </div>
+
+            <!-- 访问趋势 -->
+            <div class="card">
+                <h2>访问趋势（访问量）</h2>
+                <div v-if="!status || status.Trend.length === 0" class="empty">暂无数据</div>
+                <div v-else class="trend">
+                    <div
+                        v-for="t in status.Trend"
+                        :key="t.Time"
+                        class="trendCol"
+                        :title="`${fmtAxis(t.Time)}：${t.Count} 次`"
+                    >
+                        <div class="trendBar" :style="{ height: `${Math.max(2, (t.Count / trendMax) * 130)}px` }"></div>
+                        <div class="trendAxis">{{ fmtAxis(t.Time) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 访问排名 Top30 -->
+            <div class="card">
+                <h2>访问排名（前 30）</h2>
+                <div v-if="!status || status.TopPaths.length === 0" class="empty">暂无数据</div>
+                <table v-else class="tbl">
+                    <thead>
+                        <tr>
+                            <th class="c-rank">#</th>
+                            <th>路径</th>
+                            <th class="c-num">请求次数</th>
+                            <th class="c-num">流量</th>
+                            <th class="c-num">平均耗时</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(p, i) in status.TopPaths" :key="p.Path + i">
+                            <td class="c-rank">{{ i + 1 }}</td>
+                            <td class="c-path" :title="p.Path">{{ p.Path }}</td>
+                            <td class="c-num">{{ p.Count }}</td>
+                            <td class="c-num">{{ fmtBytes(p.Bytes) }}</td>
+                            <td class="c-num">{{ p.AvgMs }} ms</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 状态码分布 -->
+            <div class="card">
+                <h2>HTTP 状态码分布</h2>
+                <div v-if="!status || status.StatusCodes.length === 0" class="empty">暂无数据</div>
+                <table v-else class="tbl">
+                    <thead>
+                        <tr>
+                            <th>状态码</th>
+                            <th class="c-num">发生次数</th>
+                            <th class="c-num">流量</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="c in status.StatusCodes" :key="c.Code">
+                            <td class="c-code">{{ c.Code }}</td>
+                            <td class="c-num">{{ c.Count }}</td>
+                            <td class="c-num">{{ fmtBytes(c.Bytes) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </template>
+    </div>
+</template>
+
+<style scoped lang="scss">
+@use '@/styles/globalValues';
+
+.statusPage {
+    max-width: 1150px;
+    margin: 0 auto;
+    padding: 10px 12px 40px;
+}
+.head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.head h1 {
+    font-size: 20px;
+    flex: 1;
+    min-width: 120px;
+}
+.backBtn {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.backBtn:hover { background: var(--bg-hover); }
+.rangeBox {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.rangeBtn {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-radius: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.rangeBtn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--text-on-primary);
+}
+.card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+}
+.card h2 {
+    font-size: 17px;
+    margin: 0 0 12px;
+}
+.guard {
+    text-align: center;
+    padding: 60px 0;
+    color: var(--text-secondary);
+}
+.loading, .empty {
+    color: var(--text-secondary);
+    padding: 16px 0;
+}
+.infoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+.infoItem {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    .k {
+        color: var(--text-secondary);
+        width: 90px;
+        flex-shrink: 0;
+    }
+    .v {
+        color: var(--text-primary);
+        word-break: break-all;
+    }
+}
+.statGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+}
+.statBox {
+    background: var(--bg-surface-2);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+    .num {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--text-primary);
+        word-break: break-all;
+    }
+    .label {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--text-secondary);
+    }
+}
+.trend {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 170px;
+    overflow-x: auto;
+    padding-top: 10px;
+}
+.trendCol {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 28px;
+    height: 100%;
+}
+.trendBar {
+    width: 100%;
+    max-width: 22px;
+    background: var(--primary);
+    border-radius: 3px 3px 0 0;
+}
+.trendAxis {
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    transform: rotate(-20deg);
+    transform-origin: top left;
+}
+.tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.tbl th, .tbl td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+.tbl th {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+.c-num { text-align: right; }
+.c-rank { text-align: center; width: 48px; }
+.c-path { color: var(--text-primary); word-break: break-all; }
+.c-code { font-weight: 600; }
+</style>

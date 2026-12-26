@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
@@ -15,6 +16,10 @@ import { recoverTitle, setTitleTo } from '@/utils/titleSetter';
 const api = injectApi();
 const pop = injectPop();
 const idenStore = useIdentityInfoStore();
+const router = useRouter();
+function jumpToStatus(){
+    router.push('/AdminPanel/Status');
+}
 const { jumpToLogin } = useIdentityRoutesJump();
 const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
 const { jumpToViewWiki, jumpToViewWikiCmt } = useWikiParsingRoutesJump();
@@ -987,7 +992,10 @@ onUnmounted(()=>{
 
 <template>
     <div class="adminPanel">
-        <h1>管理员操作</h1>
+        <div class="adminHead">
+            <h1>管理员操作</h1>
+            <button v-if="isAdmin" class="statusEntryBtn" @click="jumpToStatus">站点状态</button>
+        </div>
         <div v-if="!isLoggedIn" class="guard">
             <div>请先登录管理员账号</div>
             <button @click="jumpToLogin()">前往登录</button>
@@ -1949,6 +1957,23 @@ onUnmounted(()=>{
     margin: 0 auto;
     padding: 10px 12px 40px;
 }
+.adminHead{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.statusEntryBtn{
+    background: var(--primary);
+    color: var(--text-on-primary);
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.statusEntryBtn:hover{ background: var(--primary-hover); }
 h1{
     text-align: center;
 }

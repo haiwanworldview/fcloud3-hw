@@ -35,7 +35,7 @@ import { LatestWorkViewItem } from '@/models/etc/latestWork';
 import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem, AdminStatusData } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -2075,6 +2075,14 @@ export class Api{
                 )
                 return resp.success
             },
+        },
+        adminStatus:{
+            status: async(range:string)=>{
+                const resp = await this.httpClient.request("/api/AdminStatus/Status", "get", {range})
+                if(resp.success){
+                    return resp.data as AdminStatusData
+                }
+            }
         },
         quickSearch:{
             wikiItem:async(s:string, excludeDir?:number)=>{

@@ -215,3 +215,45 @@ export interface AdminChatLogResult{
     HasMore:boolean
     Items:AdminChatLogItem[]
 }
+
+export interface AdminStatusDeploy{
+    Branch:string
+    Commit:string
+    CommitTime:string
+    ServerStartTime:string
+}
+
+export interface AdminStatusTotals{
+    RequestCount:number
+    ReqBytes:number
+    RespBytes:number
+    TotalBytes:number
+    PathCount:number
+}
+
+export interface AdminStatusTrendPoint{
+    Time:string
+    Count:number
+    Bytes:number
+}
+
+export interface AdminStatusPathRank{
+    Path:string
+    Count:number
+    Bytes:number
+    AvgMs:number
+}
+
+export interface AdminStatusCode{
+    Code:number
+    Count:number
+    Bytes:number
+}
+
+export interface AdminStatusData{
+    Deploy:AdminStatusDeploy
+    Totals:AdminStatusTotals
+    Trend:AdminStatusTrendPoint[]
+    TopPaths:AdminStatusPathRank[]
+    StatusCodes:AdminStatusCode[]
+}

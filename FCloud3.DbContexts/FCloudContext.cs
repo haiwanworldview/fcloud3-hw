@@ -50,6 +50,7 @@ namespace FCloud3.DbContexts
         public DbSet<WikiSelected> WikiSelecteds { get; set; }
         public DbSet<LastUpdate> LastUpdates { get; set; }
         public DbSet<UserConfig> UserConfigs { get; set; }
+        public DbSet<TrafficRecord> TrafficRecords { get; set; }
         public DbSet<AiInstanceConfig> AiInstanceConfigs { get; set; }
         public DbSet<AiConversation> AiConversations { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }

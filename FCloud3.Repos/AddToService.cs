@@ -53,6 +53,7 @@ namespace FCloud3.Repos
             services.AddScoped<DiffContentRepo>();
 
             services.AddScoped<LastUpdateRepo>();
+            services.AddScoped<TrafficRecordRepo>();
             return services;
         }
     }
