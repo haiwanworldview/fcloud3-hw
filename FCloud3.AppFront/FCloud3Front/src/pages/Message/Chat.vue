@@ -1173,7 +1173,7 @@ onUnmounted(() => {
                                 class="presence"
                                 :class="{ online: peerOnline, typing: peerTyping }"
                                 :title="peerTyping ? '对方正在输入' : peerOnline ? '对方当前在线' : '对方当前不在线'">
-                                <span class="presenceDot"></span>{{ peerTyping ? '正在输入…' : peerOnline ? '在线' : '不在线' }}
+                                <span class="presenceDot"></span>{{ peerTyping ? '对方正在输入……' : peerOnline ? '在线' : '不在线' }}
                             </span>
                         </span>
                     </div>
