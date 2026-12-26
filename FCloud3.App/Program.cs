@@ -39,6 +39,8 @@ try
     builder.Services.AddSingleton<FCloud3.App.Services.OnlinePresenceTracker>();
     //正在输入状态记录（进程内），私聊页用它显示“对方正在输入”
     builder.Services.AddSingleton<FCloud3.App.Services.TypingTracker>();
+    //群聊会话页面在线记录（进程内），按群统计当前打开了该群聊页面的成员，与私聊在线口径分开
+    builder.Services.AddSingleton<FCloud3.Services.Messages.GroupPresenceTracker>();
     //添加jwt鉴权(authentication)
     builder.Services.AddJwtAuthentication(c);
     //添加跨域配置

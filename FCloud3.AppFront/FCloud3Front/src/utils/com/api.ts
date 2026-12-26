@@ -27,7 +27,7 @@ import { HeartbeatRequest } from '@/models/etc/heartbeat';
 import { Comment, CommentTargetType, CommentViewResult } from '@/models/messages/comment';
 import { NotifViewResult, NotificationGetRequest } from '@/models/messages/notification';
 import { ChatConversation, ChatHistory, ChatMessage } from '@/models/messages/chat';
-import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage, GroupChatReaction, GroupChatReactor } from '@/models/messages/groupChat';
+import { GroupChatGroupItem, GroupChatHistory, GroupChatMessage, GroupChatReaction, GroupChatReactor, GroupChatOnlineResult } from '@/models/messages/groupChat';
 import { ChatDirectMuteResult, ChatModerationStatus, ChatReportListResult } from '@/models/messages/chatModeration';
 import { ChatForwardResult } from '@/models/messages/chatForward';
 import { OpRecordGetRequest, OpRecordViewResult, OpRecordViewModel } from '@/models/messages/opRecord';
@@ -1644,6 +1644,19 @@ export class Api{
                 )
                 if(resp.success)
                     return resp.data as GroupChatReactor[]
+            },
+            presence: async(groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/Presence", "postRaw", {groupId}
+                )
+                return resp.success
+            },
+            onlineMembers: async(groupId:number)=>{
+                const resp = await this.httpClient.request(
+                    "/api/GroupChat/OnlineMembers", "get", {groupId}
+                )
+                if(resp.success)
+                    return resp.data as GroupChatOnlineResult
             }
         },
         chatForward:{

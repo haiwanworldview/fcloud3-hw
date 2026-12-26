@@ -125,6 +125,25 @@ namespace FCloud3.App.Controllers.Messages
         public IActionResult Reactors(int messageId, string? emojiKey)
             => this.ApiResp(_groupChatService.GetReactors(messageId, emojiKey));
 
+        [UserTypeRestricted]
+        [UserActiveOperation]
+        [RateLimited(slidingWindowMs: 60000, maxCountWithin: 30)]
+        public IActionResult Presence([FromBody] GroupChatPresenceRequest req)
+        {
+            if (!_groupChatService.TryReportPresence(req.GroupId, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(true);
+        }
+
+        [UserTypeRestricted]
+        public IActionResult OnlineMembers(int groupId)
+        {
+            var result = _groupChatService.GetOnlineMembers(groupId, out string? errmsg);
+            if (result is null)
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp(result);
+        }
+
         [HttpDelete]
         [UserTypeRestricted]
         public IActionResult Delete(int messageId)
@@ -151,6 +170,11 @@ namespace FCloud3.App.Controllers.Messages
         {
             public int MessageId { get; set; }
             public string? EmojiKey { get; set; }
+        }
+
+        public class GroupChatPresenceRequest
+        {
+            public int GroupId { get; set; }
         }
     }
 }

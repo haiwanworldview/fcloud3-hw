@@ -31,7 +31,8 @@ namespace FCloud3.Services.Messages
         NotificationService notificationService,
         ChatModerationService chatModerationService,
         IOperatingUserIdProvider operatingUserIdProvider,
-        DefaultUserGroupService defaultUserGroupService)
+        DefaultUserGroupService defaultUserGroupService,
+        GroupPresenceTracker groupPresenceTracker)
     {
         public const int MaxContentLength = 512;
         public const int PageSize = 40;
@@ -639,6 +640,60 @@ namespace FCloud3.Services.Messages
                 .ToList();
         }
 
+        /// <summary>进入群聊会话页面后上报心跳，登记当前在线（按群区分，不与私聊在线混用）</summary>
+        public bool TryReportPresence(int groupId, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (currentUserId <= 0)
+            {
+                errmsg = "请先登录";
+                return false;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能查看";
+                return false;
+            }
+            groupPresenceTracker.Touch(groupId, currentUserId);
+            return true;
+        }
+
+        /// <summary>返回当前打开了该群聊会话页面的成员名单与人数</summary>
+        public GroupChatOnlineResult? GetOnlineMembers(int groupId, out string? errmsg)
+        {
+            errmsg = null;
+            int currentUserId = operatingUserIdProvider.Get();
+            if (currentUserId <= 0)
+            {
+                errmsg = "请先登录";
+                return null;
+            }
+            if (!IsFormalMember(groupId, currentUserId))
+            {
+                errmsg = "只有组内正式成员才能查看";
+                return null;
+            }
+            var onlineIds = groupPresenceTracker.OnlineUserIds(groupId);
+            var users = userRepo.All
+                .Where(x => onlineIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.Name, x.Deleted, x.AvatarMaterialId }).ToList();
+            var avatarMatIds = users.Select(x => x.AvatarMaterialId).Where(x => x > 0).Distinct().ToList();
+            var avatarPaths = materialRepo.Existing
+                .Where(x => avatarMatIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.StorePathName }).ToList();
+            var members = onlineIds.Select(id =>
+            {
+                var u = users.FirstOrDefault(x => x.Id == id);
+                var name = u is null ? $"用户{id}"
+                    : (u.Deleted ? $"{u.Name}（已注销）" : (u.Name ?? $"用户{id}"));
+                var avatar = u is null ? User.defaultAvatar
+                    : (AvatarUrl(avatarPaths.FirstOrDefault(x => x.Id == u.AvatarMaterialId)?.StorePathName) ?? User.defaultAvatar);
+                return new GroupChatOnlineMemberItem(id, name, avatar);
+            }).OrderBy(x => x.Name).ToList();
+            return new GroupChatOnlineResult(members.Count, members);
+        }
+
         private UserGroup? ValidateGroupAndMember(int groupId, int currentUserId, out string? errmsg)
         {
             errmsg = null;
@@ -1068,6 +1123,19 @@ namespace FCloud3.Services.Messages
         public int UserId { get; set; } = userId;
         public string Name { get; set; } = name;
         public string Avatar { get; set; } = avatar;
+    }
+
+    public class GroupChatOnlineMemberItem(int userId, string name, string avatar)
+    {
+        public int UserId { get; set; } = userId;
+        public string Name { get; set; } = name;
+        public string Avatar { get; set; } = avatar;
+    }
+
+    public class GroupChatOnlineResult(int count, List<GroupChatOnlineMemberItem> members)
+    {
+        public int Count { get; set; } = count;
+        public List<GroupChatOnlineMemberItem> Members { get; set; } = members;
     }
 
     public class GroupChatMentionItem(int userId, string name)

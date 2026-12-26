@@ -67,6 +67,17 @@ export interface GroupChatReactor {
     Avatar: string
 }
 
+export interface GroupChatOnlineMember {
+    UserId: number
+    Name: string
+    Avatar: string
+}
+
+export interface GroupChatOnlineResult {
+    Count: number
+    Members: GroupChatOnlineMember[]
+}
+
 export interface GroupChatAttachment {
     Type: number
     DisplayName: string

@@ -13,7 +13,8 @@ import {
     GroupChatHistory,
     GroupChatMember,
     GroupChatMessage,
-    GroupChatReactor
+    GroupChatReactor,
+    GroupChatOnlineMember
 } from '@/models/messages/groupChat';
 import { ChatAttachmentType, ChatQuoteType } from '@/models/messages/chat';
 import type { QuickSearchResultItem } from '@/models/etc/quickSearch';
@@ -183,6 +184,33 @@ const reportSubmitting = ref(false);
 const reportError = ref('');
 const title = computed(() => history.value?.GroupName || '用户组群发');
 const memberCount = computed(() => history.value?.Members.length ?? 0);
+
+// 当前打开了本群聊会话页面的成员（按群统计，与私聊在线口径分开）
+const onlineMembers = ref<GroupChatOnlineMember[]>([]);
+const onlinePopupOpen = ref(false);
+const onlineCount = computed(() => onlineMembers.value.length);
+
+async function refreshOnline() {
+    if (groupId.value < 0)
+        return;
+    const res = await api.messages.groupChat.onlineMembers(groupId.value);
+    if (res)
+        onlineMembers.value = res.Members ?? [];
+}
+
+async function reportPresence() {
+    if (!isMember.value || groupId.value < 0)
+        return;
+    await api.messages.groupChat.presence(groupId.value);
+    await refreshOnline();
+}
+
+function openOnlinePopup() {
+    if (onlineMembers.value.length === 0)
+        return;
+    onlinePopupOpen.value = true;
+}
+
 const mentionCandidates = computed(() => {
     const keyword = mentionFilter.value.trim().toLowerCase();
     return (history.value?.Members ?? [])
@@ -192,6 +220,7 @@ const mentionCandidates = computed(() => {
 
 let pollTimer: number | undefined;
 let listTimer: number | undefined;
+let onlineTimer: number | undefined;
 let highlightTimer: number | undefined;
 
 function escapeRegExp(value: string) {
@@ -503,6 +532,7 @@ async function loadGroup(initial = true) {
     messages.value = res.Items;
     historyLoaded.value = true;
     historyError.value = '';
+    void reportPresence();
     if (initial)
         applyServerUnreadSummary(res);
     queueImageLoads(res.Items);
@@ -1173,8 +1203,11 @@ async function refreshView() {
     void loadModerationStatus();
     if (isThread.value)
         await loadGroup(true);
-    else
+    else {
+        onlineMembers.value = [];
+        onlinePopupOpen.value = false;
         await loadGroups();
+    }
 }
 
 function syncVisibleGroupChat() {
@@ -1224,6 +1257,10 @@ onMounted(() => {
             loadModerationStatus();
         }
     }, 10000);
+    onlineTimer = window.setInterval(() => {
+        if (!document.hidden && groupId.value >= 0 && historyLoaded.value)
+            void reportPresence();
+    }, 5000);
     document.addEventListener('visibilitychange', syncVisibleGroupChat);
     window.addEventListener('focus', syncVisibleGroupChat);
     document.addEventListener('click', onQuickReplyDocClick);
@@ -1238,6 +1275,8 @@ onUnmounted(() => {
         window.clearInterval(pollTimer);
     if (listTimer)
         window.clearInterval(listTimer);
+    if (onlineTimer)
+        window.clearInterval(onlineTimer);
     if (highlightTimer)
         window.clearTimeout(highlightTimer);
     clearImageUrls();
@@ -1354,7 +1393,18 @@ onUnmounted(() => {
                 </div>
                 <div class="threadTitle">
                     <h1>{{ title }}</h1>
-                    <div class="subtitle">{{ history ? `${memberCount} 名成员 · 组内群发` : '仅组内正式成员可见' }}</div>
+                    <div class="subtitle">
+                        <span>{{ history ? `${memberCount} 名成员` : '仅组内正式成员可见' }}</span>
+                        <button
+                            v-if="history"
+                            class="onlineChip"
+                            :title="onlineCount > 0 ? '查看当前在本群聊页面的成员' : '当前没有其他成员在本群聊页面'"
+                            @click="openOnlinePopup"
+                        >
+                            <span class="onlineDot"></span>在线 {{ onlineCount }}
+                        </button>
+                        <span class="subtitleTail">· 组内群发</span>
+                    </div>
                     <div class="retentionNote">聊天记录完整保留，不支持删除或撤回</div>
                 </div>
                 <div class="threadActions">
@@ -1763,6 +1813,27 @@ onUnmounted(() => {
                 </div>
             </div>
         </Teleport>
+
+        <Teleport to="body">
+            <div v-if="onlinePopupOpen" class="reactorMask" @click.self="onlinePopupOpen = false">
+                <div class="reactorDialog">
+                    <div class="reactorHead">
+                        <div class="reactorTitle">
+                            <span class="onlineDot onlineDotTitle"></span>
+                            当前在线 {{ onlineCount }} 人
+                        </div>
+                        <button class="reactorClose" @click="onlinePopupOpen = false">×</button>
+                    </div>
+                    <div class="reactorBody">
+                        <div v-if="!onlineMembers.length" class="reactorEmpty">当前没有其他成员在本群聊页面</div>
+                        <div v-for="u in onlineMembers" :key="u.UserId" class="reactorItem">
+                            <img class="reactorAvatar" :src="u.Avatar || userDefaultAvatar" :alt="u.Name"/>
+                            <span class="reactorName">{{ u.Name }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>
 
@@ -1802,7 +1873,33 @@ onUnmounted(() => {
 .subtitle {
     color: #94a3b8;
     font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
+.onlineChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    line-height: 1.4;
+}
+.onlineChip:hover { background: var(--bg-hover); }
+.onlineDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    display: inline-block;
+}
+.onlineDotTitle { margin-right: 2px; }
+.subtitleTail { color: #94a3b8; }
 .retentionNote {
     display: inline-flex;
     align-items: center;
