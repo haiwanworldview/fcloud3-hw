@@ -698,7 +698,7 @@ async function sendStickerToken(token: string) {
     await scrollBottom(true);
 }
 
-// ===== 三击消息弹出快捷回复表情（类似 QQ）=====
+// ===== 双击消息弹出快捷回复表情（类似 QQ）=====
 const QUICK_REPLY_GAP = 1000;
 const quickReplyTarget = ref<GroupChatMessage | null>(null);
 let quickReplyClicks = 0;
@@ -723,7 +723,7 @@ async function onBubbleClick(m: GroupChatMessage, ev?: MouseEvent) {
     const rowEl = (ev?.currentTarget as HTMLElement | null)?.closest('.messageRow') as HTMLElement | null;
     quickReplyClicks++;
     window.clearTimeout(quickReplyTimer);
-    if (quickReplyClicks >= 3) {
+    if (quickReplyClicks >= 2) {
         quickReplyTarget.value = m;
         quickReplyClicks = 0;
         quickReplyTimer = undefined;
