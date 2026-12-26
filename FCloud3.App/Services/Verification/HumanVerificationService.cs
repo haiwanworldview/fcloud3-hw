@@ -67,6 +67,17 @@ namespace FCloud3.App.Services.Verification
         private static readonly TimeSpan BlockDuration = TimeSpan.FromMinutes(2);
         private static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(5);
 
+        // 验证情况（业务操作）键名
+        public const string OpLogin = "login";
+        public const string OpRegister = "register";
+        public const string OpResetPassword = "resetPassword";
+        public const string OpSendCode = "sendCode";
+        public const string OpHighRisk = "highRisk";
+        public const string OpViewWiki = "viewWiki";
+        public const string OpEditWiki = "editWiki";
+        public const string OpApplyJoinGroup = "applyJoinGroup";
+        public const string OpApplyPromote = "applyPromote";
+
         private readonly object _lock = new();
         private readonly Dictionary<string, IpState> _states = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ChallengeRecord> _challenges = new(StringComparer.Ordinal);
@@ -149,12 +160,8 @@ namespace FCloud3.App.Services.Verification
                 foreach (var key in _challenges.Where(x => x.Value.Ip == ip).Select(x => x.Key).ToList())
                     _challenges.Remove(key);
 
-                var type = RandomNumberGenerator.GetInt32(3) switch
-                {
-                    0 => "slider",
-                    1 => "icons",
-                    _ => "text"
-                };
+                var allowedTypes = AllowedChallengeTypes();
+                var type = allowedTypes[RandomNumberGenerator.GetInt32(allowedTypes.Count)];
                 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToLowerInvariant();
                 ChallengeRecord record;
                 CaptchaChallenge challenge;
@@ -332,6 +339,62 @@ namespace FCloud3.App.Services.Verification
                 _tickets.Remove(ticket);
                 return true;
             }
+        }
+
+        /// <summary>判断某业务操作对当前身份是否需要先完成人机验证。</summary>
+        public bool IsOperationRequired(string operation, int userId, int userType)
+        {
+            var setting = HumanVerificationSettingService.Read();
+            if (!setting.Enabled) return false;
+            if (!OperationSelected(setting.Operations, operation)) return false;
+            return IdentitySelected(setting.Identities, userId, userType);
+        }
+
+        private static bool OperationSelected(HumanVerificationSettingService.OperationFlags ops, string op) => op switch
+        {
+            OpLogin => ops.Login,
+            OpRegister => ops.Register,
+            OpResetPassword => ops.ResetPassword,
+            OpSendCode => ops.SendCode,
+            OpHighRisk => ops.HighRisk,
+            OpViewWiki => ops.ViewWiki,
+            OpEditWiki => ops.EditWiki,
+            OpApplyJoinGroup => ops.ApplyJoinGroup,
+            OpApplyPromote => ops.ApplyPromote,
+            _ => false
+        };
+
+        private static bool IdentitySelected(HumanVerificationSettingService.IdentityFlags ident, int userId, int userType)
+        {
+            if (userId <= 0) return ident.Anonymous;
+            return userType switch
+            {
+                >= 9 => ident.SuperAdmin, // 超管/站长
+                8 => ident.Admin,
+                1 => ident.Member,
+                _ => ident.Guest         // 游客
+            };
+        }
+
+        /// <summary>当前允许出的挑战类型（slider/icons/text），未勾选时回退滑块。</summary>
+        public List<string> AllowedChallengeTypes()
+        {
+            var types = new List<string>();
+            var t = HumanVerificationSettingService.Read().Types;
+            if (t.Slider) types.Add("slider");
+            if (t.Icons) types.Add("icons");
+            if (t.Char) types.Add("text");
+            if (types.Count == 0) types.Add("slider");
+            return types;
+        }
+
+        /// <summary>当前身份适用的验证间隔（分钟），单独配置优先，否则全局默认。</summary>
+        public int IntervalMinutesFor(int userId, int userType)
+        {
+            var setting = HumanVerificationSettingService.Read();
+            var ov = setting.Overrides.FirstOrDefault(o =>
+                o.TargetKind == "user" ? o.TargetId == userId : o.TargetId == userType);
+            return ov?.IntervalMinutes is { } m ? Math.Clamp(m, 10, 75) : IntervalMinutes;
         }
 
         private void RemoveExpiredTickets(DateTime now)

@@ -41,8 +41,11 @@ namespace FCloud3.App.Controllers.Identities
                 return this.ApiFailedResp($"【限流】请等待{wait}秒后重试");
             }
             var ip = HumanVerificationService.ResolveClientIp(HttpContext);
-            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
-                return this.ApiFailedResp(verifyErr);
+            if (_humanVerification.IsOperationRequired(HumanVerificationService.OpRegister, 0, 0))
+            {
+                if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                    return this.ApiFailedResp(verifyErr);
+            }
             if (!_userService.TryCreate(name, pwd, inviteCode, out string? errmsg))
             {
                 return this.ApiFailedResp(errmsg);
@@ -97,8 +100,11 @@ namespace FCloud3.App.Controllers.Identities
         public async Task<IActionResult> SendPasswordResetCode(string? userName, string? email, string? humanVerificationTicket)
         {
             var ip = HumanVerificationService.ResolveClientIp(HttpContext);
-            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
-                return this.ApiFailedResp(verifyErr);
+            if (_humanVerification.IsOperationRequired(HumanVerificationService.OpResetPassword, 0, 0))
+            {
+                if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                    return this.ApiFailedResp(verifyErr);
+            }
             var (ok, errmsg) = await _userService.SendPasswordResetCode(userName, email);
             if (!ok)
                 return this.ApiFailedResp(errmsg);
@@ -133,8 +139,11 @@ namespace FCloud3.App.Controllers.Identities
         public async Task<IActionResult> SendBindEmailCode(string? email, string? humanVerificationTicket)
         {
             var ip = HumanVerificationService.ResolveClientIp(HttpContext);
-            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
-                return this.ApiFailedResp(verifyErr);
+            if (_humanVerification.IsOperationRequired(HumanVerificationService.OpSendCode, _user.Id, (int)_user.Type))
+            {
+                if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                    return this.ApiFailedResp(verifyErr);
+            }
             var (ok, errmsg) = await _userService.SendBindEmailCode(_user.Id, email);
             if (!ok)
                 return this.ApiFailedResp(errmsg);
@@ -214,8 +223,11 @@ namespace FCloud3.App.Controllers.Identities
         public async Task<IActionResult> SendHighRiskActionEmailCode(string? humanVerificationTicket)
         {
             var ip = HumanVerificationService.ResolveClientIp(HttpContext);
-            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
-                return this.ApiFailedResp(verifyErr);
+            if (_humanVerification.IsOperationRequired(HumanVerificationService.OpHighRisk, _user.Id, (int)_user.Type))
+            {
+                if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                    return this.ApiFailedResp(verifyErr);
+            }
             var (ok, errmsg) = await _userService.SendHighRiskActionEmailCode(_user.Id);
             if (!ok)
                 return this.ApiFailedResp(errmsg);

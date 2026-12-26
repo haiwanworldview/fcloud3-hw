@@ -36,7 +36,7 @@ import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { DailyNews, DailyNewsSaveRequest, DailyNewsImageItem } from '@/models/etc/dailyNews';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem, AdminStatusData } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, HumanVerificationPreset, HumanVerificationOverride, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem, AdminStatusData } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -2067,6 +2067,56 @@ export class Api{
                 if(resp.success){
                     return resp.data as HumanVerificationSettingData
                 }
+            },
+            saveHumanVerificationSetting: async(data: HumanVerificationSettingData, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    `/api/AdminQuery/SaveHumanVerificationSetting?verifyPwd=${encodeURIComponent(verifyPwd)}`,
+                    "postRaw",
+                    data,
+                    "人机验证设置已保存",
+                    true
+                )
+                return resp.success
+            },
+            useHumanVerificationDefault: async(verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    `/api/AdminQuery/UseHumanVerificationDefault?verifyPwd=${encodeURIComponent(verifyPwd)}`,
+                    "postRaw",
+                    {},
+                    "已使用默认预设",
+                    true
+                )
+                return resp.success
+            },
+            saveHumanVerificationPreset: async(preset: HumanVerificationPreset, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    `/api/AdminQuery/SaveHumanVerificationPreset?verifyPwd=${encodeURIComponent(verifyPwd)}`,
+                    "postRaw",
+                    preset,
+                    "预设已保存",
+                    true
+                )
+                return resp.success
+            },
+            useHumanVerificationPreset: async(name:string, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    `/api/AdminQuery/UseHumanVerificationPreset?name=${encodeURIComponent(name)}&verifyPwd=${encodeURIComponent(verifyPwd)}`,
+                    "postRaw",
+                    {},
+                    "已使用预设",
+                    true
+                )
+                return resp.success
+            },
+            saveHumanVerificationOverride: async(ov: HumanVerificationOverride, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    `/api/AdminQuery/SaveHumanVerificationOverride?verifyPwd=${encodeURIComponent(verifyPwd)}`,
+                    "postRaw",
+                    ov,
+                    "单独配置已保存",
+                    true
+                )
+                return resp.success
             },
             setHumanVerificationEnabled: async(enabled:boolean, verifyPwd:string)=>{
                 const resp = await this.httpClient.request(

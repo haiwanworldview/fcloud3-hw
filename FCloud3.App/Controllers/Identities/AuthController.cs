@@ -38,8 +38,11 @@ namespace FCloud3.App.Controllers.Identities
             if (userName is null || password is null)
                 return this.ApiFailedResp("请填写用户名和密码");
             var ip = HumanVerificationService.ResolveClientIp(HttpContext);
-            if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
-                return this.ApiFailedResp(verifyErr);
+            if (_humanVerification.IsOperationRequired(HumanVerificationService.OpLogin, 0, 0))
+            {
+                if (!_humanVerification.ConsumeTicket(ip, humanVerificationTicket, out string? verifyErr))
+                    return this.ApiFailedResp(verifyErr);
+            }
             var u = _userService.TryMatchLoginPwd(userName, password, out string? errmsg);
             if (u is null)
                 return this.ApiFailedResp(errmsg);

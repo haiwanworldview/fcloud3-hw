@@ -150,8 +150,53 @@ export interface HumanVerificationFailureItem {
     Method: string
 }
 
+export interface HumanVerificationIdentityFlags {
+    SuperAdmin: boolean
+    Admin: boolean
+    Member: boolean
+    Guest: boolean
+    Anonymous: boolean
+}
+
+export interface HumanVerificationTypeFlags {
+    Slider: boolean
+    Icons: boolean
+    Char: boolean
+}
+
+export interface HumanVerificationOperationFlags {
+    Login: boolean
+    Register: boolean
+    ResetPassword: boolean
+    SendCode: boolean
+    HighRisk: boolean
+    ViewWiki: boolean
+    EditWiki: boolean
+    ApplyJoinGroup: boolean
+    ApplyPromote: boolean
+}
+
+export interface HumanVerificationPreset {
+    Name: string
+    Identities: HumanVerificationIdentityFlags
+    Types: HumanVerificationTypeFlags
+    Operations: HumanVerificationOperationFlags
+}
+
+export interface HumanVerificationOverride {
+    TargetKind: 'user' | 'level'
+    TargetId: number
+    Types: HumanVerificationTypeFlags
+    IntervalMinutes: number
+}
+
 export interface HumanVerificationSettingData {
     Enabled: boolean
+    Identities: HumanVerificationIdentityFlags
+    Types: HumanVerificationTypeFlags
+    Operations: HumanVerificationOperationFlags
+    Presets: HumanVerificationPreset[]
+    Overrides: HumanVerificationOverride[]
     Updated: string
     UpdatedBy: number
     UpdatedByName: string

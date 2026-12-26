@@ -70,7 +70,7 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         /// <summary>
-        /// 查看人机验证总开关当前状态（管理端）
+        /// 查看人机验证当前完整配置（管理端）
         /// </summary>
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]
@@ -80,7 +80,69 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         /// <summary>
-        /// 启用或禁用人机验证。禁用后登录、注册、找回密码和高危操作不再要求验证票据。
+        /// 保存当前配置并使用（全量开关 + 身份/类型/情况勾选 + 单独配置）
+        /// </summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult SaveHumanVerificationSetting([FromBody] HumanVerificationSettingService.Setting req)
+        {
+            req ??= new HumanVerificationSettingService.Setting();
+            if (!HumanVerificationSettingService.Save(req, _userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, req.Enabled);
+            return this.ApiResp(new { enabled = req.Enabled });
+        }
+
+        /// <summary>套用出厂默认预设</summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult UseHumanVerificationDefault()
+        {
+            if (!HumanVerificationSettingService.UseDefaultPreset(_userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>把当前勾选状态保存为命名预设（重名覆盖）</summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult SaveHumanVerificationPreset([FromBody] HumanVerificationSettingService.Preset req)
+        {
+            req ??= new HumanVerificationSettingService.Preset();
+            if (!HumanVerificationSettingService.SavePreset(req.Name, req.Identities, req.Types, req.Operations,
+                    _userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>套用指定命名预设</summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult UseHumanVerificationPreset(string name)
+        {
+            if (!HumanVerificationSettingService.UsePreset(name, _userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>写入或更新一条单独配置（按用户 / 等级）</summary>
+        [Authorize]
+        [UserTypeRestricted(UserType.Admin)]
+        [PasswordConfirmed]
+        public IActionResult SaveHumanVerificationOverride([FromBody] HumanVerificationSettingService.Override req)
+        {
+            req ??= new HumanVerificationSettingService.Override();
+            if (!HumanVerificationSettingService.SaveOverride(req, _userInfo.Id, _userInfo.Name, out string? errmsg))
+                return this.ApiFailedResp(errmsg);
+            return this.ApiResp();
+        }
+
+        /// <summary>
+        /// 启用或禁用人机验证（旧版总开关，保留兼容）。
         /// </summary>
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]

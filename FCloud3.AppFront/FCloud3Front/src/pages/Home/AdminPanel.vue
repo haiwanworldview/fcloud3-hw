@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { injectApi, injectHttp, injectPop, injectIdentityInfoProvider } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { UserType } from '@/models/identities/user';
-import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, EmailSettingsData, AdminChatLogResult, AdminChatLogItem, AdminQuerySearchItem } from '@/models/etc/adminPanel';
+import { AdminGroupDetail, AdminUserDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, HumanVerificationPreset, HumanVerificationOverride, HumanVerificationTypeFlags, EmailSettingsData, AdminChatLogResult, AdminChatLogItem, AdminQuerySearchItem } from '@/models/etc/adminPanel';
 import { ChatReportItem, ChatReportStatus } from '@/models/messages/chatModeration';
 import { applyHumanVerificationEnabled } from '@/utils/humanVerificationGate';
 import HighRiskPassword from '@/components/HighRiskPassword.vue';
@@ -464,44 +464,175 @@ async function getAdminPwd(action:string){
     return await highRisk.value?.requestPassword(action);
 }
 
-/** 人机验证总开关 */
-const hvEnabled = ref(true)
+/** 人机验证新版配置 */
+const hvSetting = ref<HumanVerificationSettingData|null>(null)
 const hvSettingLoading = ref(false)
-const hvToggling = ref(false)
-const hvUpdated = ref('')
-const hvUpdatedBy = ref('')
+const hvSaving = ref(false)
+const hvPresetName = ref('')
+const hvUsePresetName = ref('')
+const hvOverrideKind = ref<'user'|'level'>('level')
+const hvOverrideTargetId = ref<number|string>('')
+const hvOverrideInterval = ref<number|string>(20)
+const hvOverrideTypes = ref<HumanVerificationTypeFlags>({ Slider: true, Icons: false, Char: false })
+
+const hvIdentityOptions = [
+    { key: 'SuperAdmin', label: '超管/站长' },
+    { key: 'Admin', label: '管理' },
+    { key: 'Member', label: '会员' },
+    { key: 'Guest', label: '游客' },
+    { key: 'Anonymous', label: '未登录' }
+] as const
+const hvTypeOptions = [
+    { key: 'Slider', label: '滑块' },
+    { key: 'Icons', label: '图形' },
+    { key: 'Char', label: '字符' }
+] as const
+const hvOperationOptions = [
+    { key: 'Login', label: '登录' },
+    { key: 'Register', label: '注册' },
+    { key: 'ResetPassword', label: '找回密码' },
+    { key: 'SendCode', label: '发送验证码' },
+    { key: 'HighRisk', label: '执行高危操作' },
+    { key: 'ViewWiki', label: '查看词条' },
+    { key: 'EditWiki', label: '编辑词条' },
+    { key: 'ApplyJoinGroup', label: '申请加入组' },
+    { key: 'ApplyPromote', label: '申请转正' }
+] as const
+const hvLevelOptions = [
+    { value: 0, label: '游客' },
+    { value: 1, label: '会员' },
+    { value: 8, label: '管理' },
+    { value: 9, label: '超管/站长' }
+]
+
+function defaultHvSetting(): HumanVerificationSettingData {
+    return {
+        Enabled: true,
+        Identities: { SuperAdmin: false, Admin: false, Member: false, Guest: true, Anonymous: true },
+        Types: { Slider: true, Icons: false, Char: false },
+        Operations: { Login: true, Register: true, ResetPassword: true, SendCode: true, HighRisk: true, ViewWiki: false, EditWiki: false, ApplyJoinGroup: false, ApplyPromote: false },
+        Presets: [],
+        Overrides: [],
+        Updated: '',
+        UpdatedBy: 0,
+        UpdatedByName: ''
+    }
+}
+
 async function loadHvSetting(){
     hvSettingLoading.value = true
     try{
         const data: HumanVerificationSettingData | undefined = await api.etc.adminQuery.humanVerificationSetting()
-        if(data){
-            hvEnabled.value = data.Enabled
-            hvUpdated.value = data.Updated
-            hvUpdatedBy.value = data.UpdatedByName
-            applyHumanVerificationEnabled(hvEnabled.value)
+        hvSetting.value = data ? { ...defaultHvSetting(), ...data } : defaultHvSetting()
+        applyHumanVerificationEnabled(hvSetting.value.Enabled)
+        const ov = hvSetting.value.Overrides?.[0]
+        if(ov){
+            hvOverrideKind.value = ov.TargetKind === 'user' ? 'user' : 'level'
+            hvOverrideTargetId.value = ov.TargetId
+            hvOverrideInterval.value = ov.IntervalMinutes
+            hvOverrideTypes.value = { ...hvOverrideTypes.value, ...ov.Types }
         }
     }
     finally{
         hvSettingLoading.value = false
     }
 }
-async function toggleHvEnabled(){
-    const target = !hvEnabled.value
-    if(!window.confirm(target
-        ? '确定启用人机验证吗？启用后登录、注册、找回密码和高危操作都需要先完成验证。'
-        : '确定禁用人机验证吗？禁用后登录、注册、找回密码和高危操作将不再弹出验证，可能增加被恶意请求的风险。'))
-        return
-    const pwd = await getAdminPwd(target ? '启用人机验证' : '禁用人机验证')
+
+function hvSnapshot(): HumanVerificationPreset | null {
+    const s = hvSetting.value
+    if(!s) return null
+    return { Name: '', Identities: s.Identities, Types: s.Types, Operations: s.Operations }
+}
+
+async function saveHvCurrent(){
+    const s = hvSetting.value
+    if(!s || hvSaving.value) return
+    const pwd = await getAdminPwd('保存人机验证设置')
     if(!pwd) return
-    hvToggling.value = true
+    hvSaving.value = true
     try{
-        if(await api.etc.adminQuery.setHumanVerificationEnabled(target, pwd)){
+        if(await api.etc.adminQuery.saveHumanVerificationSetting(s, pwd))
             await loadHvSetting()
-            await loadDailyLogs()
+    }
+    finally{
+        hvSaving.value = false
+    }
+}
+
+async function toggleHvGlobal(){
+    if(!hvSetting.value || hvSaving.value) return
+    hvSetting.value.Enabled = !hvSetting.value.Enabled
+    await saveHvCurrent()
+}
+
+async function useHvDefault(){
+    const pwd = await getAdminPwd('使用默认预设')
+    if(!pwd) return
+    hvSaving.value = true
+    try{
+        if(await api.etc.adminQuery.useHumanVerificationDefault(pwd))
+            await loadHvSetting()
+    }
+    finally{
+        hvSaving.value = false
+    }
+}
+
+async function saveHvPreset(){
+    const snap = hvSnapshot()
+    if(!snap) return
+    const name = hvPresetName.value.trim()
+    if(!name){ window.alert('请填写预设名称'); return }
+    const pwd = await getAdminPwd('保存为预设')
+    if(!pwd) return
+    snap.Name = name
+    hvSaving.value = true
+    try{
+        if(await api.etc.adminQuery.saveHumanVerificationPreset(snap, pwd)){
+            hvPresetName.value = ''
+            await loadHvSetting()
         }
     }
     finally{
-        hvToggling.value = false
+        hvSaving.value = false
+    }
+}
+
+async function useHvPreset(){
+    const name = hvUsePresetName.value.trim()
+    if(!name){ window.alert('请填写要使用的预设名称'); return }
+    const pwd = await getAdminPwd('使用预设')
+    if(!pwd) return
+    hvSaving.value = true
+    try{
+        if(await api.etc.adminQuery.useHumanVerificationPreset(name, pwd))
+            await loadHvSetting()
+    }
+    finally{
+        hvSaving.value = false
+    }
+}
+
+async function saveHvOverride(){
+    const target = Number(hvOverrideTargetId.value)
+    if(Number.isNaN(target) || target <= 0){ window.alert('请输入有效的目标 ID'); return }
+    const interval = Number(hvOverrideInterval.value)
+    if(Number.isNaN(interval) || interval < 10 || interval > 75){ window.alert('验证间隔需为 10 至 75 的整数'); return }
+    const ov: HumanVerificationOverride = {
+        TargetKind: hvOverrideKind.value,
+        TargetId: target,
+        Types: { ...hvOverrideTypes.value },
+        IntervalMinutes: Math.round(interval)
+    }
+    const pwd = await getAdminPwd('保存单独配置')
+    if(!pwd) return
+    hvSaving.value = true
+    try{
+        if(await api.etc.adminQuery.saveHumanVerificationOverride(ov, pwd))
+            await loadHvSetting()
+    }
+    finally{
+        hvSaving.value = false
     }
 }
 
@@ -1742,18 +1873,85 @@ onUnmounted(()=>{
                 <p v-if="emailSetting?.Updated" class="hint">最后修改：{{ emailSetting.Updated }}<span v-if="emailSetting.UpdatedByName">（{{ emailSetting.UpdatedByName }}）</span></p>
             </div>
 
-            <div class="card">
+            <div class="card hvCard">
                 <div class="cardHeader">
                     <h2>人机验证</h2>
-                    <span class="issueTag">{{ hvSettingLoading ? '读取中…' : (hvEnabled ? '已启用' : '已禁用') }}</span>
+                    <span class="issueTag">{{ hvSettingLoading ? '读取中…' : (hvSetting?.Enabled ? '已启用' : '已禁用') }}</span>
                 </div>
-                <p class="hint">控制登录、注册、找回密码和高危操作是否先弹出人机验证。关闭后这些操作会直接执行，请仅在确认需要时临时关闭。</p>
-                <div class="queryRow">
-                    <button :class="hvEnabled ? 'dangerBtn' : 'saveBtn'" :disabled="hvSettingLoading || hvToggling" @click="toggleHvEnabled">
-                        {{ hvToggling ? '处理中…' : (hvEnabled ? '禁用人机验证' : '启用人机验证') }}
+                <p class="hint">控制登录、注册、找回密码和高危操作等组件在不同情况下是否先弹出人机验证。请仅在确认需要时全量关闭。</p>
+
+                <div class="hvTopRow">
+                    <button :class="hvSetting?.Enabled ? 'dangerBtn' : 'saveBtn'" class="hvGlobalBtn" :disabled="hvSettingLoading || hvSaving" @click="toggleHvGlobal">
+                        {{ hvSetting?.Enabled ? '全量禁用人机验证' : '全量启用人机验证' }}
                     </button>
+                    <p v-if="hvSetting?.Updated" class="hint hvUpdated">最后修改：{{ hvSetting.Updated }}<span v-if="hvSetting.UpdatedByName">（{{ hvSetting.UpdatedByName }}）</span></p>
                 </div>
-                <p v-if="hvUpdated" class="hint">最后修改：{{ hvUpdated }}<span v-if="hvUpdatedBy">（{{ hvUpdatedBy }}）</span></p>
+
+                <div v-if="hvSetting" class="hvColumns">
+                    <div class="hvCol">
+                        <div class="hvColTitle">弹出身份</div>
+                        <label v-for="opt in hvIdentityOptions" :key="opt.key" class="hvCheck">
+                            <input type="checkbox" :checked="hvSetting.Identities[opt.key]" @change="hvSetting.Identities[opt.key] = ($event.target as HTMLInputElement).checked" />
+                            <span>{{ opt.label }}</span>
+                        </label>
+                    </div>
+                    <div class="hvCol">
+                        <div class="hvColTitle">验证类型</div>
+                        <label v-for="opt in hvTypeOptions" :key="opt.key" class="hvCheck">
+                            <input type="checkbox" :checked="hvSetting.Types[opt.key]" @change="hvSetting.Types[opt.key] = ($event.target as HTMLInputElement).checked" />
+                            <span>{{ opt.label }}</span>
+                        </label>
+                    </div>
+                    <div class="hvCol">
+                        <div class="hvColTitle">验证情况</div>
+                        <label v-for="opt in hvOperationOptions" :key="opt.key" class="hvCheck">
+                            <input type="checkbox" :checked="hvSetting.Operations[opt.key]" @change="hvSetting.Operations[opt.key] = ($event.target as HTMLInputElement).checked" />
+                            <span>{{ opt.label }}</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div v-if="hvSetting" class="hvPresetRow">
+                    <button class="saveBtn hvWideBtn" :disabled="hvSaving" @click="saveHvCurrent">保存当前设置并使用</button>
+                    <button class="saveBtn hvWideBtn" :disabled="hvSaving" @click="useHvDefault">使用默认预设</button>
+                    <div class="hvPresetEdit">
+                        <span class="hvPresetTag">保存为预设</span>
+                        <input v-model="hvPresetName" placeholder="名称" />
+                        <button class="saveBtn" :disabled="hvSaving" @click="saveHvPreset">保存</button>
+                    </div>
+                    <div class="hvPresetEdit">
+                        <span class="hvPresetTag">使用预设</span>
+                        <select v-model="hvUsePresetName">
+                            <option value="">请选择预设</option>
+                            <option v-for="p in hvSetting.Presets" :key="p.Name" :value="p.Name">{{ p.Name }}</option>
+                        </select>
+                        <button class="saveBtn" :disabled="hvSaving" @click="useHvPreset">使用</button>
+                    </div>
+                </div>
+
+                <div v-if="hvSetting" class="hvOverrideRow">
+                    <span class="hvOverrideTitle">单独配置</span>
+                    <label class="hvRadio">
+                        <input type="radio" value="user" v-model="hvOverrideKind" />按用户
+                    </label>
+                    <input v-if="hvOverrideKind === 'user'" v-model="hvOverrideTargetId" placeholder="输入ID…" />
+                    <label class="hvRadio">
+                        <input type="radio" value="level" v-model="hvOverrideKind" />按用户等级
+                    </label>
+                    <select v-if="hvOverrideKind === 'level'" v-model="hvOverrideTargetId">
+                        <option value="">请选择等级</option>
+                        <option v-for="l in hvLevelOptions" :key="l.value" :value="l.value">{{ l.label }}</option>
+                    </select>
+                    <span class="hvOverrideLabel">验证类型</span>
+                    <label v-for="t in hvTypeOptions" :key="t.key" class="hvCheckInline">
+                        <input type="checkbox" :checked="hvOverrideTypes[t.key]" @change="hvOverrideTypes[t.key] = ($event.target as HTMLInputElement).checked" />
+                        <span>{{ t.label }}</span>
+                    </label>
+                    <span class="hvOverrideLabel">验证间隔</span>
+                    <input v-model="hvOverrideInterval" class="hvIntervalInput" placeholder="输入10至75的整数" />
+                    <span>分钟</span>
+                    <button class="saveBtn hvOverrideSave" :disabled="hvSaving" @click="saveHvOverride">保存</button>
+                </div>
             </div>
 
             <div class="card">
@@ -2737,5 +2935,103 @@ h2{
         margin-top: 12px;
         padding: 6px 20px;
     }
+}
+
+/* 人机验证新版面板 */
+.hvTopRow{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+.hvGlobalBtn{
+    padding: 10px 26px;
+    font-size: 15px;
+    border-radius: 6px;
+}
+.hvUpdated{
+    margin: 0;
+}
+.hvColumns{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+    gap: 24px;
+    margin-bottom: 18px;
+}
+.hvColTitle{
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+.hvCheck{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+.hvCheck input,
+.hvCheckInline input{
+    width: 16px;
+    height: 16px;
+}
+.hvPresetRow{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.hvWideBtn{
+    padding: 10px 22px;
+}
+.hvPresetEdit{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.hvPresetTag{
+    color: #2563eb;
+}
+.hvPresetEdit input,
+.hvPresetEdit select{
+    padding: 6px 8px;
+}
+.hvOverrideRow{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.hvOverrideTitle{
+    font-weight: 600;
+    writing-mode: vertical-rl;
+    letter-spacing: 2px;
+    margin-right: 12px;
+    min-width: 18px;
+}
+.hvRadio{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.hvOverrideLabel{
+    margin-left: 8px;
+}
+.hvCheckInline{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.hvIntervalInput{
+    width: 150px;
+    padding: 6px 8px;
+}
+.hvOverrideSave{
+    margin-left: auto;
+    padding: 12px 30px;
 }
 </style>
