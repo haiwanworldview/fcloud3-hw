@@ -354,23 +354,31 @@ namespace FCloud3.Services.Identities
                     "logoutAll" => "全部退出登录",
                     "restrict" => "限制用户登录",
                     "unrestrict" => "取消限制登录",
-                    "humanVerification" => "人机验证开关",
+                    "humanVerification" => "人机验证设置",
+                    "humanVerificationSub" => $"人机验证{a.TargetUserName}",
                     "emailSettings" => "邮件服务配置",
                     _ => "安全操作"
                 };
                 string target = a.Action == "logoutAll"
                     ? "全站所有用户"
                     : a.Action == "humanVerification"
-                        ? $"全站用户：{a.TargetUserName}"
-                        : a.Action == "emailSettings"
-                            ? $"全站邮件服务：{a.TargetUserName}"
-                            : $"{a.TargetUserName}（用户ID:{a.TargetUserId}）";
+                        ? $"全站人机验证：{a.TargetUserName}"
+                        : a.Action == "humanVerificationSub"
+                            ? "全站人机验证配置"
+                            : a.Action == "emailSettings"
+                                ? $"全站邮件服务：{a.TargetUserName}"
+                                : $"{a.TargetUserName}（用户ID:{a.TargetUserId}）";
                 string detail = a.Action switch
                 {
                     "logoutAll" => "使全站此前签发的登录凭证全部失效",
                     "restrict" => "目标用户立即退出，取消限制前无法登录",
                     "unrestrict" => "恢复目标用户的登录权限",
-                    "humanVerification" => "控制登录、注册、找回密码和高危操作是否需要人机验证",
+                    "humanVerification" => string.IsNullOrWhiteSpace(a.Detail)
+                        ? "控制登录、注册、找回密码和高危操作是否需要人机验证"
+                        : a.Detail,
+                    "humanVerificationSub" => string.IsNullOrWhiteSpace(a.Detail)
+                        ? "修改人机验证预设或单独配置"
+                        : a.Detail,
                     "emailSettings" => string.IsNullOrWhiteSpace(a.Detail)
                         ? "修改 SMTP 邮件服务配置"
                         : a.Detail,

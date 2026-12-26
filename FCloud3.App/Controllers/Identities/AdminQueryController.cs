@@ -90,7 +90,9 @@ namespace FCloud3.App.Controllers.Identities
             req ??= new HumanVerificationSettingService.Setting();
             if (!HumanVerificationSettingService.Save(req, _userInfo.Id, _userInfo.Name, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
-            SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, req.Enabled);
+            var current = HumanVerificationSettingService.Read();
+            SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, req.Enabled,
+                HumanVerificationSettingService.Describe(current));
             return this.ApiResp(new { enabled = req.Enabled });
         }
 
@@ -102,6 +104,9 @@ namespace FCloud3.App.Controllers.Identities
         {
             if (!HumanVerificationSettingService.UseDefaultPreset(_userInfo.Id, _userInfo.Name, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
+            var current = HumanVerificationSettingService.Read();
+            SecurityActionLogService.RecordHumanVerificationSub(_userInfo.Id, _userInfo.Name, "恢复默认预设",
+                HumanVerificationSettingService.Describe(current));
             return this.ApiResp();
         }
 
@@ -115,6 +120,8 @@ namespace FCloud3.App.Controllers.Identities
             if (!HumanVerificationSettingService.SavePreset(req.Name, req.Identities, req.Types, req.Operations,
                     _userInfo.Id, _userInfo.Name, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordHumanVerificationSub(_userInfo.Id, _userInfo.Name, "保存预设",
+                HumanVerificationSettingService.DescribePreset(req));
             return this.ApiResp();
         }
 
@@ -126,6 +133,8 @@ namespace FCloud3.App.Controllers.Identities
         {
             if (!HumanVerificationSettingService.UsePreset(name, _userInfo.Id, _userInfo.Name, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordHumanVerificationSub(_userInfo.Id, _userInfo.Name, "套用预设",
+                $"套用预设「{(name ?? "").Trim()}」");
             return this.ApiResp();
         }
 
@@ -138,6 +147,8 @@ namespace FCloud3.App.Controllers.Identities
             req ??= new HumanVerificationSettingService.Override();
             if (!HumanVerificationSettingService.SaveOverride(req, _userInfo.Id, _userInfo.Name, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
+            SecurityActionLogService.RecordHumanVerificationSub(_userInfo.Id, _userInfo.Name, "保存单独配置",
+                HumanVerificationSettingService.DescribeOverride(req));
             return this.ApiResp();
         }
 
@@ -151,7 +162,9 @@ namespace FCloud3.App.Controllers.Identities
         {
             if (!HumanVerificationSettingService.SetEnabled(enabled, _userInfo.Id, _userInfo.Name, out string? errmsg))
                 return this.ApiFailedResp(errmsg);
-            SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, enabled);
+            var current = HumanVerificationSettingService.Read();
+            SecurityActionLogService.RecordHumanVerification(_userInfo.Id, _userInfo.Name, enabled,
+                HumanVerificationSettingService.Describe(current));
             return this.ApiResp(new { enabled });
         }
 

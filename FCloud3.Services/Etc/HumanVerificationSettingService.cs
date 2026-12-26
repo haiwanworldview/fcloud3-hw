@@ -97,6 +97,67 @@ namespace FCloud3.Services.Etc
             }
         }
 
+        // ---- 勾选项中文标签，供整合日志完整记录 ----
+        private static readonly (string Key, string Label)[] IdentityLabels =
+        {
+            ("SuperAdmin", "超管/站长"), ("Admin", "管理"), ("Member", "会员"), ("Guest", "游客"), ("Anonymous", "未登录")
+        };
+        private static readonly (string Key, string Label)[] TypeLabels =
+        {
+            ("Slider", "滑块"), ("Icons", "图形"), ("Char", "字符")
+        };
+        private static readonly (string Key, string Label)[] OperationLabels =
+        {
+            ("Login", "登录"), ("Register", "注册"), ("ResetPassword", "找回密码"), ("SendCode", "发送验证码"),
+            ("HighRisk", "执行高危操作"), ("ViewWiki", "查看词条"), ("EditWiki", "编辑词条"),
+            ("ApplyJoinGroup", "申请加入组"), ("ApplyPromote", "申请转正")
+        };
+
+        private static string SelectedIdentity(IdentityFlags f) => string.Join("、", IdentityLabels.Where(x => x.Key switch
+        {
+            "SuperAdmin" => f.SuperAdmin, "Admin" => f.Admin, "Member" => f.Member, "Guest" => f.Guest, _ => f.Anonymous
+        }).Select(x => x.Label));
+
+        private static string SelectedType(TypeFlags f) => string.Join("、", TypeLabels.Where(x => x.Key switch
+        {
+            "Slider" => f.Slider, "Icons" => f.Icons, _ => f.Char
+        }).Select(x => x.Label));
+
+        private static string SelectedOperation(OperationFlags f) => string.Join("、", OperationLabels.Where(x => x.Key switch
+        {
+            "Login" => f.Login, "Register" => f.Register, "ResetPassword" => f.ResetPassword, "SendCode" => f.SendCode,
+            "HighRisk" => f.HighRisk, "ViewWiki" => f.ViewWiki, "EditWiki" => f.EditWiki,
+            "ApplyJoinGroup" => f.ApplyJoinGroup, _ => f.ApplyPromote
+        }).Select(x => x.Label));
+
+        /// <summary>把完整配置勾选状态汇总成可读文本，写入整合日志。</summary>
+        public static string Describe(Setting s)
+        {
+            var parts = new List<string>
+            {
+                $"启用={(s.Enabled ? "是" : "否")}",
+                $"身份：{(string.IsNullOrEmpty(SelectedIdentity(s.Identities)) ? "无" : SelectedIdentity(s.Identities))}",
+                $"类型：{(string.IsNullOrEmpty(SelectedType(s.Types)) ? "无" : SelectedType(s.Types))}",
+                $"情况：{(string.IsNullOrEmpty(SelectedOperation(s.Operations)) ? "无" : SelectedOperation(s.Operations))}",
+                $"保存预设：{s.Presets.Count} 个",
+                $"单独配置：{s.Overrides.Count} 条"
+            };
+            return string.Join("；", parts);
+        }
+
+        public static string DescribePreset(Preset p)
+        {
+            return $"预设「{p.Name}」：身份：{(string.IsNullOrEmpty(SelectedIdentity(p.Identities)) ? "无" : SelectedIdentity(p.Identities))}"
+                + $"；类型：{(string.IsNullOrEmpty(SelectedType(p.Types)) ? "无" : SelectedType(p.Types))}"
+                + $"；情况：{(string.IsNullOrEmpty(SelectedOperation(p.Operations)) ? "无" : SelectedOperation(p.Operations))}";
+        }
+
+        public static string DescribeOverride(Override o)
+        {
+            var target = o.TargetKind == "user" ? $"用户ID:{o.TargetId}" : $"用户等级:{o.TargetId}";
+            return $"{target}；类型：{(string.IsNullOrEmpty(SelectedType(o.Types)) ? "无" : SelectedType(o.Types))}；间隔 {o.IntervalMinutes} 分钟";
+        }
+
         private static Setting ReadUnlocked()
         {
             if (_cache is not null)

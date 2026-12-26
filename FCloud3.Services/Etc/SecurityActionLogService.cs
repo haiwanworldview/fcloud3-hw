@@ -91,7 +91,14 @@ namespace FCloud3.Services.Etc
             => Record("forceLogout", operatorId, operatorName, targetUserId, targetUserName);
 
         public static void RecordHumanVerification(int operatorId, string? operatorName, bool enabled)
-            => Record("humanVerification", operatorId, operatorName, 0, enabled ? "启用" : "禁用");
+            => RecordHumanVerification(operatorId, operatorName, enabled, null);
+
+        public static void RecordHumanVerification(int operatorId, string? operatorName, bool enabled, string? detail)
+            => Record("humanVerification", operatorId, operatorName, 0, enabled ? "启用" : "禁用", detail);
+
+        /// <summary>保存/套用命名预设、单独配置等子项变更，也归入人机验证安全操作日志。</summary>
+        public static void RecordHumanVerificationSub(int operatorId, string? operatorName, string subAction, string? detail)
+            => Record("humanVerificationSub", operatorId, operatorName, 0, subAction, detail);
 
         public static void RecordEmailSettings(int operatorId, string? operatorName, bool enabled, string? smtpHost, string? fromAddress)
             => Record("emailSettings", operatorId, operatorName, 0, enabled ? "启用" : "停用",
