@@ -699,7 +699,7 @@ async function sendStickerToken(token: string) {
 }
 
 // ===== 三击消息弹出快捷回复表情（类似 QQ）=====
-const QUICK_REPLY_GAP = 350;
+const QUICK_REPLY_GAP = 1000;
 const quickReplyTarget = ref<GroupChatMessage | null>(null);
 let quickReplyClicks = 0;
 let quickReplyTimer: number | undefined;
