@@ -161,6 +161,7 @@ namespace FCloud3.Services.TextSec
         }
         public string Brief(int id, string content, int briefLength = 64, int parseLength = 128)
         {
+            if (WikiParaTypes.IsCarousel(content)) return WikiParaTypes.CarouselPrefix;
             var parser = GetPreviewParser(id);
             parser.SetConvertingProvider(wikiParserConvertingProvider);
             if(content.Length > parseLength)

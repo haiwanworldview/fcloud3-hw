@@ -72,6 +72,13 @@ namespace FCloud3.Repos.TextSec
             return true;
         }
 
+        public int AddCarousel() => AddAndGetId(new TextSection
+        {
+            Title = "轮播图",
+            Content = WikiParaTypes.CarouselPrefix + "{}",
+            ContentBrief = WikiParaTypes.CarouselPrefix
+        });
+
         public override TextSection? NewDefaultObject()
         {
             TextSection newSection = new()

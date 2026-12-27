@@ -251,6 +251,15 @@ namespace FCloud3.Services.WikiParsing
                         result.Paras.Add(CreateDataMissingPara(p));
                         return;
                     }
+                    if (WikiParaTypes.IsCarousel(model.Content))
+                    {
+                        var label = getTitle(p.NameOverride, model.Title);
+                        parser.WrapSection(label, [], out var heading, out int headingId);
+                        result.SubTitles.Add(heading);
+                        result.Paras.Add(new(label, headingId, model.Content!, p.Id,
+                            WikiParaType.Carousel, p.ObjectId, 0, true, true));
+                        return;
+                    }
                     var resOfP = ParseText(model, parser);
                     var realTitle = getTitle(p.NameOverride, model.Title);
                     parser.WrapSection(realTitle, resOfP.Titles, out var title, out int titleId);

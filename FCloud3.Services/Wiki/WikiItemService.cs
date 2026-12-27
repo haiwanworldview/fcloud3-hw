@@ -125,7 +125,7 @@ namespace FCloud3.Services.Wiki
                         WikiTitleContainType.TextSection, x.ObjectId);
                     if(obj is not null)
                         paraDisplay = new WikiParaDisplay(x, obj.Id, obj.Title,
-                            obj.ContentBrief, x.NameOverride, WikiParaType.Text, 0, itsContainsCount);
+                            obj.ContentBrief, x.NameOverride, WikiParaTypes.IsCarousel(obj.ContentBrief) ? WikiParaType.Carousel : WikiParaType.Text, 0, itsContainsCount);
                 }
                 else if(type == WikiParaType.File)
                 {
@@ -191,7 +191,7 @@ namespace FCloud3.Services.Wiki
                     var itsContainsCount = textContains.Count(c => c.ObjectId == x.ObjectId);
                     if (obj is not null)
                         paraDisplay = new WikiParaDisplay(x, obj.Id, obj.Title,
-                            obj.Content, x.NameOverride, WikiParaType.Text, 0, itsContainsCount);
+                            obj.Content, x.NameOverride, WikiParaTypes.IsCarousel(obj.Content) ? WikiParaType.Carousel : WikiParaType.Text, 0, itsContainsCount);
                 }
                 else if (type == WikiParaType.File)
                 {
@@ -225,6 +225,8 @@ namespace FCloud3.Services.Wiki
                 moveBackwards.ForEach(x => x.Order++);
                 
                 var underlyingId = 0;
+                if (type == WikiParaType.Carousel)
+                    underlyingId = _textSectionRepo.AddCarousel();
                 if (type == WikiParaType.Text)
                 {
                     if(copySrc > 0)
@@ -257,7 +259,7 @@ namespace FCloud3.Services.Wiki
                 {
                     WikiItemId = wikiId,
                     Order = afterOrder+1,
-                    Type = type,
+                    Type = type == WikiParaType.Carousel ? WikiParaType.Text : type,
                     ObjectId = underlyingId
                 };
                 newlyCreatedParaId = _paraRepo.AddAndGetId(p);

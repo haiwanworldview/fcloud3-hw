@@ -53,7 +53,7 @@ async function saveNameOverride():Promise<boolean> {
 }
 async function saveName():Promise<boolean> {
     let s = false;
-    if(props.para.Type == WikiParaType.Text){
+    if(props.para.Type == WikiParaType.Text || props.para.Type == WikiParaType.Carousel){
         s = await api.textSection.textSection.editExe({
             Title: name.value || "",
             Content: null,
@@ -101,7 +101,7 @@ async function initName(){
     if(!props.para.UnderlyingId)
         return;
     let n:string|undefined;
-    if(props.para.Type == WikiParaType.Text){
+    if(props.para.Type == WikiParaType.Text || props.para.Type == WikiParaType.Carousel){
         n = (await api.textSection.textSection.getMeta(props.para.UnderlyingId))?.Title || undefined
     }else if(props.para.Type == WikiParaType.Table){
         n = (await api.table.freeTable.getMeta(props.para.UnderlyingId))?.Name || undefined

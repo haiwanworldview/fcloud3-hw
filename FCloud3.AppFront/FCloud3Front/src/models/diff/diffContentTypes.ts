@@ -31,6 +31,7 @@ export function diffContentTypeToStr(t:DiffContentType){
 
 export function diffContentTypeFromParaType(t:WikiParaType){
     switch(t){
+        case WikiParaType.Carousel:
         case WikiParaType.Text:
             return DiffContentType.TextSection;
         case WikiParaType.Table:

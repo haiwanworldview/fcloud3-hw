@@ -54,7 +54,8 @@ namespace FCloud3.Entities.Wiki
     {
         Text = 0,
         File = 1,
-        Table = 2
+        Table = 2,
+        Carousel = 3
     }
 
     public static class WikiParaTypes
@@ -68,6 +69,11 @@ namespace FCloud3.Entities.Wiki
                 WikiParaType.Table
             };
         }
+        // Carousel 复用文本段存储，靠内容前缀识别，以保留编辑锁、历史与导出。
+        public const string CarouselPrefix = "F3CAROUSEL:1:";
+        public static bool IsCarousel(string? content) =>
+            content?.StartsWith(CarouselPrefix, StringComparison.Ordinal) == true;
+
         public static string Readable(WikiParaType type)
         {
             if (type == WikiParaType.Text)
@@ -76,6 +82,7 @@ namespace FCloud3.Entities.Wiki
                 return "文件";
             else if (type == WikiParaType.Table)
                 return "表格";
+            if (type == WikiParaType.Carousel) return "轮播图";
             return "未知";
         }
     }

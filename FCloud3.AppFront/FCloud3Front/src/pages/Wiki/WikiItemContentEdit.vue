@@ -7,6 +7,7 @@ import Loading from '@/components/Loading.vue';
 import { AuTableEditor,  AuTableData } from '@aurouscia/au-table-editor';
 import { WikiParaType } from '@/models/wiki/wikiParaType';
 import WikiParaInfo from './WikiParaInfo.vue';
+import CarouselEdit from './CarouselEdit.vue';
 import FileParaListItem from './ParaListItem/FileParaListItem.vue';
 import ImageFocusView from '@/components/ImageFocusView.vue';
 import WikiFileParaEdit from './WikiFileParaEdit.vue';
@@ -138,6 +139,7 @@ async function insertPara(pOrder:number, position:"before"|"after", type:WikiPar
 }
 
 function defaultParaTitle(t:WikiParaType){
+    if(t === WikiParaType.Carousel) return "轮播图";
     if(t == WikiParaType.Text){
         return "<文本>"
     }else if(t == WikiParaType.Table){
@@ -189,7 +191,7 @@ async function saveAll():Promise<boolean> {
     }
     let successCount = 0;
     for(const p of changedParas){
-        if(p.Type == WikiParaType.Text){
+        if(p.Type == WikiParaType.Text || p.Type == WikiParaType.Carousel){
             const s = await api.textSection.textSection.editExe({
                 Id: p.UnderlyingId,
                 Title: null,
@@ -306,14 +308,15 @@ onUnmounted(()=>{
                     <span class="defaultFold">{{ p.NameOverride?.startsWith('^') ? '(默认折起)':''}}</span>
                 </h2>
                 <div class="ops">
-                    <button v-if="p.Type !== WikiParaType.File" class="lite" @click="editTitleContains(p)">{{ p.TitleContainCount || '' }}链</button>
+                    <button v-if="p.Type !== WikiParaType.File && p.Type !== WikiParaType.Carousel" class="lite" @click="editTitleContains(p)">{{ p.TitleContainCount || '' }}链</button>
                     <button v-if="p.Type === WikiParaType.File" class="lite" @click="startEditingFilePara(p)">编辑</button>
                     <button v-if="isXlsxFile(p)" class="lite" @click="convertXlsx(p.ParaId)">转表格</button>
                     <button class="lite" @click="startEditingInfo(p)">设置</button>
                     <button v-show="paraMode" class="lite rmPara" @click="removePara(idx)">移除</button>
                 </div>
             </div>
-            <div v-if="p.Type == WikiParaType.Text" class="text">
+            <CarouselEdit v-if="p.Type === WikiParaType.Carousel" :value="p.Content" @change="v=>{p.Content=v; paraChanged(p)}"/>
+            <div v-else-if="p.Type == WikiParaType.Text" class="text">
                 {{ p.Content }}
                 <div v-if="!p.Content || p.Content.endsWith('\n')" style="height: 20px;">.</div>
                 <textarea v-model="p.Content" @input="paraChanged(p)" spellcheck="false"></textarea>
@@ -334,18 +337,21 @@ onUnmounted(()=>{
                 <button class="minor" @click="insertPara(p.Order, 'before', WikiParaType.Text)">+文本</button>
                 <button class="minor" @click="insertPara(p.Order, 'before', WikiParaType.Table)">+表格</button>
                 <button class="minor" @click="insertPara(p.Order, 'before', WikiParaType.File)">+文件</button>
+                <button class="minor" @click="insertPara(p.Order, 'before', WikiParaType.Carousel)">+轮播图</button>
             </div>
             <div v-if="paraMode" class="paraInsert bottom">
                 <button v-if="idx<paras.length-1" class="minor" @click="moveUp(idx+1)">⇅交换</button>
                 <button class="minor" @click="insertPara(p.Order, 'after', WikiParaType.Text)">+文本</button>
                 <button class="minor" @click="insertPara(p.Order, 'after', WikiParaType.Table)">+表格</button>
                 <button class="minor" @click="insertPara(p.Order, 'after', WikiParaType.File)">+文件</button>
+                <button class="minor" @click="insertPara(p.Order, 'after', WikiParaType.Carousel)">+轮播图</button>
             </div>
         </div>
         <div v-if="paras.length == 0" class="paraInsert blank">
             <button class="minor" @click="insertPara(-1, 'after', WikiParaType.Text)">+文本</button>
             <button class="minor" @click="insertPara(-1, 'after', WikiParaType.Table)">+表格</button>
             <button class="minor" @click="insertPara(-1, 'after', WikiParaType.File)">+文件</button>
+            <button class="minor" @click="insertPara(-1, 'after', WikiParaType.Carousel)">+轮播图</button>
         </div>
     </div>
 </div>
@@ -507,7 +513,7 @@ onUnmounted(()=>{
     top: -20px;
 }
 
-.paraInsert.after {
+.paraInsert.bottom {
     bottom: -20px;
 }
 

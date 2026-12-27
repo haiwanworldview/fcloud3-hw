@@ -143,6 +143,10 @@ async function EnterEdit(paraId:number)
 {
     const target = paras.value.find(x=>x.ParaId == paraId);
     if(!target){return;}
+    if(target.Type === WikiParaType.Carousel && info.value){
+        jumpToWikiContentEdit(info.value.UrlPathName);
+        return;
+    }
     if(target.Type==0){
         if(target.UnderlyingId && target.UnderlyingId>0){
             jumpToTextSectionEdit(target.UnderlyingId);
@@ -422,6 +426,7 @@ onUnmounted(()=>{
                 class="dragY paraButton" :src="dragYIconSrc"/>
             <TextParaListItem v-if="p.Type==0" :w="p"></TextParaListItem>
             <FileParaListItem v-else-if="p.Type==1" :w="p"></FileParaListItem>
+            <div v-else-if="p.Type===WikiParaType.Carousel">轮播图 · {{ p.NameOverride || p.Title }}</div>
             <TableParaListItem v-else :w="p"></TableParaListItem>
             <div class="menu paraButton">
                 <button v-if="p.TitleContainCount" @click="editTitleContains(p)">
@@ -439,6 +444,7 @@ onUnmounted(()=>{
                     <button @click="InsertPara(WikiParaType.Text, idx - 1)">文本</button>
                     <button @click="InsertPara(WikiParaType.File, idx - 1)">文件</button>
                     <button @click="InsertPara(WikiParaType.Table, idx - 1)">表格</button>
+                    <button @click="InsertPara(WikiParaType.Carousel, idx - 1)">轮播图</button>
                 </Functions>
             </div>
         </div>

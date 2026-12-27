@@ -19,6 +19,7 @@ import TitleTree from '@/components/Wiki/TitleTree.vue';
 import Comment from '@/components/Messages/Comment.vue';
 import { CommentTargetType, cmtTitleId } from '@/models/messages/comment';
 import { updateScript } from '@/utils/wikiView/dynamicScriptUpdate';
+import WikiCarousel from '@/components/Wiki/WikiCarousel.vue';
 import { WikiParaType } from '@/models/wiki/wikiParaType';
 import { useTextSectionRoutesJump } from '../TextSection/routes/routesJump';
 import { useWikiRoutesJump } from '../Wiki/routes/routesJump';
@@ -253,7 +254,8 @@ function viewAreaScrollHandler(enforce?:boolean){
 }
 
 function enterEdit(type:WikiParaType, underlyingId:number){
-    if(type == WikiParaType.Text && underlyingId){
+    if(type === WikiParaType.Carousel) jumpToWikiContentEdit(props.wikiPathName);
+    else if(type == WikiParaType.Text && underlyingId){
         jumpToTextSectionEdit(underlyingId)
     }else if(type == WikiParaType.Table && underlyingId){
         jumpToFreeTableEdit(underlyingId)
@@ -778,7 +780,7 @@ onUnmounted(()=>{
         <div v-if="displayInfo.Sealed" class="sealed">该词条已被隐藏</div>
         <div class="paras" ref="parasArea">
             <div v-for="p, idx in data.Paras" class="para" :class="{allowCopy: allowCopyEachPara.at(idx), textPara: p.ParaType==WikiParaType.Text}" :data-para-index="idx + 1">
-                <div v-if="p.ParaType==WikiParaType.Text || p.ParaType==WikiParaType.Table">
+                <div v-if="p.ParaType==WikiParaType.Carousel || p.ParaType==WikiParaType.Text || p.ParaType==WikiParaType.Table">
                     <h1 :id="titleElementId(p.TitleId)" :class="[paraTitleHiddenClass(p.Title)]">
                         <span v-html="sanitizeWikiHtml(p.Title)" class="paraTitleText"></span>
                         <div class="paraTitleSep"></div>
@@ -792,7 +794,10 @@ onUnmounted(()=>{
                         <RouterLink v-if="p.HistoryViewable" class="editBtn" :to="jumpToDiffContentHistoryRoute(diffContentTypeFromParaType(p.ParaType),p.UnderlyingId)" target="_blank">历史</RouterLink>
                         <div v-if="p.Editable && displayInfo.CurrentUserAccess" class="editBtn" @click.stop="enterEdit(p.ParaType,p.UnderlyingId)">编辑</div>
                     </h1>
-                    <div class="indent textOrTableContent" v-html="sanitizeWikiHtml(p.Content)">
+                    <div v-if="p.ParaType===WikiParaType.Carousel" class="indent">
+                        <WikiCarousel :value="p.Content || ''"/>
+                    </div>
+                    <div v-else class="indent textOrTableContent" v-html="sanitizeWikiHtml(p.Content)">
                     </div>
                 </div>
                 <div v-if="p.ParaType==WikiParaType.File && p.Content">
