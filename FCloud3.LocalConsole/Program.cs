@@ -130,13 +130,13 @@ app.MapGet("/api/maintenance/overview", async (HttpContext ctx) =>
         ? Results.Ok(await maintenance.GetOverview())
         : Results.Json(new { ok = false }, statusCode: 401));
 
-// 初始化 / 维护动作：调用主站 Init/{code}/{action}（MasterAdminCode 在后端注入，前端不接触）
+// 初始化 / 维护动作：调用主站 Init/{code}/{action}（MasterAdminCode 在后端注入，前端可手动覆盖）
 app.MapPost("/api/maintenance/init", async (HttpContext ctx, InitReq? req) =>
 {
     if (!IsAuthenticated(ctx, sessions, out _))
         return Results.Json(new { ok = false }, statusCode: 401);
     var query = req?.Query ?? new Dictionary<string, string>();
-    var (status, body) = await maintenance.RunInit(req?.Action ?? "InitDb", query);
+    var (status, body) = await maintenance.RunInit(req?.Action ?? "InitDb", query, req?.MasterAdminCode);
     return Results.Content(body, "application/json", System.Text.Encoding.UTF8, status);
 });
 
@@ -168,4 +168,4 @@ app.Run("http://0.0.0.0:7755");
 
 record SendCodeReq(string? Email);
 record VerifyReq(string? Email, string? Code);
-record InitReq(string? Action, Dictionary<string, string>? Query);
+record InitReq(string? Action, Dictionary<string, string>? Query, string? MasterAdminCode);

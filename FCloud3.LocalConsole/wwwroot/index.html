@@ -1046,7 +1046,11 @@
         </div>
         <div class="card">
           <h2>初始化 / 维护动作</h2>
-          <p class="muted">下列动作经主站 Init 接口执行，MasterAdminCode 在控制台后端注入。大负担动作可能耗时较长，请确认后再执行。</p>
+          <p class="muted">下列动作经主站 Init 接口执行。大负担动作可能耗时较长，请确认后再执行。</p>
+          <div class="field">
+            <label>MasterAdminCode（留空使用后台配置值；提示「MasterAdminCode错误」时在此修正后重试）</label>
+            <input id="initMasterCode" type="password" placeholder="留空使用后台配置值" autocomplete="off" />
+          </div>
           ${groupsHtml}
           <div id="initResult"></div>
         </div>`;
@@ -1061,11 +1065,15 @@
         }
         const box = $("#initResult");
         box.innerHTML = `<p class="muted">执行中…</p>`;
-        const res = await api("/api/maintenance/init", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, query }) });
+        const masterAdminCode = $("#initMasterCode").value.trim();
+        const res = await api("/api/maintenance/init", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, query, masterAdminCode }) });
+        const msg = res.body.errmsg || res.body.message || "";
         if (res.status === 200 && res.body.success !== false)
           box.innerHTML = `<p class="msg ok">${esc(res.body.errmsg || res.body.message || "动作已完成")}</p>`;
+        else if (/MasterAdminCode/i.test(msg))
+          box.innerHTML = `<p class="msg err">${esc(msg)}：MasterAdminCode 不正确，请在上方重新输入后重试。</p>`;
         else
-          box.innerHTML = `<p class="msg err">${esc(res.body.errmsg || res.body.message || "执行失败，请查看主站后端日志")}</p>`;
+          box.innerHTML = `<p class="msg err">${esc(msg || "执行失败，请查看主站后端日志")}</p>`;
       });
     }
 

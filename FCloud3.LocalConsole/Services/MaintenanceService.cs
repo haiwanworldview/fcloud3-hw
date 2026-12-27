@@ -45,10 +45,12 @@ public class MaintenanceService
     /// <summary>调用主站 Init 接口（MasterAdminCode 走路由），返回主站响应。</summary>
     /// <param name="action">InitController 上的动作名，如 InitDb、EnforceParseAll、GroupDelete。</param>
     /// <param name="query">附加查询串（如 GroupDelete 的 name）。</param>
-    public async Task<(int status, string body)> RunInit(string action, IReadOnlyDictionary<string, string>? query = null)
+    /// <param name="masterAdminCode">手动输入的 MasterAdminCode；为空时使用后台配置值。</param>
+    public async Task<(int status, string body)> RunInit(string action, IReadOnlyDictionary<string, string>? query = null, string? masterAdminCode = null)
     {
         var baseAddr = _opts.MainSiteApiBase.TrimEnd('/');
-        var code = Uri.EscapeDataString(_opts.MasterAdminCode);
+        var effectiveCode = !string.IsNullOrWhiteSpace(masterAdminCode) ? masterAdminCode.Trim() : _opts.MasterAdminCode;
+        var code = Uri.EscapeDataString(effectiveCode);
         var safeAction = Uri.EscapeDataString(action ?? "InitDb");
         // InitController 路由为 Init/{code}/[action]，不走全局 /api 前缀。
         var url = $"{baseAddr}/Init/{code}/{safeAction}";

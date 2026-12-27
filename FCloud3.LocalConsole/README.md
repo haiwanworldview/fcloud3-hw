@@ -33,7 +33,7 @@
 - **日志**：入侵记录（7755 端口）与整合日志（最近）。
 - **维护**：部署与运行环境、主站后端可达性、数据库文件信息、Docker socket 状态；并可经主站 Init 接口执行下列维护动作。
 
-### Init / 维护动作（后端注入 MasterAdminCode）
+### Init / 维护动作（MasterAdminCode 可手动重输重试）
 
 | 分组 | 动作 |
 | --- | --- |
@@ -43,7 +43,7 @@
 | 重建索引（大负担） | `WikiTitleContainAutoFill`、`EnforceParseAll` |
 | 单用户组删除 | `GroupDelete?name=<用户组名>` |
 
-> InitController 路由为 `Init/{code}/[action]`，不走全局 `/api` 前缀；MasterAdminCode 在控制台后端注入，前端不接触。
+> InitController 路由为 `Init/{code}/[action]`，不走全局 `/api` 前缀。默认使用配置的 `Console:MasterAdminCode`；维护面板提供 MasterAdminCode 输入框，留空走配置值。若主站返回「MasterAdminCode错误」，可在输入框手动重输正确 code 后重试该动作。该 code 仅用于当次请求路由，不写入整合/入侵日志。
 
 ## 代理机制
 
