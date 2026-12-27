@@ -42,14 +42,25 @@ public class MaintenanceService
         };
     }
 
-    /// <summary>调用主站初始化接口（MasterAdminCode 走路由），返回主站响应。</summary>
-    public async Task<(int status, string body)> RunInitDb()
+    /// <summary>调用主站 Init 接口（MasterAdminCode 走路由），返回主站响应。</summary>
+    /// <param name="action">InitController 上的动作名，如 InitDb、EnforceParseAll、GroupDelete。</param>
+    /// <param name="query">附加查询串（如 GroupDelete 的 name）。</param>
+    public async Task<(int status, string body)> RunInit(string action, IReadOnlyDictionary<string, string>? query = null)
     {
         var baseAddr = _opts.MainSiteApiBase.TrimEnd('/');
         var code = Uri.EscapeDataString(_opts.MasterAdminCode);
-        var url = $"{baseAddr}/api/Init/{code}/InitDb";
+        var safeAction = Uri.EscapeDataString(action ?? "InitDb");
+        // InitController 路由为 Init/{code}/[action]，不走全局 /api 前缀。
+        var url = $"{baseAddr}/Init/{code}/{safeAction}";
+        if (query is { Count: > 0 })
+        {
+            var q = new List<string>();
+            foreach (var kv in query) q.Add($"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value)}");
+            url += "?" + string.Join("&", q);
+        }
         var client = _httpFactory.CreateClient();
-        client.Timeout = TimeSpan.FromSeconds(30);
+        // 解析全量词条、标题回填等动作可能耗时较长，给足超时。
+        client.Timeout = TimeSpan.FromSeconds(120);
         try
         {
             var resp = await client.GetAsync(url);

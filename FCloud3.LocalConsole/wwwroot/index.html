@@ -22,20 +22,24 @@
       margin: 0; background: var(--bg); color: var(--text);
       font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px; }
     h1 { font-size: 22px; margin: 0; }
     h2 { font-size: 16px; margin: 0 0 12px; }
+    h3 { font-size: 14px; margin: 0 0 10px; color: var(--text); }
     .card {
       background: var(--card); border: 1px solid var(--line); border-radius: 12px;
       padding: 20px; margin-bottom: 16px;
     }
     .gate { max-width: 380px; margin: 8vh auto 0; }
     label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
-    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"],
+    input[type="date"], select, textarea {
       width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
       font-size: 15px; outline: none; background: #fff; color: var(--text);
+      font-family: inherit;
     }
-    input:focus, select:focus { border-color: var(--primary); }
+    textarea { min-height: 80px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
     .btn {
       display: inline-block; border: 0; border-radius: 8px; padding: 10px 16px;
       font-size: 15px; cursor: pointer; background: var(--primary); color: #fff;
@@ -49,7 +53,7 @@
     .msg.err { color: var(--danger); }
     .msg.ok { color: var(--ok); }
     .msg.warn { color: var(--warn); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
     .kv { font-size: 14px; line-height: 1.9; }
     .kv b { color: var(--muted); font-weight: 500; }
     .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; }
@@ -70,13 +74,16 @@
     }
     .tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
     .field { margin-bottom: 12px; }
-    .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .bar-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin: 12px 0; }
     .bar { flex: 1; background: var(--primary-soft); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
     .bar > i { position: absolute; bottom: 0; left: 0; right: 0; background: var(--primary); border-radius: 4px 4px 0 0; }
     .mini { font-size: 13px; color: var(--muted); }
     details { margin-bottom: 12px; }
     summary { cursor: pointer; font-size: 15px; }
+    .chk { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 4px 0; }
+    .chk input { width: auto; }
+    .subitem { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
   </style>
 </head>
 <body>
@@ -106,21 +113,25 @@
       const r = await fetch(url, opts);
       return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
     }
-    // 经控制台代理访问主站后端
-    async function proxyGet(seg, query) {
-      const q = query ? new URLSearchParams(query).toString() : "";
-      const r = await fetch("/api/proxy/" + seg + (q ? "?" + q : ""));
+
+    // 经控制台代理访问主站后端。verifyPwd 统一放 query（主站 PasswordConfirmed 从 query/form 读取）。
+    async function proxyCall(seg, method, { query, form, raw, verifyPwd } = {}) {
+      const q = new URLSearchParams();
+      Object.entries(query || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== "") q.set(k, v); });
+      if (verifyPwd) q.set("verifyPwd", verifyPwd);
+      const qs = q.toString();
+      const url = "/api/proxy/" + seg + (qs ? "?" + qs : "");
+      let body = null, headers = {};
+      if (form) { body = new URLSearchParams(form).toString(); headers["Content-Type"] = "application/x-www-form-urlencoded"; }
+      else if (raw !== undefined) { body = JSON.stringify(raw); headers["Content-Type"] = "application/json"; }
+      const r = await fetch(url, { method, headers, body });
       return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
     }
-    async function proxyPostForm(seg, form) {
-      const body = new URLSearchParams(form).toString();
-      const r = await fetch("/api/proxy/" + seg, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body
-      });
-      return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
-    }
+    const proxyGet = (seg, query) => proxyCall(seg, "GET", { query });
+    const proxyPostForm = (seg, form, verifyPwd) => proxyCall(seg, "POST", { form, verifyPwd });
+    const proxyPostRaw = (seg, raw, verifyPwd) => proxyCall(seg, "POST", { raw, verifyPwd });
+    const proxyPostQuery = (seg, query, verifyPwd) => proxyCall(seg, "POST", { query, verifyPwd });
+
     function fmtBytes(n) {
       n = Number(n) || 0;
       if (n < 1024) return n + " B";
@@ -197,6 +208,7 @@
         ["status", "站点状态"],
         ["query", "数据查询"],
         ["ops", "后台操作"],
+        ["config", "站点配置"],
         ["logs", "日志"],
         ["maintenance", "维护"]
       ];
@@ -223,8 +235,19 @@
 
     function renderPanel() {
       const panel = $("#panel");
-      const map = { overview: renderOverview, status: renderStatus, query: renderQuery, ops: renderOps, logs: renderLogs, maintenance: renderMaintenance };
+      const map = { overview: renderOverview, status: renderStatus, query: renderQuery, ops: renderOps, config: renderConfig, logs: renderLogs, maintenance: renderMaintenance };
       (map[activeTab] || renderOverview)(panel);
+    }
+
+    // 通用结果提示写入
+    function report(elId, res, okText = "操作已提交") {
+      const box = $("#" + elId);
+      if (!box) return;
+      if (res.success === false || res.status === 401) {
+        box.innerHTML = `<p class="msg err">${esc(res.body.errmsg || "操作失败，可能未填密码或权限不足")}</p>`;
+      } else {
+        box.innerHTML = `<p class="msg ok">${esc(res.body.errmsg || okText)}</p>`;
+      }
     }
 
     // ---------- 概览 ----------
@@ -325,6 +348,18 @@
     }
 
     // ---------- 数据查询 ----------
+    const BG_OPTIONS = [
+      ["SiteAnnouncement/Saved", "全屏通知（已保存）"],
+      ["InviteCode/List", "邀请码列表"],
+      ["Security/ListLoginRestrictions", "限制登录列表"],
+      ["AdminQuery/HumanVerificationSetting", "人机验证设置"],
+      ["AdminQuery/HumanVerificationFailures", "人机验证失败记录"],
+      ["AdminQuery/EmailSettings", "邮件设置"],
+      ["ChatModeration/Reports", "聊天举报审核"],
+      ["AdminQuery/DailyLog", "每日操作日志"],
+      ["Issue/List", "反馈问题列表"],
+      ["DailyNews/Get", "每日新闻"]
+    ];
     async function renderQuery(panel) {
       panel.innerHTML = `
         <div class="card">
@@ -356,22 +391,30 @@
           </div>
         </div>
         <div class="card">
+          <h2>聊天记录查看</h2>
+          <div class="row">
+            <select id="chatKind" style="max-width:160px;">
+              <option value="private">私聊</option>
+              <option value="group">群聊</option>
+            </select>
+            <input id="chatUser1" type="text" placeholder="私聊：用户 1" style="flex:1;" />
+            <input id="chatUser2" type="text" placeholder="私聊：用户 2" style="flex:1;" />
+            <input id="chatGroup" type="text" placeholder="群聊：用户组名" style="flex:1;" />
+            <input id="chatDate" type="date" style="max-width:180px;" />
+            <button class="btn" id="chatBtn">查看记录</button>
+          </div>
+        </div>
+        <div class="card">
           <h2>后台只读数据</h2>
           <div class="row">
-            <select id="bgSelect" style="max-width:240px;">
-              <option value="InviteCode/List">邀请码列表</option>
-              <option value="Security/ListLoginRestrictions">限制登录列表</option>
-              <option value="AdminQuery/HumanVerificationSetting">人机验证设置</option>
-              <option value="AdminQuery/EmailSettings">邮件设置</option>
-              <option value="ChatModeration/Reports">举报审核</option>
-              <option value="AdminQuery/DailyLog">每日操作日志</option>
-              <option value="Issue/List">反馈列表</option>
-              <option value="DailyNews/Get">每日新闻</option>
+            <select id="bgSelect" style="max-width:260px;">
+              ${BG_OPTIONS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
             </select>
             <button class="btn" id="bgBtn">加载</button>
           </div>
         </div>
         <div id="queryResult"></div>`;
+
       $("#qBtn").onclick = async () => {
         const type = $("#qType").value, id = $("#qId").value.trim();
         if (!id) return;
@@ -388,6 +431,16 @@
         const keyword = $("#qName").value.trim();
         if (!keyword) return;
         const { body: res } = await proxyGet("AdminQuery/SearchByName", { keyword });
+        showQueryResult(res);
+      };
+      $("#chatBtn").onclick = async () => {
+        const date = $("#chatDate").value;
+        let res;
+        if ($("#chatKind").value === "private") {
+          res = (await proxyGet("AdminQuery/PrivateChatLog", { user1: $("#chatUser1").value.trim(), user2: $("#chatUser2").value.trim(), date, skip: 0 })).body;
+        } else {
+          res = (await proxyGet("AdminQuery/GroupChatLog", { group: $("#chatGroup").value.trim(), date, skip: 0 })).body;
+        }
         showQueryResult(res);
       };
       $("#bgBtn").onclick = async () => {
@@ -419,13 +472,13 @@
     function renderOps(panel) {
       panel.innerHTML = `
         <div class="card">
-          <p class="muted">高危操作需填写站长密码（verifyPwd），随请求透传主站鉴权校验。未填或密码错误将被主站拒绝。</p>
+          <p class="muted">高危操作需填写站长密码（verifyPwd），随请求透传主站鉴权校验；未填或密码错误将被主站拒绝。主站自身的身份等级限制仍然生效。</p>
           <div class="field"><label>站长密码（高危操作确认）</label><input id="opsPwd" type="password" placeholder="用于确认下列高危操作" /></div>
         </div>
         <div class="ops-grid">
           <div class="card">
             <h2>账号登录态</h2>
-            <div class="field"><label>目标用户 ID 或用户名</label><input id="opTarget" type="text" placeholder="留空表示本人" /></div>
+            <div class="field"><label>目标用户 ID 或用户名（留空表示本人/全体）</label><input id="opTarget" type="text" placeholder="用户 ID 或用户名" /></div>
             <div class="row">
               <button class="btn" data-op="forceLogout">强制下线</button>
               <button class="btn ghost" data-op="restrict">限制登录</button>
@@ -434,7 +487,7 @@
             </div>
           </div>
           <div class="card">
-            <h2>用户等级 / 密码 / 改名</h2>
+            <h2>用户管理</h2>
             <div class="field"><label>用户 ID</label><input id="opUserId" type="number" /></div>
             <div class="row">
               <select id="opType" style="max-width:160px;">
@@ -449,12 +502,73 @@
             <button class="btn ghost" data-op="renameUser">修改用户名</button>
           </div>
           <div class="card">
-            <h2>词条 / 素材 / 文件隐藏</h2>
-            <div class="field"><label>对象 ID</label><input id="opObjId" type="number" /></div>
+            <h2>词条管理</h2>
+            <div class="field"><label>词条 ID</label><input id="opWikiId" type="number" /></div>
             <div class="row">
               <button class="btn ghost" data-op="sealWiki">封存/隐藏词条</button>
+              <button class="btn ghost" data-op="unsealWiki">解除封存</button>
+            </div>
+            <div class="field" style="margin-top:12px;"><label>词条新名称</label><input id="opWikiTitle" type="text" /></div>
+            <button class="btn ghost" data-op="renameWiki">修改词条名称</button>
+            <div class="field" style="margin-top:12px;"><label>词条链接（URL Path）</label><input id="opWikiUrl" type="text" /></div>
+            <button class="btn ghost" data-op="setWikiUrlPath">修改词条链接</button>
+            <div class="field" style="margin-top:12px;"><label>提醒内容</label><textarea id="opWikiRemind" rows="2" placeholder="向词条负责人发送提醒"></textarea></div>
+            <button class="btn ghost" data-op="remindWiki">发送词条提醒</button>
+          </div>
+          <div class="card">
+            <h2>素材管理</h2>
+            <div class="field"><label>素材 ID</label><input id="opMatId" type="number" /></div>
+            <div class="row">
               <button class="btn ghost" data-op="hideMaterial">隐藏素材</button>
+              <button class="btn ghost" data-op="unhideMaterial">取消隐藏</button>
+              <button class="btn danger" data-op="deleteMaterial">删除素材</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>文件管理</h2>
+            <div class="field"><label>文件 ID</label><input id="opFileId" type="number" /></div>
+            <div class="row">
               <button class="btn ghost" data-op="hideFile">隐藏文件</button>
+              <button class="btn ghost" data-op="unhideFile">取消隐藏</button>
+              <button class="btn danger" data-op="deleteFile">删除文件</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>聊天举报审核</h2>
+            <div class="field"><label>举报 ID</label><input id="repId" type="number" /></div>
+            <div class="row">
+              <button class="btn ghost" data-op="reportValid">判定有效</button>
+              <button class="btn ghost" data-op="reportInvalid">判定无效</button>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--line);margin:14px 0;" />
+            <div class="field"><label>被禁言对象（用户 ID / 用户名）</label><input id="muteTarget" type="text" /></div>
+            <div class="row">
+              <input id="muteMinutes" type="number" placeholder="分钟" style="max-width:120px;" />
+              <input id="muteReason" type="text" placeholder="原因（可选）" style="flex:1;" />
+            </div>
+            <div class="row" style="margin-top:10px;">
+              <button class="btn ghost" data-op="directMute">直接禁言</button>
+              <button class="btn ghost" data-op="unmute">解除禁言</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>反馈问题处理</h2>
+            <div class="field"><label>问题记录 ID（RecordId）</label><input id="issueId" type="number" /></div>
+            <div class="row">
+              <button class="btn ghost" data-op="handleReport">处理该举报</button>
+              <button class="btn ghost" data-op="violationAccept">消除违规</button>
+              <button class="btn ghost" data-op="violationReject">退回重新更改</button>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--line);margin:14px 0;" />
+            <div class="field"><label>联动词条 ID（WikiId）</label><input id="issueWikiId" type="number" /></div>
+            <div class="row">
+              <button class="btn ghost" data-op="sealWikiItem">封存词条</button>
+              <button class="btn ghost" data-op="unsealWikiItem">解封词条</button>
+            </div>
+            <div class="field" style="margin-top:12px;"><label>评论 ID</label><input id="issueCommentId" type="number" /></div>
+            <div class="row">
+              <button class="btn ghost" data-op="hideComment">隐藏评论</button>
+              <button class="btn ghost" data-op="unhideComment">解除隐藏评论</button>
             </div>
           </div>
         </div>
@@ -463,28 +577,358 @@
       panel.querySelectorAll("[data-op]").forEach(btn => btn.onclick = () => runOp(btn.dataset.op));
     }
     async function runOp(op) {
-      const verifyPwd = $("#opsPwd").value;
+      const pwd = $("#opsPwd").value;
+      const out = $("#opResult");
+      const done = (r, okText) => { report("opResult", r, okText); };
       const target = $("#opTarget").value.trim();
       const userId = $("#opUserId").value.trim();
-      const objId = $("#opObjId").value.trim();
-      const out = $("#opResult");
-      const done = (res) => {
-        if (res.success === false) { out.innerHTML = `<div class="card"><p class="msg err">${esc(res.errmsg || "操作失败")}</p></div>`; }
-        else { out.innerHTML = `<div class="card"><p class="msg ok">操作已提交</p></div>`; }
-      };
+      const wikiId = $("#opWikiId").value.trim();
+      const matId = $("#opMatId").value.trim();
+      const fileId = $("#opFileId").value.trim();
       switch (op) {
-        case "forceLogout": { const r = await proxyPostForm("Security/ForceLogout", { target, verifyPwd }); return done(r.body); }
-        case "restrict": { const r = await proxyPostForm("Security/RestrictLogin", { target, verifyPwd }); return done(r.body); }
-        case "unrestrict": { const r = await proxyPostForm("Security/UnrestrictLogin", { target, verifyPwd }); return done(r.body); }
-        case "logoutAll": { const r = await proxyPostForm("Security/LogoutAll", { verifyPwd }); return done(r.body); }
-        case "setType": { const r = await proxyPostForm("AdminQuery/SetUserType", { id: userId, type: $("#opType").value, verifyPwd }); return done(r.body); }
-        case "resetPwd": { const r = await proxyPostForm("AdminQuery/ResetUserPwd", { id: userId, pwd: $("#opNewPwd").value, verifyPwd }); return done(r.body); }
-        case "renameUser": { const r = await proxyPostForm("AdminQuery/RenameUser", { id: userId, name: $("#opNewName").value, verifyPwd }); return done(r.body); }
-        case "sealWiki": { const r = await proxyPostForm("AdminQuery/SetWikiSealed", { id: objId, sealedFlag: "true", verifyPwd }); return done(r.body); }
-        case "hideMaterial": { const r = await proxyPostForm("AdminQuery/SetMaterialHidden", { id: objId, hidden: "true", verifyPwd }); return done(r.body); }
-        case "hideFile": { const r = await proxyPostForm("AdminQuery/SetFileHidden", { id: objId, hidden: "true", verifyPwd }); return done(r.body); }
+        case "forceLogout": done(await proxyPostForm("Security/ForceLogout", { target }, pwd)); break;
+        case "restrict": done(await proxyPostForm("Security/RestrictLogin", { target }, pwd)); break;
+        case "unrestrict": done(await proxyPostForm("Security/UnrestrictLogin", { target }, pwd)); break;
+        case "logoutAll": done(await proxyPostForm("Security/LogoutAll", {}, pwd)); break;
+        case "setType": done(await proxyPostForm("AdminQuery/SetUserType", { id: userId, type: $("#opType").value }, pwd)); break;
+        case "resetPwd": done(await proxyPostForm("AdminQuery/ResetUserPwd", { id: userId, pwd: $("#opNewPwd").value }, pwd)); break;
+        case "renameUser": done(await proxyPostForm("AdminQuery/RenameUser", { id: userId, name: $("#opNewName").value }, pwd)); break;
+        case "sealWiki": done(await proxyPostForm("AdminQuery/SetWikiSealed", { id: wikiId, sealedFlag: "true" }, pwd)); break;
+        case "unsealWiki": done(await proxyPostForm("AdminQuery/SetWikiSealed", { id: wikiId, sealedFlag: "false" }, pwd)); break;
+        case "renameWiki": done(await proxyPostForm("AdminQuery/RenameWiki", { id: wikiId, title: $("#opWikiTitle").value }, pwd)); break;
+        case "setWikiUrlPath": done(await proxyPostForm("AdminQuery/SetWikiUrlPath", { id: wikiId, urlPathName: $("#opWikiUrl").value }, pwd)); break;
+        case "remindWiki": done(await proxyPostRaw("AdminQuery/RemindWiki", { WikiId: Number(wikiId), Content: $("#opWikiRemind").value }, pwd)); break;
+        case "hideMaterial": done(await proxyPostForm("AdminQuery/SetMaterialHidden", { id: matId, hidden: "true" }, pwd)); break;
+        case "unhideMaterial": done(await proxyPostForm("AdminQuery/SetMaterialHidden", { id: matId, hidden: "false" }, pwd)); break;
+        case "deleteMaterial": done(await proxyPostForm("AdminQuery/DeleteMaterial", { id: matId }, pwd)); break;
+        case "hideFile": done(await proxyPostForm("AdminQuery/SetFileHidden", { id: fileId, hidden: "true" }, pwd)); break;
+        case "unhideFile": done(await proxyPostForm("AdminQuery/SetFileHidden", { id: fileId, hidden: "false" }, pwd)); break;
+        case "deleteFile": done(await proxyPostForm("AdminQuery/DeleteFile", { id: fileId }, pwd)); break;
+        case "reportValid": done(await proxyPostQuery("ChatModeration/Handle", { reportId: $("#repId").value, valid: "true" }, pwd)); break;
+        case "reportInvalid": done(await proxyPostQuery("ChatModeration/Handle", { reportId: $("#repId").value, valid: "false" }, pwd)); break;
+        case "directMute": done(await proxyPostQuery("ChatModeration/DirectMute", { target: $("#muteTarget").value.trim(), minutes: $("#muteMinutes").value, reason: $("#muteReason").value.trim() }, pwd)); break;
+        case "unmute": done(await proxyPostQuery("ChatModeration/Unmute", { target: $("#muteTarget").value.trim() }, pwd)); break;
+        case "handleReport": done(await proxyPostRaw("Issue/HandleReport", { ReportId: Number($("#issueId").value) }, pwd)); break;
+        case "violationAccept": done(await proxyPostRaw("Issue/HandleViolation", { RecordId: Number($("#issueId").value), Accept: true }, pwd)); break;
+        case "violationReject": done(await proxyPostRaw("Issue/HandleViolation", { RecordId: Number($("#issueId").value), Accept: false }, pwd)); break;
+        case "sealWikiItem": done(await proxyPostForm("WikiItem/SetSealed", { id: $("#issueWikiId").value, sealed: "true" }, pwd)); break;
+        case "unsealWikiItem": done(await proxyPostForm("WikiItem/SetSealed", { id: $("#issueWikiId").value, sealed: "false" }, pwd)); break;
+        case "hideComment": done(await proxyPostRaw("Comment/SetHidden", { Id: Number($("#issueCommentId").value), Hidden: true }, pwd)); break;
+        case "unhideComment": done(await proxyPostRaw("Comment/SetHidden", { Id: Number($("#issueCommentId").value), Hidden: false }, pwd)); break;
       }
     }
+
+    // ---------- 站点配置 ----------
+    async function renderConfig(panel) {
+      panel.innerHTML = `
+        <div class="card">
+          <p class="muted">站点公告、邀请码、邮件服务、人机验证与每日新闻。写操作需站长密码；密码在本面板统一填写。</p>
+          <div class="field"><label>站长密码（高危操作确认）</label><input id="cfgPwd" type="password" /></div>
+        </div>
+
+        <div class="card" id="annCard">
+          <h2>全屏通知</h2>
+          <div class="row">
+            <input id="annStart" type="date" style="max-width:180px;" />
+            <input id="annEnd" type="date" style="max-width:180px;" />
+          </div>
+          <label>通知内容</label>
+          <textarea id="annContent" rows="2"></textarea>
+          <label>链接（可选）</label>
+          <input id="annLink" type="text" />
+          <div class="row" style="margin-top:10px;">
+            <button class="btn" id="annLoad">读取当前</button>
+            <button class="btn ghost" id="annSave">保存通知</button>
+            <button class="btn danger" id="annClear">清除通知</button>
+          </div>
+          <div id="annResult"></div>
+        </div>
+
+        <div class="card" id="invCard">
+          <h2>邀请码</h2>
+          <div class="row">
+            <input id="invCode" type="text" placeholder="邀请码（留空自动生成）" style="flex:1;" />
+            <input id="invExpire" type="date" style="max-width:180px;" />
+            <button class="btn ghost" id="invCreate">新增</button>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <input id="invId" type="number" placeholder="ID" style="max-width:120px;" />
+            <input id="invCode2" type="text" placeholder="新邀请码" style="flex:1;" />
+            <input id="invExpire2" type="date" style="max-width:180px;" />
+            <button class="btn ghost" id="invUpdate">更新</button>
+            <button class="btn danger" id="invDelete">删除</button>
+          </div>
+          <div id="invList" style="margin-top:14px;"></div>
+          <div id="invResult"></div>
+        </div>
+
+        <div class="card" id="mailCard">
+          <h2>邮件服务</h2>
+          <div class="grid">
+            <div class="chk"><input type="checkbox" id="mailEnabled" /> <label style="margin:0;">启用邮件服务</label></div>
+            <div class="field"><label>SMTP 主机</label><input id="mailHost" type="text" /></div>
+            <div class="field"><label>SMTP 端口</label><input id="mailPort" type="number" /></div>
+            <div class="chk"><input type="checkbox" id="mailSsl" /> <label style="margin:0;">启用 SSL</label></div>
+            <div class="field"><label>发信账号</label><input id="mailUser" type="text" /></div>
+            <div class="field"><label>授权码（留空保持原值）</label><input id="mailPwd" type="password" /></div>
+            <div class="field"><label>发件地址</label><input id="mailFrom" type="text" /></div>
+            <div class="field"><label>发件人显示名</label><input id="mailName" type="text" /></div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button class="btn" id="mailLoad">读取当前</button>
+            <button class="btn ghost" id="mailSave">保存邮件配置</button>
+          </div>
+          <div id="mailResult"></div>
+        </div>
+
+        <div class="card" id="hvCard">
+          <h2>人机验证</h2>
+          <div id="hvBody"><p class="muted">读取中…</p></div>
+          <div id="hvResult"></div>
+        </div>
+
+        <div class="card" id="newsCard">
+          <h2>每日新闻 / 大事件</h2>
+          <div class="field"><label>主标题</label><input id="newsTitle" type="text" /></div>
+          <div class="field"><label>主链接</label><input id="newsLink" type="text" /></div>
+          <div class="field"><label>主图文件 ID（FileItemId，可选）</label><input id="newsImg" type="number" /></div>
+          <h3>小新闻列表</h3>
+          <div id="newsList"></div>
+          <div class="row">
+            <button class="btn ghost" id="newsAdd">添加一条小新闻</button>
+            <button class="btn" id="newsSave">保存新闻</button>
+            <button class="btn ghost" id="newsLoad">读取当前</button>
+          </div>
+          <div id="newsResult"></div>
+        </div>`;
+
+    bindAnnouncement();
+    bindInviteCode();
+    bindMail();
+    bindHumanVerification();
+    bindNews();
+  }
+
+  // --- 全屏通知 ---
+  async function bindAnnouncement() {
+    const load = async () => {
+      const { body: res } = await proxyGet("SiteAnnouncement/Saved");
+      const d = res.data;
+      if (d) {
+        $("#annStart").value = d.startDate || "";
+        $("#annEnd").value = d.endDate || "";
+        $("#annContent").value = d.content || "";
+        $("#annLink").value = d.link || "";
+      }
+    };
+    $("#annLoad").onclick = load;
+    $("#annSave").onclick = async () => {
+      const r = await proxyPostForm("SiteAnnouncement/Set", {
+        startDate: $("#annStart").value, endDate: $("#annEnd").value,
+        content: $("#annContent").value, link: $("#annLink").value
+      }, $("#cfgPwd").value);
+      report("annResult", r, "通知已保存");
+    };
+    $("#annClear").onclick = async () => {
+      const r = await proxyPostForm("SiteAnnouncement/Clear", {}, $("#cfgPwd").value);
+      report("annResult", r, "已清除通知");
+      if (r.success !== false) load();
+    };
+    load();
+  }
+
+  // --- 邀请码 ---
+  async function bindInviteCode() {
+    const load = async () => {
+      const { body: res } = await proxyGet("InviteCode/List");
+      const list = res.data || [];
+      $("#invList").innerHTML = `<table><thead><tr><th>ID</th><th>邀请码</th><th>有效期</th><th>创建时间</th><th>状态</th></tr></thead><tbody>` +
+        list.map(x => `<tr><td>${x.id}</td><td>${esc(x.code)}</td><td>${x.expireDate || "永久"}</td><td>${esc(x.created)}</td><td>${x.active ? "有效" : "停用"}</td></tr>`).join("") +
+        `</tbody></table>`;
+    };
+    $("#invCreate").onclick = async () => {
+      const r = await proxyPostForm("InviteCode/Create", { code: $("#invCode").value.trim(), expireDate: $("#invExpire").value }, $("#cfgPwd").value);
+      report("invResult", r, "邀请码已添加");
+      if (r.success !== false) { load(); }
+    };
+    $("#invUpdate").onclick = async () => {
+      const r = await proxyPostForm("InviteCode/Update", { id: $("#invId").value, code: $("#invCode2").value.trim(), expireDate: $("#invExpire2").value }, $("#cfgPwd").value);
+      report("invResult", r, "邀请码已更改");
+      if (r.success !== false) load();
+    };
+    $("#invDelete").onclick = async () => {
+      const r = await proxyPostForm("InviteCode/Delete", { id: $("#invId").value }, $("#cfgPwd").value);
+      report("invResult", r, "邀请码已删除");
+      if (r.success !== false) load();
+    };
+    load();
+  }
+
+  // --- 邮件服务 ---
+  async function bindMail() {
+    const load = async () => {
+      const { body: res } = await proxyGet("AdminQuery/EmailSettings");
+      const d = res.data || {};
+      $("#mailEnabled").checked = !!d.enabled;
+      $("#mailHost").value = d.smtpHost || "";
+      $("#mailPort").value = d.smtpPort || "";
+      $("#mailSsl").checked = !!d.enableSsl;
+      $("#mailUser").value = d.userName || "";
+      $("#mailFrom").value = d.fromAddress || "";
+      $("#mailName").value = d.fromDisplayName || "";
+    };
+    $("#mailLoad").onclick = load;
+    $("#mailSave").onclick = async () => {
+      const r = await proxyPostForm("AdminQuery/SaveEmailSettings", {
+        enabled: $("#mailEnabled").checked ? "true" : "false",
+        smtpHost: $("#mailHost").value.trim(),
+        smtpPort: $("#mailPort").value,
+        enableSsl: $("#mailSsl").checked ? "true" : "false",
+        userName: $("#mailUser").value.trim(),
+        password: $("#mailPwd").value,
+        fromAddress: $("#mailFrom").value.trim(),
+        fromDisplayName: $("#mailName").value.trim()
+      }, $("#cfgPwd").value);
+      report("mailResult", r, "邮件配置已保存");
+      if (r.success !== false) load();
+    };
+    load();
+  }
+
+  // --- 人机验证 ---
+  let hvCurrent = null;
+  async function bindHumanVerification() {
+    const load = async () => {
+      const { body: res } = await proxyGet("AdminQuery/HumanVerificationSetting");
+      hvCurrent = res.data || null;
+      renderHv();
+    };
+    function renderHv() {
+      const body = $("#hvBody");
+      if (!hvCurrent) { body.innerHTML = `<p class="muted">暂无数据</p>`; return; }
+      const presets = hvCurrent.presets || [];
+      const ident = hvCurrent.identities || {}, types = hvCurrent.types || {}, ops = hvCurrent.operations || {};
+      const flag = (label, v) => `<span class="pill ${v ? "ok" : "muted"}">${esc(label)} ${v ? "✓" : "—"}</span> `;
+      body.innerHTML = `
+        <div class="kv" style="margin-bottom:10px;">
+          <div><b>总开关：</b>${hvCurrent.enabled ? `<span class="pill ok">已启用</span>` : `<span class="pill muted">已禁用</span>`}</div>
+          <div><b>更新：</b>${esc(hvCurrent.updated || "—")} · ${esc(hvCurrent.updatedByName || "—")}</div>
+        </div>
+        <div class="kv" style="margin-bottom:10px;">
+          <div class="mini">身份范围：</div>
+          ${flag("超管", ident.superAdmin)}${flag("管理", ident.admin)}${flag("会员", ident.member)}${flag("游客", ident.guest)}${flag("匿名", ident.anonymous)}
+          <div class="mini" style="margin-top:6px;">验证类型：</div>
+          ${flag("滑块", types.slider)}${flag("图标", types.icons)}${flag("字符", types.char)}
+          <div class="mini" style="margin-top:6px;">操作范围：</div>
+          ${flag("登录", ops.login)}${flag("注册", ops.register)}${flag("重置密码", ops.resetPassword)}${flag("发送验证码", ops.sendCode)}${flag("高危操作", ops.highRisk)}${flag("查看词条", ops.viewWiki)}${flag("编辑词条", ops.editWiki)}${flag("申请加群", ops.applyJoinGroup)}${flag("申请晋升", ops.applyPromote)}
+        </div>
+        <div class="row">
+          <button class="btn ghost" id="hvEnable">启用</button>
+          <button class="btn ghost" id="hvDisable">禁用</button>
+          <button class="btn ghost" id="hvDefault">套用默认预设</button>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <select id="hvPreset" style="max-width:240px;">
+            <option value="">选择已保存预设…</option>
+            ${presets.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}
+          </select>
+          <button class="btn ghost" id="hvUsePreset">套用预设</button>
+          <input id="hvPresetName" type="text" placeholder="新预设名称" style="max-width:180px;" />
+          <button class="btn ghost" id="hvSavePreset">当前勾选存为预设</button>
+        </div>
+        <details style="margin-top:14px;">
+          <summary>高级：原始 JSON 保存设置 / 单独配置</summary>
+          <label>完整设置 JSON（HumanVerificationSetting）</label>
+          <textarea id="hvSettingJson" rows="6">${esc(JSON.stringify(hvCurrent, null, 2))}</textarea>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn ghost" id="hvSaveSetting">保存完整设置</button>
+          </div>
+          <label style="margin-top:12px;">单独配置 JSON（HumanVerificationOverride）</label>
+          <textarea id="hvOverrideJson" rows="4" placeholder='{"targetKind":"level","targetId":1,"types":{"slider":true,"icons":false,"char":false},"intervalMinutes":60}'></textarea>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn ghost" id="hvSaveOverride">保存单独配置</button>
+          </div>
+        </details>`;
+      $("#hvEnable").onclick = async () => report("hvResult", await proxyPostQuery("AdminQuery/SetHumanVerificationEnabled", { enabled: "true" }, $("#cfgPwd").value), "人机验证已启用");
+      $("#hvDisable").onclick = async () => report("hvResult", await proxyPostQuery("AdminQuery/SetHumanVerificationEnabled", { enabled: "false" }, $("#cfgPwd").value), "人机验证已禁用");
+      $("#hvDefault").onclick = async () => { report("hvResult", await proxyPostQuery("AdminQuery/UseHumanVerificationDefault", {}, $("#cfgPwd").value), "已使用默认预设"); load(); };
+      $("#hvUsePreset").onclick = async () => {
+        const name = $("#hvPreset").value;
+        if (!name) return;
+        report("hvResult", await proxyPostQuery("AdminQuery/UseHumanVerificationPreset", { name }, $("#cfgPwd").value), "已套用预设");
+        load();
+      };
+      $("#hvSavePreset").onclick = async () => {
+        const name = $("#hvPresetName").value.trim();
+        if (!name || !hvCurrent) return;
+        const payload = { Name: name, Identities: hvCurrent.identities, Types: hvCurrent.types, Operations: hvCurrent.operations };
+        report("hvResult", await proxyPostRaw("AdminQuery/SaveHumanVerificationPreset", payload, $("#cfgPwd").value), "预设已保存");
+        load();
+      };
+      $("#hvSaveSetting").onclick = async () => {
+        let obj; try { obj = JSON.parse($("#hvSettingJson").value); } catch (e) { report("hvResult", { success: false, errmsg: "JSON 格式错误" }); return; }
+        report("hvResult", await proxyPostRaw("AdminQuery/SaveHumanVerificationSetting", obj, $("#cfgPwd").value), "人机验证设置已保存");
+        load();
+      };
+      $("#hvSaveOverride").onclick = async () => {
+        let obj; try { obj = JSON.parse($("#hvOverrideJson").value); } catch (e) { report("hvResult", { success: false, errmsg: "JSON 格式错误" }); return; }
+        report("hvResult", await proxyPostRaw("AdminQuery/SaveHumanVerificationOverride", obj, $("#cfgPwd").value), "单独配置已保存");
+        load();
+      };
+    }
+    load();
+  }
+
+  // --- 每日新闻 ---
+  let newsSmall = [];
+  async function bindNews() {
+    const renderList = () => {
+      $("#newsList").innerHTML = newsSmall.map((s, i) => `
+        <div class="subitem">
+          <div class="row">
+            <input type="text" placeholder="标题" value="${esc(s.title || "")}" data-i="${i}" data-k="title" style="flex:1;" oninput="newsSmall[${i}].title=this.value" />
+            <input type="text" placeholder="链接" value="${esc(s.link || "")}" data-i="${i}" data-k="link" style="flex:1;" oninput="newsSmall[${i}].link=this.value" />
+            <button class="btn danger sm" onclick="newsSmall.splice(${i},1);bindNewsReload()">删除</button>
+          </div>
+        </div>`).join("") || `<p class="mini">暂无小新闻</p>`;
+    };
+    const load = async () => {
+      const { body: res } = await proxyGet("DailyNews/Get");
+      const d = res.data;
+      if (d) {
+        $("#newsTitle").value = d.mainTitle || "";
+        $("#newsLink").value = d.mainLink || "";
+        $("#newsImg").value = d.mainImageFileItemId ?? "";
+        newsSmall = (d.smallNews || []).map(x => ({ title: x.title || "", link: x.link || "" }));
+      } else { newsSmall = []; }
+      renderList();
+    };
+    $("#newsAdd").onclick = () => { newsSmall.push({ title: "", link: "" }); renderList(); };
+    $("#newsLoad").onclick = load;
+    $("#newsSave").onclick = async () => {
+      const payload = {
+        MainTitle: $("#newsTitle").value.trim() || null,
+        MainLink: $("#newsLink").value.trim() || null,
+        MainImageFileItemId: $("#newsImg").value ? Number($("#newsImg").value) : null,
+        SmallNews: newsSmall.map(s => ({ Title: s.title || null, Link: s.link || null }))
+      };
+      report("newsResult", await proxyPostRaw("DailyNews/Save", payload, $("#cfgPwd").value), "新闻已保存");
+      load();
+    };
+    load();
+  }
+  // 供小新闻删除后重渲染
+  function bindNewsReload() {
+    const el = $("#newsList");
+    if (el) el.innerHTML = newsSmall.map((s, i) => `
+      <div class="subitem">
+        <div class="row">
+          <input type="text" placeholder="标题" value="${esc(s.title || "")}" style="flex:1;" oninput="newsSmall[${i}].title=this.value" />
+          <input type="text" placeholder="链接" value="${esc(s.link || "")}" style="flex:1;" oninput="newsSmall[${i}].link=this.value" />
+          <button class="btn danger sm" onclick="newsSmall.splice(${i},1);bindNewsReload()">删除</button>
+        </div>
+      </div>`).join("") || `<p class="mini">暂无小新闻</p>`;
+  }
 
     // ---------- 日志 ----------
     async function renderLogs(panel) {
@@ -512,10 +956,55 @@
     }
 
     // ---------- 维护 ----------
+    const INIT_GROUPS = [
+      {
+        title: "数据库初始化", danger: false, actions: [
+          ["InitDb", "Migrate 数据库（结构升级）", false]
+        ]
+      },
+      {
+        title: "种子数据（仅在空库时写入）", danger: false, actions: [
+          ["InitWikis", "初始化示例词条", false],
+          ["InitUser", "初始化站长账号", false],
+          ["InitFileDirs", "初始化示例文件夹", false]
+        ]
+      },
+      {
+        title: "数据修复", danger: false, actions: [
+          ["FileDirSystemFix", "修复文件夹信息", false],
+          ["FileDirSystemLoopFix", "修复文件夹循环结构", false],
+          ["NameLengthFix", "截断超长名称", false],
+          ["RmDupGroupRelations", "去除重复用户组关系", false],
+          ["GroupGC", "清理空用户组", false],
+          ["SetUpdateToLastActive", "更新词条最后活跃时间", false]
+        ]
+      },
+      {
+        title: "重建索引（可能耗时较长）", danger: true, actions: [
+          ["WikiTitleContainAutoFill", "回填词条标题包含关系", true],
+          ["EnforceParseAll", "重新解析全部词条重建引用", true]
+        ]
+      },
+      {
+        title: "单用户组删除", danger: true, actions: []
+      }
+    ];
     async function renderMaintenance(panel) {
       panel.innerHTML = `<p class="muted">加载中…</p>`;
       const { body: m } = await api("/api/maintenance/overview");
       const db = m.db || {}, docker = m.docker || {}, build = m.build || {}, backend = m.backend || {};
+      const groupsHtml = INIT_GROUPS.map(g => `
+        <div class="card">
+          <h2>${g.title}${g.danger ? ' <span class="pill bad">谨慎</span>' : ""}</h2>
+          <div class="row" style="gap:10px;">
+            ${g.actions.map(([act, label, danger]) => `<button class="btn ${danger ? "danger" : "ghost"} sm" data-init="${act}">${esc(label)}</button>`).join("")}
+            ${g.title === "单用户组删除" ? `
+              <div class="row" style="flex:1;">
+                <input id="groupDelName" type="text" placeholder="用户组名称" style="max-width:200px;" />
+                <button class="btn danger sm" data-init="GroupDelete">删除该用户组</button>
+              </div>` : ""}
+          </div>
+        </div>`).join("");
       panel.innerHTML = `
         <div class="grid">
           <div class="card">
@@ -556,19 +1045,28 @@
           </div>
         </div>
         <div class="card">
-          <h2>初始化数据库</h2>
-          <p class="muted">调用主站 Init 接口执行数据库 Migrate（含临时数据、经济库）。属于大批量敏感操作，主站以 MasterAdminCode 鉴权。</p>
-          <button class="btn danger" id="initBtn">执行 InitDb</button>
+          <h2>初始化 / 维护动作</h2>
+          <p class="muted">下列动作经主站 Init 接口执行，MasterAdminCode 在控制台后端注入。大负担动作可能耗时较长，请确认后再执行。</p>
+          ${groupsHtml}
           <div id="initResult"></div>
         </div>`;
-      $("#initBtn").onclick = async () => {
-        const res = await api("/api/maintenance/init-db", { method: "POST" });
+
+      panel.querySelectorAll("[data-init]").forEach(btn => btn.onclick = async () => {
+        const action = btn.dataset.init;
+        const query = {};
+        if (action === "GroupDelete") {
+          const name = $("#groupDelName").value.trim();
+          if (!name) { $("#initResult").innerHTML = `<p class="msg err">请填写用户组名称</p>`; return; }
+          query.name = name;
+        }
         const box = $("#initResult");
+        box.innerHTML = `<p class="muted">执行中…</p>`;
+        const res = await api("/api/maintenance/init", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, query }) });
         if (res.status === 200 && res.body.success !== false)
-          box.innerHTML = `<p class="msg ok">${esc(res.body.errmsg || "数据库初始化完成")}</p>`;
+          box.innerHTML = `<p class="msg ok">${esc(res.body.errmsg || res.body.message || "动作已完成")}</p>`;
         else
-          box.innerHTML = `<p class="msg err">${esc(res.body.errmsg || "初始化失败，请查看主站后端日志")}</p>`;
-      };
+          box.innerHTML = `<p class="msg err">${esc(res.body.errmsg || res.body.message || "执行失败，请查看主站后端日志")}</p>`;
+      });
     }
 
     boot();
