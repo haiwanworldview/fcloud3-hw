@@ -21,10 +21,10 @@ function jumpToStatus(){
     router.push('/AdminPanel/Status');
 }
 function jumpToLocalConsole(){
-    const url = window.location.origin + '/console/';
+    const url = `${location.protocol}//${location.hostname}:7755/`;
     const opened = window.open(url, '_blank', 'noopener');
     if (!opened) {
-        pop.value?.show('控制台未能在新标签页打开：可能是浏览器拦截了弹窗，或控制台尚未启动。请允许本站弹窗、确认控制台进程已运行后，再手动访问 ' + url, 'warning');
+        pop.value?.show('控制台未能在新标签页打开：可能是浏览器拦截了弹窗，或控制台尚未启动。请允许本站弹窗、确认服务器 7755 端口已开放且控制台进程已运行后，再手动访问 ' + url, 'warning');
     }
 }
 const { jumpToLogin } = useIdentityRoutesJump();

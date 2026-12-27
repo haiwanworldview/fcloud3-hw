@@ -93,8 +93,8 @@
     const $ = (sel) => document.querySelector(sel);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-    // 控制台挂载在子路径下（如 /console/），API 相对当前页面基址拼接，避免请求打到主站根路径。
-    const BASE = location.pathname.replace(/\/+$/, "") || "/";
+    // 控制台挂载在子路径下（如 /console/），API 相对当前页面基址拼接；根路径时 BASE 为空串。
+    const BASE = location.pathname.replace(/\/+$/, "");
 
     let activeTab = "overview";
 

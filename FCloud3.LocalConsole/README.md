@@ -62,23 +62,24 @@
 dotnet run --project FCloud3.LocalConsole
 ```
 
-- **本地根路径调试**：直接访问 `http://localhost:7755`（此时 `Console:PathBase` 可置空，控制台同时兼容根路径与配置子路径）。
-- **生产同源挂载**：控制台经主站反向代理挂到同源子路径 `/console/`，访问 `https://<主站域名>/console/`。主站后台「管理员操作」页头部的「本地控制台」入口按当前站点地址拼接 `/console/`，新标签页打开；若浏览器拦截弹窗或控制台进程未启动，按钮会给出可见提示。
+- **本地根路径调试**：直接访问 `http://localhost:7755`（`Console:PathBase` 留空，控制台在根路径运行）。
+- **生产域名:端口直连**：控制台进程监听 `0.0.0.0:7755`，浏览器访问 `http://hwr.whjmctshb.com:7755/`。主站后台「管理员操作」页头部的「本地控制台」入口按当前站点协议与主机名拼接 `:7755/`，新标签页打开；若浏览器拦截弹窗或控制台进程未启动，按钮会给出可见提示。
 
-## 反向代理挂载（生产）
+## 生产访问（域名:端口直连）
 
-生产上主站与控制台是两个进程，由主站前置反代把 `/console/` 转发到本机 `127.0.0.1:7755`，**转发时保留 `/console/` 前缀**（控制台后端以 `PathBase=/console` 识别）。示例配置见：
+控制台与主站是两个独立进程，生产通过**主站同域名的 7755 端口**直连控制台，不经主站前置反代：
 
-- nginx：`deploy/console-nginx.conf.example`
-- Caddy：`deploy/console-caddyfile.example`
+- 控制台在服务器上监听 `http://0.0.0.0:7755`；需在云服务器安全组 / 防火墙放行 **7755** 端口。
+- 浏览器访问 `http://hwr.whjmctshb.com:7755/`（控制台独立进程不挂 TLS，随主站协议走 http）。
+- 会话 Cookie 作用于根路径，跨端口访问时按独立站点隔离，不与主站 Cookie 串扰。
 
-> 注意：`localhost:7755` 在浏览器里永远指向访问者本机，前端无法改成服务器地址；因此生产环境必须由主站前置反代暴露 `/console/` 子路径，而不是让浏览器直连服务器的 7755 端口。控制台会话 Cookie 的 `Path` 与挂载子路径一致，仅在 `/console/` 下携带。
+> 备选：如需收编到主站 80 端口、不对外暴露 7755，可由前置反代把 `/console/` 保留前缀转发到 `127.0.0.1:7755`，并把 `Console:PathBase` 置为 `/console`；示例见 `deploy/` 目录。
 
 ## 配置（`appsettings.json`）
 
 | 配置项 | 说明 |
 | --- | --- |
-| `Console:PathBase` | 挂载子路径基址（生产反代 `/console/` 时为 `/console`；本地根路径调试可置空） |
+| `Console:PathBase` | 挂载子路径基址；域名:端口直连留空走根路径，经主站反代子路径时填如 `/console` |
 | `Console:AllowedEmail` | 唯一允许登录的白名单邮箱 |
 | `Console:MainSiteUrl` | 被管理主站前台地址 |
 | `Console:MainSiteApiBase` | 被管理主站后端 API 地址（本地 `http://localhost:8099`） |
