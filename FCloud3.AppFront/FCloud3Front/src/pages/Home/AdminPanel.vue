@@ -1340,14 +1340,14 @@ onUnmounted(()=>{
                             <input v-model="userNewName" placeholder="新用户名"/>
                             <button :disabled="adminActing" @click="changeUserName">保存用户名</button>
                         </div>
-                        <div class="adminOpsRow" v-if="userRes.Type < UserType.StationMaster">
+                        <div class="adminOpsRow" v-if="userRes.Type < UserType.SuperAdmin">
                             <span class="adminOpsLabel">更改密码</span>
                             <input type="password" v-model="userNewPwd" placeholder="新密码：字母开头，6~18位"/>
                             <button :disabled="adminActing" @click="changeUserPwd">重置密码</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改密码</span>
-                            <span class="adminOpsStatus">站长的密码只能由站长本人更改</span>
+                            <span class="adminOpsStatus">超管和站长的密码不能由他人重置</span>
                         </div>
                         <div class="adminOpsRow" v-if="canEditUserType">
                             <span class="adminOpsLabel">更改等级</span>
@@ -1499,14 +1499,14 @@ onUnmounted(()=>{
                             <input v-model="userNewName" placeholder="新用户名"/>
                             <button :disabled="adminActing" @click="changeUserName">保存用户名</button>
                         </div>
-                        <div class="adminOpsRow" v-if="userRes.Type < UserType.StationMaster">
+                        <div class="adminOpsRow" v-if="userRes.Type < UserType.SuperAdmin">
                             <span class="adminOpsLabel">更改密码</span>
                             <input type="password" v-model="userNewPwd" placeholder="新密码：字母开头，6~18位"/>
                             <button :disabled="adminActing" @click="changeUserPwd">重置密码</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改密码</span>
-                            <span class="adminOpsStatus">站长的密码只能由站长本人更改</span>
+                            <span class="adminOpsStatus">超管和站长的密码不能由他人重置</span>
                         </div>
                         <div class="adminOpsRow" v-if="canEditUserType">
                             <span class="adminOpsLabel">更改等级</span>
@@ -1668,14 +1668,14 @@ onUnmounted(()=>{
                             <input v-model="userNewName" placeholder="新用户名"/>
                             <button :disabled="adminActing" @click="changeUserName">保存用户名</button>
                         </div>
-                        <div class="adminOpsRow" v-if="userRes.Type < UserType.StationMaster">
+                        <div class="adminOpsRow" v-if="userRes.Type < UserType.SuperAdmin">
                             <span class="adminOpsLabel">更改密码</span>
                             <input type="password" v-model="userNewPwd" placeholder="新密码：字母开头，6~18位"/>
                             <button :disabled="adminActing" @click="changeUserPwd">重置密码</button>
                         </div>
                         <div class="adminOpsRow" v-else>
                             <span class="adminOpsLabel">更改密码</span>
-                            <span class="adminOpsStatus">站长的密码只能由站长本人更改</span>
+                            <span class="adminOpsStatus">超管和站长的密码不能由他人重置</span>
                         </div>
                         <div class="adminOpsRow" v-if="canEditUserType">
                             <span class="adminOpsLabel">更改等级</span>

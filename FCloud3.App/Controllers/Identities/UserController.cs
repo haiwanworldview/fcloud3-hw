@@ -199,7 +199,7 @@ namespace FCloud3.App.Controllers.Identities
         }
 
         [Authorize]
-        [UserTypeRestricted(UserType.SuperAdmin)]
+        [UserTypeRestricted(UserType.Admin)]
         public IActionResult ResetPwd(int id, string pwd)
         {
             if (!_userService.ResetPwd(id, pwd, out string? errmsg))

@@ -14,9 +14,10 @@ const props = defineProps<{
 
 const {iden} = storeToRefs(useIdentityInfoStore())
 const selectedType = ref<UserType>(props.user.TypeEnum);
-const isSuperAdmin = computed(()=> (iden.value.Type ?? 0) >= UserType.SuperAdmin)
 const isStationMaster = computed(()=> (iden.value.Type ?? 0) >= UserType.StationMaster)
+const isAdmin = computed(()=> (iden.value.Type ?? 0) >= UserType.Admin)
 const targetIsStationMaster = computed(()=> props.user.TypeEnum >= UserType.StationMaster)
+const targetIsLockedReset = computed(()=> props.user.TypeEnum >= UserType.SuperAdmin)
 const isSelf = computed(()=> props.user.Id === iden.value.Id)
 const canChangeType = computed(()=> iden.value.Type >= UserType.Admin && !props.user.Deleted
     && !(isStationMaster.value && isSelf.value)
@@ -81,11 +82,11 @@ const emits = defineEmits<{
         </div>
         <div v-else-if="isStationMaster && isSelf && !user.Deleted" class="deactivatedTip">站长不能更改自己的等级</div>
         <div v-else-if="targetIsStationMaster && !user.Deleted" class="deactivatedTip">站长等级固定为 admin，不能调整</div>
-        <div v-if="isSuperAdmin && !user.Deleted && !targetIsStationMaster">
+        <div v-if="isAdmin && !user.Deleted && !targetIsLockedReset">
             <input v-model="resetPwdTo" placeholder="新密码" type="password" autocomplete="new-password"/><br/>
             <button @click="resetPwd">确认重置密码</button>
         </div>
-        <div v-else-if="isSuperAdmin && targetIsStationMaster" class="deactivatedTip">站长的密码只能由站长本人更改</div>
+        <div v-else-if="isAdmin && targetIsLockedReset" class="deactivatedTip">超管和站长的密码不能由他人重置</div>
         <div v-if="!isSelf && !user.Deleted">
             <RouterLink :to="{ path: '/chat', query: { userto: user.Id } }">
                 <button class="chatBtn">点击私聊</button>

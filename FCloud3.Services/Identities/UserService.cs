@@ -54,6 +54,7 @@ namespace FCloud3.Services.Identities
         private static partial Regex PwdRegex();
         private const string PasswordRuleText = "密码以字母开头，长度在6~18之间，只能包含字母、数字和下划线";
         private const string StationMasterPasswordLockedText = "站长的密码只能由站长本人更改";
+        private const string HighLevelUserPasswordLockedText = "超管和站长的密码只能由本人更改";
 
         public UserComModel? GetById(int id, bool includeEmail = false)
         {
@@ -647,9 +648,9 @@ namespace FCloud3.Services.Identities
                 return false;
             }
             var u = _repo.GetByIdEnsure(id);
-            if (u.Type >= UserType.StationMaster && u.Id != _operatingUserIdProvider.Get())
+            if (u.Type >= UserType.SuperAdmin && u.Id != _operatingUserIdProvider.Get())
             {
-                errmsg = StationMasterPasswordLockedText;
+                errmsg = HighLevelUserPasswordLockedText;
                 return false;
             }
             var encrypted = _userPwdEncryption.Run(pwd);
@@ -695,6 +696,12 @@ namespace FCloud3.Services.Identities
             if (u is null)
             {
                 errmsg = "找不到指定用户";
+                return false;
+            }
+            // 管理员不能重置超管、站长的密码
+            if (u.Type >= UserType.SuperAdmin)
+            {
+                errmsg = "不能重置超管或站长的密码";
                 return false;
             }
             return ResetPwd(id, pwd, out errmsg);
