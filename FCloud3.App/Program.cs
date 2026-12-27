@@ -35,6 +35,8 @@ try
     builder.Services.AddAppServices(c);
     builder.Services.AddHostedService<FCloud3.App.Services.WikiViolationAutoHideService>();
     builder.Services.AddHostedService<FCloud3.App.Services.EmailNotifyReminderService>();
+    //周期校正默认用户组名单，兜底保证成员与等级/注销状态一致
+    builder.Services.AddHostedService<FCloud3.App.Services.DefaultUserGroupSyncService>();
     //在线状态记录（进程内），私聊页用它判断对方是否在线
     builder.Services.AddSingleton<FCloud3.App.Services.OnlinePresenceTracker>();
     //正在输入状态记录（进程内），私聊页用它显示“对方正在输入”

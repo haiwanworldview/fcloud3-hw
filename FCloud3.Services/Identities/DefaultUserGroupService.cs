@@ -59,7 +59,7 @@ namespace FCloud3.Services.Identities
         }
 
         /// <summary>
-        /// 校正单个用户与默认组的关系，等级达标则自动加入，否则自动退出
+        /// 校正单个用户与默认组的关系：未注销且等级达标则自动加入，否则自动退出
         /// </summary>
         public void SyncUser(int userId)
         {
@@ -70,11 +70,12 @@ namespace FCloud3.Services.Identities
                 EnsureAndSyncAll();
                 return;
             }
-            var user = userRepo.GetById(userId);
+            //含已注销记录：注销后仍需把其旧关系移出默认组
+            var user = userRepo.GetByIdIncludingDeleted(userId);
             if (user is null)
                 return;
             var relation = userToGroupRepo.GetRelation(UserGroup.DefaultGroupId, userId);
-            bool shouldBeMember = user.Type >= UserType.Member;
+            bool shouldBeMember = !user.Deleted && user.Type >= UserType.Member;
             if (shouldBeMember && relation is null)
                 userToGroupRepo.AddUserToGroup(
                     userId, UserGroup.DefaultGroupId, false, out _);

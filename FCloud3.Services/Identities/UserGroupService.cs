@@ -66,8 +66,8 @@ namespace FCloud3.Services.Identities
         }
         public UserGroupListResult? GetList(string? searchGroupName, out string? errmsg)
         {
-            //默认组成员由等级决定，先按当前用户的实际等级校正，避免升级/降级后显示不一致
-            _defaultGroup.SyncUser(_userId);
+            //默认组成员由等级决定，先全量校正一次；其他组按当前用户实际等级校正，避免升级/降级后显示不一致
+            _defaultGroup.SyncAll();
             var list = (from g in _userGroupRepo.Existing
                     from r in _userToGroupRepo.Existing
                     where g.Name != null && g.Name.Contains(searchGroupName??"")
@@ -139,7 +139,11 @@ namespace FCloud3.Services.Identities
         }
         public UserGroupDetailResult? GetDetail(int id, out string? errmsg)
         {
-            _defaultGroup.SyncUser(_userId);
+            //默认组成员由等级/注销状态自动维护，打开详情前全量校正一次，保证展示名单实时一致；其他组只校正当前用户
+            if (_userGroupRepo.IsDefaultGroup(id))
+                _defaultGroup.SyncAll();
+            else
+                _defaultGroup.SyncUser(_userId);
             var group = _userGroupRepo.GetById(id);
             if (group is null) 
             {

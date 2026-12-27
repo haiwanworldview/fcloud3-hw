@@ -190,6 +190,8 @@ namespace FCloud3.Services.Identities
             u.PwdEncrypted = null;
             if (!_repo.TryUpdate(u, out errmsg))
                 return false;
+            //账户注销后即时移出默认用户组（等级达标判定不再成立）
+            _defaultUserGroupService.SyncUser(uid);
             _opRecordRepo.Record(OpRecordOpType.EditImportant, OpRecordTargetType.User, uid, 0,
                 $"账户 {u.Name}({u.Id}) 已注销，隐藏其词条 {ownedWikis.Count} 个");
             _notificationService.HighRiskAction(NotificationService.HighRiskActionKind.Deactivate);
