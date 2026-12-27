@@ -18,6 +18,12 @@ builder.Services.AddHttpClient();
 var app = builder.Build();
 
 var opts = builder.Configuration.GetSection("Console").Get<ConsoleOptions>() ?? new ConsoleOptions();
+var pathBase = (opts.PathBase ?? "").TrimEnd('/');
+// 经主站反向代理子路径（如 /console/）暴露时，把基址剥到 PathBase，静态文件与端点均按此前缀处理。
+if (!string.IsNullOrEmpty(pathBase))
+    app.UsePathBase(pathBase);
+var cookiePath = string.IsNullOrEmpty(pathBase) ? "/" : pathBase;
+
 var gate = app.Services.GetRequiredService<CodeGate>();
 var sessions = app.Services.GetRequiredService<SessionService>();
 var mail = app.Services.GetRequiredService<MailGateway>();
@@ -91,7 +97,7 @@ app.MapPost("/api/verify", (HttpContext ctx, VerifyReq? req) =>
     {
         HttpOnly = true,
         SameSite = SameSiteMode.Lax,
-        Path = "/"
+        Path = cookiePath
     });
     return Results.Json(new { ok = true, email });
 });
@@ -102,7 +108,7 @@ app.MapPost("/api/logout", (HttpContext ctx) =>
     sessions.Revoke(ReadToken(ctx));
     ctx.Response.Cookies.Delete(SessionService.CookieName, new CookieOptions
     {
-        Path = "/",
+        Path = cookiePath,
         SameSite = SameSiteMode.Lax
     });
     return Results.Json(new { ok = true });

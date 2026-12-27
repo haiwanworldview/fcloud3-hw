@@ -1,0 +1,45 @@
+# ============================================================
+# 主站反向代理示例（nginx）——把本地管理控制台挂到主站同源子路径 /console/
+# 被管理主站：http://hwr.whjmctshb.com/
+# 控制台进程：本机 127.0.0.1:7755（独立 dotnet 进程）
+#
+# 关键：转发时**保留 /console/ 前缀**（proxy_pass 末尾不要写路径、不要 strip），
+# 控制台后端以 PathBase=/console 识别该前缀；主站其余 location 按现有生产配置保留。
+# ============================================================
+
+# 主站后端（示例：按生产实际后端地址/容器端口填写，仅作占位）
+upstream fcloud_main {
+    server 127.0.0.1:8080;
+}
+
+server {
+    listen 80;
+    server_name hwr.whjmctshb.com;
+
+    # ---- 主站原有站点与 API 反代（保持现有规则，示例占位） ----
+    location / {
+        proxy_pass http://fcloud_main;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # ---- 本地管理控制台：同源子路径 /console/ ----
+    # 不写尾部路径，nginx 会把原始 URI（含 /console/）完整转发给 7755。
+    location /console/ {
+        proxy_pass http://127.0.0.1:7755;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+    }
+}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}

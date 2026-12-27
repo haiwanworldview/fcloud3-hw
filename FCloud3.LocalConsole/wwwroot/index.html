@@ -93,6 +93,9 @@
     const $ = (sel) => document.querySelector(sel);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+    // 控制台挂载在子路径下（如 /console/），API 相对当前页面基址拼接，避免请求打到主站根路径。
+    const BASE = location.pathname.replace(/\/+$/, "") || "/";
+
     let activeTab = "overview";
 
     // 后端 JSON 多为 PascalCase，统一归一化为 camelCase 后再供前端读取。
@@ -110,7 +113,7 @@
     }
 
     async function api(url, opts) {
-      const r = await fetch(url, opts);
+      const r = await fetch(BASE + url, opts);
       return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
     }
 
@@ -120,7 +123,7 @@
       Object.entries(query || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== "") q.set(k, v); });
       if (verifyPwd) q.set("verifyPwd", verifyPwd);
       const qs = q.toString();
-      const url = "/api/proxy/" + seg + (qs ? "?" + qs : "");
+      const url = BASE + "/api/proxy/" + seg + (qs ? "?" + qs : "");
       let body = null, headers = {};
       if (form) { body = new URLSearchParams(form).toString(); headers["Content-Type"] = "application/x-www-form-urlencoded"; }
       else if (raw !== undefined) { body = JSON.stringify(raw); headers["Content-Type"] = "application/json"; }

@@ -6,6 +6,8 @@ public class ConsoleOptions
     public string AllowedEmail { get; set; } = "";
     public string MainSiteUrl { get; set; } = "";
     public string DataDir { get; set; } = "Data";
+    /// <summary>控制台挂载的子路径基址（如 /console）；经主站反向代理子路径暴露时使用，留空表示根路径。</summary>
+    public string PathBase { get; set; } = "/console";
     public int SessionHours { get; set; } = 12;
     public int CodeExpireMinutes { get; set; } = 10;
     public int ResendSeconds { get; set; } = 60;
