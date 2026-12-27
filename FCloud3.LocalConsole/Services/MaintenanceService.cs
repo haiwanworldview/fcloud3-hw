@@ -37,6 +37,7 @@ public class MaintenanceService
             db,
             docker,
             build,
+            masterAdminCode = _opts.MasterAdminCode,
             dotnetVersion = Environment.Version.ToString(),
             machineName = Environment.MachineName,
         };

@@ -43,7 +43,7 @@
 | 重建索引（大负担） | `WikiTitleContainAutoFill`、`EnforceParseAll` |
 | 单用户组删除 | `GroupDelete?name=<用户组名>` |
 
-> InitController 路由为 `Init/{code}/[action]`，不走全局 `/api` 前缀。默认使用配置的 `Console:MasterAdminCode`；维护面板提供 MasterAdminCode 输入框，留空走配置值。若主站返回「MasterAdminCode错误」，可在输入框手动重输正确 code 后重试该动作。该 code 仅用于当次请求路由，不写入整合/入侵日志。
+> InitController 路由为 `Init/{code}/[action]`，不走全局 `/api` 前缀。进入维护面板时会把后台配置的 `Console:MasterAdminCode` 自动填充到输入框；若主站返回「MasterAdminCode错误」，说明自动填充的 code 不对，可在框内手动改为正确 code 后重试该动作（清空则仍回退到后台配置值）。该 code 仅用于当次请求路由，不写入整合/入侵日志。
 
 ## 代理机制
 

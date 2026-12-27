@@ -1048,12 +1048,14 @@
           <h2>初始化 / 维护动作</h2>
           <p class="muted">下列动作经主站 Init 接口执行。大负担动作可能耗时较长，请确认后再执行。</p>
           <div class="field">
-            <label>MasterAdminCode（留空使用后台配置值；提示「MasterAdminCode错误」时在此修正后重试）</label>
-            <input id="initMasterCode" type="password" placeholder="留空使用后台配置值" autocomplete="off" />
+            <label>MasterAdminCode（已自动填充后台配置值；若提示「MasterAdminCode错误」，在框内手动改为正确 code 后重试）</label>
+            <input id="initMasterCode" type="password" placeholder="自动填充后台 code" autocomplete="off" />
           </div>
           ${groupsHtml}
           <div id="initResult"></div>
         </div>`;
+
+      if (m.masterAdminCode) $("#initMasterCode").value = m.masterAdminCode;
 
       panel.querySelectorAll("[data-init]").forEach(btn => btn.onclick = async () => {
         const action = btn.dataset.init;
@@ -1071,7 +1073,7 @@
         if (res.status === 200 && res.body.success !== false)
           box.innerHTML = `<p class="msg ok">${esc(res.body.errmsg || res.body.message || "动作已完成")}</p>`;
         else if (/MasterAdminCode/i.test(msg))
-          box.innerHTML = `<p class="msg err">${esc(msg)}：MasterAdminCode 不正确，请在上方重新输入后重试。</p>`;
+          box.innerHTML = `<p class="msg err">${esc(msg)}：自动填充的 MasterAdminCode 不正确，请在上方框内手动改为正确 code 后重试。</p>`;
         else
           box.innerHTML = `<p class="msg err">${esc(msg || "执行失败，请查看主站后端日志")}</p>`;
       });
