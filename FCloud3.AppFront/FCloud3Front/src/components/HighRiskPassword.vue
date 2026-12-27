@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { injectApi } from '@/provides';
@@ -15,6 +15,7 @@ const actionLabel = ref('');
 const mode = ref<VerifyMode>('password');
 const pwd = ref('');
 const email = ref('');
+const emailInput = ref('');
 const emailCode = ref('');
 const sendingCode = ref(false);
 const cooldown = ref(0);
@@ -40,6 +41,7 @@ function requestPassword(action: string): Promise<string | null> {
         actionLabel.value = action;
         mode.value = 'password';
         pwd.value = '';
+        emailInput.value = '';
         emailCode.value = '';
         errText.value = '';
         noticeText.value = '';
@@ -57,6 +59,25 @@ function requestPassword(action: string): Promise<string | null> {
 async function loadEmail() {
     const u = await api.identites.user.edit();
     email.value = (u?.Email ?? '').trim();
+}
+
+const emailBound = computed(() => !!email.value);
+const maskedEmail = computed(() => maskEmail(email.value));
+const emailMatches = computed(() =>
+    !!email.value && emailInput.value.trim().toLowerCase() === email.value.toLowerCase()
+);
+const showEmailMismatch = computed(() =>
+    emailBound.value && emailInput.value.trim() !== '' && !emailMatches.value
+);
+
+function maskEmail(e: string): string {
+    if (!e) return '';
+    const at = e.lastIndexOf('@');
+    if (at <= 0) return '********';
+    const local = e.slice(0, at);
+    const domain = e.slice(at + 1);
+    if (local.length <= 2) return '*'.repeat(Math.max(1, local.length)) + '@' + domain;
+    return local.slice(0, 2) + '*'.repeat(local.length - 2) + '@' + domain;
 }
 
 function switchMode(next: VerifyMode) {
@@ -79,8 +100,12 @@ function startCooldown() {
 
 async function sendCode() {
     if (sendingCode.value || cooldown.value > 0) return;
-    if (!email.value) {
+    if (!emailBound.value) {
         errText.value = '当前账号未绑定邮箱，请使用密码验证';
+        return;
+    }
+    if (!emailMatches.value) {
+        errText.value = '填写的邮箱与账号绑定邮箱不一致';
         return;
     }
     sendingCode.value = true;
@@ -98,7 +123,7 @@ async function sendCode() {
     sendingCode.value = false;
     if (ok) {
         emailCode.value = '';
-        noticeText.value = `验证码已发送至 ${email.value}，10分钟内有效`;
+        noticeText.value = `验证码已发送至 ${maskedEmail.value}，10分钟内有效`;
         startCooldown();
     } else {
         errText.value = '验证码发送失败，请稍后重试';
@@ -124,8 +149,12 @@ async function submitPassword() {
 
 async function submitEmailCode() {
     if (verifying.value || verified.value) return;
-    if (!email.value) {
+    if (!emailBound.value) {
         errText.value = '当前账号未绑定邮箱，请使用密码验证';
+        return;
+    }
+    if (!emailMatches.value) {
+        errText.value = '填写的邮箱与账号绑定邮箱不一致';
         return;
     }
     if (!/^\d{6}$/.test(emailCode.value.trim())) {
@@ -196,14 +225,20 @@ defineExpose({ requestPassword });
                     v-model="pwd" placeholder="密码输入" autocomplete="off" @keyup.enter="submitPassword" />
             </template>
             <template v-else>
-                <div class="hrEmail" :class="{ empty: !email }">
-                    {{ email ? `验证码接收邮箱：${email}` : '当前账号未绑定邮箱，请使用密码验证' }}
+                <div class="hrEmail" :class="{ empty: !emailBound }">
+                    {{ emailBound ? `验证码将发送至：${maskedEmail}` : '当前账号未绑定邮箱，请使用密码验证' }}
                 </div>
+                <div v-if="emailBound" class="hrCodeLine">
+                    <input class="hrInput" :class="{ error: showEmailMismatch }"
+                        v-model="emailInput" type="email" maxlength="128" placeholder="请输入完整绑定邮箱"
+                        autocomplete="email" @keyup.enter="sendCode" />
+                </div>
+                <div v-if="showEmailMismatch" class="hrMismatch">填写的邮箱与账号绑定邮箱不一致</div>
                 <div class="hrCodeLine">
-                    <input class="hrInput" :class="{ error: errText && errText !== '请输入6位数字验证码' }"
+                    <input class="hrInput" :class="{ error: errText && errText !== '请输入6位数字验证码' && errText !== '填写的邮箱与账号绑定邮箱不一致' }"
                         v-model="emailCode" maxlength="6" inputmode="numeric" placeholder="6位邮箱验证码"
                         autocomplete="one-time-code" @keyup.enter="submitEmailCode" />
-                    <button class="sendBtn" :disabled="sendingCode || cooldown > 0 || !email" @click="sendCode">
+                    <button class="sendBtn" :disabled="sendingCode || cooldown > 0 || !emailMatches" @click="sendCode">
                         {{ sendingCode ? '发送中…' : (cooldown > 0 ? `重新发送(${cooldown}s)` : '发送验证码') }}
                     </button>
                 </div>
@@ -308,6 +343,9 @@ defineExpose({ requestPassword });
     display: flex;
     gap: 8px;
 }
+.hrCodeLine + .hrCodeLine {
+    margin-top: 8px;
+}
 .hrCodeLine .hrInput {
     flex: 1;
 }
@@ -317,6 +355,15 @@ defineExpose({ requestPassword });
     color: white;
     padding: 7px 10px;
     font-size: 13px;
+}
+.sendBtn:disabled {
+    background-color: #9db4d4;
+    cursor: not-allowed;
+}
+.hrMismatch {
+    color: #dc2626;
+    font-size: 13px;
+    margin-top: 6px;
 }
 .hrErr {
     color: #dc2626;
