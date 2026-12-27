@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { FooterLinks, parseFooterLinks } from '@/models/etc/footerLinks';
 import { guideInfo } from '@/utils/guideInfo';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { getTheme, toggleTheme, type ThemeName } from '@/utils/theme';
 
 const props = defineProps<{ fixed?: boolean }>()
@@ -10,13 +10,9 @@ const model = ref<FooterLinks>();
 const display = ref<boolean>(true);
 const theme = ref<ThemeName>(getTheme());
 const router = useRouter();
-const route = useRoute();
 
-// 仅词条正文页与词条/分节编辑页允许折叠 footer；切换页面后隐藏状态自动复位
-const foldableRouteNames = ['viewWiki', 'viewWikiFromId', 'viewWikiCmt', 'wikiEdit', 'wikiContentEdit', 'textSectionEdit', 'tableEdit'];
-const foldable = computed(() => foldableRouteNames.includes(route.name as string));
+// 全站页面均可折叠/展开页脚；折叠状态在本次会话内保持（Footer 为根部单例，切换路由不复位）
 const hidden = ref(false);
-watch(() => route.name, () => { hidden.value = false; });
 
 function onToggleTheme(){
     theme.value = toggleTheme();
@@ -35,14 +31,14 @@ defineExpose({display})
 </script>
 
 <template>
-    <button v-if="foldable && hidden" class="footerExpandBtn" title="展开页脚" @click="hidden = false">
+    <button v-if="hidden" class="footerExpandBtn" title="展开页脚" @click="hidden = false">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 15l6-6 6 6"/>
         </svg>
     </button>
-    <div class="footer" :class="{fixedStory: props.fixed}" v-show="display && !(foldable && hidden)">
+    <div class="footer" :class="{fixedStory: props.fixed}" v-show="display && !hidden">
         <div class="footerInner">
-            <button v-if="foldable" class="footerFoldBtn" title="收起页脚" @click="hidden = true">
+            <button class="footerFoldBtn" title="收起页脚" @click="hidden = true">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M6 9l6 6 6-6"/>
                 </svg>
