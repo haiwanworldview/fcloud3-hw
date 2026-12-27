@@ -9,6 +9,17 @@ public class ConsoleOptions
     public int SessionHours { get; set; } = 12;
     public int CodeExpireMinutes { get; set; } = 10;
     public int ResendSeconds { get; set; } = 60;
+
+    /// <summary>被管理主站的后端 API 地址（不含尾部斜杠），本地如 http://localhost:8099。</summary>
+    public string MainSiteApiBase { get; set; } = "";
+    /// <summary>代理主站接口时所扮演的站长用户 Id。</summary>
+    public int AdminUserId { get; set; } = 9;
+    /// <summary>主站 MasterAdminCode，用于初始化等大批量敏感操作。</summary>
+    public string MasterAdminCode { get; set; } = "";
+    /// <summary>与主站一致的 JWT 签发主体/受众。</summary>
+    public string JwtDomain { get; set; } = "fcloud";
+    /// <summary>与主站一致的 JWT 签名密钥。</summary>
+    public string JwtSecretKey { get; set; } = "";
 }
 
 /// <summary>邮件发信配置（绑定 appsettings 的 Email 节）。</summary>

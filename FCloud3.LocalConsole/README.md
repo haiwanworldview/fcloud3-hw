@@ -14,20 +14,43 @@
   - 详情记录：尝试邮箱、正确验证码、填写的错误验证码、发生阶段。
 - 日志文件与主站同一份：`Data/SecurityActionLog/actions.json`，可在主站后台整合日志中查看。
 
+## 功能面板
+
+登录后为多面板控制台，全部经后端访问主站，前端不直接持有主站凭证：
+
+- **概览**：主站地址与健康状态、部署信息、邮件配置、快捷入口。
+- **站点状态 / 流量**：按 1 小时～全部时间范围拉取主站 `AdminStatus/Status`，展示请求次数、路径数、请求/响应/总流量、访问趋势、热门路径 Top 30、HTTP 状态码分布。
+- **数据查询**：按 ID 查询用户/用户组/词条/素材/文件；站内链接解析；按名称搜索；另可加载邀请码、限制登录、人机验证设置、邮件设置、举报审核、每日操作日志、反馈列表、每日新闻等后台只读数据。
+- **后台操作**：强制下线、限制/解除限制登录、全部退出登录；修改用户等级、重置密码、修改用户名；封存/隐藏词条、素材、文件。高危操作需填写站长密码（`verifyPwd`），由主站密码确认过滤器校验。
+- **日志**：入侵记录（7755 端口）与整合日志（最近）。
+- **维护**：部署与运行环境、主站后端可达性、数据库文件信息、Docker socket 状态；可经主站 Init 接口执行数据库 Migrate。
+
+## 代理机制
+
+控制台后端通过 `/api/proxy/{主站路径}` 反向访问主站后端：
+
+- 后端用与主站一致的 JWT 密钥，为配置的站长用户签发长效 JWT，注入 `Authorization` 头后转发；前端不接触密钥。
+- 透传方法、查询串与请求体，主站响应原样返回；主站的身份等级限制与密码确认仍然生效。
+- 本地联调时主站后端地址为 `http://localhost:8099`；生产通过 `Console:MainSiteApiBase` 指向主站后端。
+
 ## 本地运行
 
 ```bash
 dotnet run --project FCloud3.LocalConsole
 ```
 
-启动后访问 `http://localhost:7755`。主站后台「管理员操作」页头部提供「本地控制台」入口，新标签页打开该地址（仅本机操作者可访问 localhost）。
+启动后访问 `http://localhost:7755`。主站后台「管理员操作」页头部提供「本地控制台」入口，新标签页打开该地址。
 
 ## 配置（`appsettings.json`）
 
 | 配置项 | 说明 |
 | --- | --- |
 | `Console:AllowedEmail` | 唯一允许登录的白名单邮箱 |
-| `Console:MainSiteUrl` | 被管理主站地址（默认 `https://hwr.whjmctshb.com`） |
+| `Console:MainSiteUrl` | 被管理主站前台地址 |
+| `Console:MainSiteApiBase` | 被管理主站后端 API 地址（本地 `http://localhost:8099`） |
+| `Console:AdminUserId` | 代理主站接口时扮演的站长用户 Id |
+| `Console:MasterAdminCode` | 主站 MasterAdminCode，用于初始化等大批量敏感操作 |
+| `Console:JwtDomain` / `Console:JwtSecretKey` | 与主站一致的 JWT 主体/受众与签名密钥 |
 | `Console:DataDir` | 与主站共享的 Data 目录；可用环境变量 `DATA_DIR` 覆盖 |
 | `Console:SessionHours` | 控制台会话有效期（小时） |
 | `Console:CodeExpireMinutes` | 验证码有效期（分钟） |
@@ -36,10 +59,10 @@ dotnet run --project FCloud3.LocalConsole
 
 ## 目录与数据
 
-- 控制台只读共享主站 `Data` 目录下的文件（构建信息、整合日志）。
+- 控制台只读共享主站 `Data` 目录下的文件（构建信息、整合日志、数据库文件）。
 - 生产部署时，将主站 `Data` 挂载到控制台可访问的路径，并通过 `DATA_DIR` 指向该路径。
 
-## 后续可扩展（待部署拓扑确认）
+## 部署前提（待拓扑确认）
 
-- 代理主站既有后台接口：用户/禁言/身份等级/站点配置等（需主站管理态凭证）。
-- 主站进程启停/重启、数据库迁移与重置（取决于主站部署方式：Docker / systemd / IIS）。
+- **Docker 容器启停/重启**：需在控制台容器内挂载 `/var/run/docker.sock`，当前未挂载时面板仅显示状态、不可操作。
+- 生产环境务必在 `appsettings.Production.json` 中使用独立的 JWT 密钥与 MasterAdminCode，不要沿用本地值。

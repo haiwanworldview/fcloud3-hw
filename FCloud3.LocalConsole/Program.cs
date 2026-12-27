@@ -11,6 +11,8 @@ builder.Services.AddSingleton<SessionService>();
 builder.Services.AddSingleton<SecurityLogStore>();
 builder.Services.AddSingleton<MailGateway>();
 builder.Services.AddSingleton<DashboardReader>();
+builder.Services.AddSingleton<MainSiteProxyService>();
+builder.Services.AddSingleton<MaintenanceService>();
 builder.Services.AddHttpClient();
 
 var app = builder.Build();
@@ -21,6 +23,8 @@ var sessions = app.Services.GetRequiredService<SessionService>();
 var mail = app.Services.GetRequiredService<MailGateway>();
 var logStore = app.Services.GetRequiredService<SecurityLogStore>();
 var dashboard = app.Services.GetRequiredService<DashboardReader>();
+var proxy = app.Services.GetRequiredService<MainSiteProxyService>();
+var maintenance = app.Services.GetRequiredService<MaintenanceService>();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -119,6 +123,45 @@ app.MapGet("/api/intrusions", (HttpContext ctx) =>
     IsAuthenticated(ctx, sessions, out _)
         ? Results.Ok(dashboard.ListIntrusions())
         : Results.Json(new { ok = false }, statusCode: 401));
+
+// 维护概览：数据库文件、Docker 可用性、部署信息、主站后端可达性
+app.MapGet("/api/maintenance/overview", async (HttpContext ctx) =>
+    IsAuthenticated(ctx, sessions, out _)
+        ? Results.Ok(await maintenance.GetOverview())
+        : Results.Json(new { ok = false }, statusCode: 401));
+
+// 初始化数据库（调用主站 Init/{code}/InitDb）
+app.MapPost("/api/maintenance/init-db", async (HttpContext ctx) =>
+{
+    if (!IsAuthenticated(ctx, sessions, out _))
+        return Results.Json(new { ok = false }, statusCode: 401);
+    var (status, body) = await maintenance.RunInitDb();
+    return Results.Content(body, "application/json", System.Text.Encoding.UTF8, status);
+});
+
+// 主站后端反向代理：控制台前端经此访问主站后台接口，由后端注入站长 JWT。
+// 路径形如 /api/proxy/AdminQuery/QueryUser?ID=9
+app.Map("/api/proxy/{**seg}", async (HttpContext ctx, string seg) =>
+{
+    if (!IsAuthenticated(ctx, sessions, out _))
+        return Results.Json(new { ok = false }, statusCode: 401);
+
+    string? body = null;
+    var contentType = ctx.Request.ContentType;
+    if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.ContentLength is > 0)
+    {
+        using var reader = new System.IO.StreamReader(ctx.Request.Body, System.Text.Encoding.UTF8);
+        body = await reader.ReadToEndAsync();
+    }
+
+    var query = new Dictionary<string, string>();
+    foreach (var q in ctx.Request.Query)
+        query[q.Key] = q.Value.ToString();
+
+    var res = await proxy.Forward(seg, ctx.Request.Method, query, body, contentType);
+    return Results.Content(res.Body, res.ContentType ?? "application/json",
+        System.Text.Encoding.UTF8, res.Status);
+});
 
 app.Run("http://0.0.0.0:7755");
 

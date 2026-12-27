@@ -12,50 +12,71 @@
       --muted: #6b7280;
       --line: #e5e7eb;
       --primary: #2563eb;
+      --primary-soft: #dbeafe;
       --danger: #dc2626;
       --ok: #16a34a;
+      --warn: #d97706;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--bg); color: var(--text);
       font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
-    h1 { font-size: 22px; margin: 0 0 16px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 22px; margin: 0; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
     .card {
       background: var(--card); border: 1px solid var(--line); border-radius: 12px;
       padding: 20px; margin-bottom: 16px;
     }
     .gate { max-width: 380px; margin: 8vh auto 0; }
     label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
-    input[type="text"], input[type="email"] {
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
       width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
-      font-size: 15px; outline: none;
+      font-size: 15px; outline: none; background: #fff; color: var(--text);
     }
-    input:focus { border-color: var(--primary); }
+    input:focus, select:focus { border-color: var(--primary); }
     .btn {
       display: inline-block; border: 0; border-radius: 8px; padding: 10px 16px;
       font-size: 15px; cursor: pointer; background: var(--primary); color: #fff;
     }
     .btn.ghost { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn.danger { background: var(--danger); }
+    .btn.sm { padding: 6px 12px; font-size: 13px; }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .msg { margin-top: 12px; font-size: 14px; }
     .msg.err { color: var(--danger); }
     .msg.ok { color: var(--ok); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .msg.warn { color: var(--warn); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
     .kv { font-size: 14px; line-height: 1.9; }
     .kv b { color: var(--muted); font-weight: 500; }
     .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; }
     .pill.ok { background: #ecfdf5; color: var(--ok); }
     .pill.bad { background: #fef2f2; color: var(--danger); }
+    .pill.muted { background: var(--bg); color: var(--muted); }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { color: var(--muted); font-weight: 500; }
     .intrusion { background: #fef2f2; }
     a { color: var(--primary); }
-    .topbar { display: flex; justify-content: space-between; align-items: center; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
     .muted { color: var(--muted); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab {
+      border: 1px solid var(--line); background: #fff; color: var(--text);
+      border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer;
+    }
+    .tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .field { margin-bottom: 12px; }
+    .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .bar-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin: 12px 0; }
+    .bar { flex: 1; background: var(--primary-soft); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+    .bar > i { position: absolute; bottom: 0; left: 0; right: 0; background: var(--primary); border-radius: 4px 4px 0 0; }
+    .mini { font-size: 13px; color: var(--muted); }
+    details { margin-bottom: 12px; }
+    summary { cursor: pointer; font-size: 15px; }
   </style>
 </head>
 <body>
@@ -65,17 +86,56 @@
     const $ = (sel) => document.querySelector(sel);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+    let activeTab = "overview";
+
+    // 后端 JSON 多为 PascalCase，统一归一化为 camelCase 后再供前端读取。
+    function toCamel(o) {
+      if (Array.isArray(o)) return o.map(toCamel);
+      if (o && typeof o === "object") {
+        const r = {};
+        for (const k of Object.keys(o)) {
+          const nk = k.charAt(0).toLowerCase() + k.slice(1);
+          r[nk] = toCamel(o[k]);
+        }
+        return r;
+      }
+      return o;
+    }
+
     async function api(url, opts) {
       const r = await fetch(url, opts);
-      return { status: r.status, body: await r.json().catch(() => ({})) };
+      return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
+    }
+    // 经控制台代理访问主站后端
+    async function proxyGet(seg, query) {
+      const q = query ? new URLSearchParams(query).toString() : "";
+      const r = await fetch("/api/proxy/" + seg + (q ? "?" + q : ""));
+      return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
+    }
+    async function proxyPostForm(seg, form) {
+      const body = new URLSearchParams(form).toString();
+      const r = await fetch("/api/proxy/" + seg, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body
+      });
+      return { status: r.status, body: toCamel(await r.json().catch(() => ({}))) };
+    }
+    function fmtBytes(n) {
+      n = Number(n) || 0;
+      if (n < 1024) return n + " B";
+      const u = ["KB", "MB", "GB", "TB"]; let i = -1;
+      do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+      return n.toFixed(1) + " " + u[i];
     }
 
     async function boot() {
       const me = await api("/api/me");
-      if (me.body.ok) renderDashboard();
+      if (me.body.ok) renderShell();
       else renderGate();
     }
 
+    // ---------- 门禁 ----------
     function renderGate() {
       $("#app").innerHTML = `
         <div class="card gate">
@@ -107,8 +167,7 @@
         });
         if (body.ok) {
           msg.className = "msg ok"; msg.textContent = body.message;
-          countdown = 60;
-          sendBtn.disabled = true;
+          countdown = 60; sendBtn.disabled = true;
           const timer = setInterval(() => {
             countdown--;
             sendBtn.textContent = `${countdown}s 后重发`;
@@ -126,88 +185,390 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, code })
         });
-        if (body.ok) { location.reload(); }
+        if (body.ok) location.reload();
         else { msg.className = "msg err"; msg.textContent = body.message || "登录失败"; }
       };
     }
 
-    async function renderDashboard() {
-      const [ov, logs, intr] = await Promise.all([
-        api("/api/overview"), api("/api/security-logs"), api("/api/intrusions")
-      ]);
-      const o = ov.body;
-      const adminUrl = `${o.mainSiteUrl}/#/AdminPanel`;
-      const toolsUrl = `${o.mainSiteUrl}/#/Tools`;
-
-      const health = o.reachable
-        ? `<span class="pill ok">可访问${o.statusCode ? " · " + o.statusCode : ""}</span>`
-        : `<span class="pill bad">不可访问</span>`;
-
+    // ---------- 控制台外壳 ----------
+    function renderShell() {
+      const tabs = [
+        ["overview", "概览"],
+        ["status", "站点状态"],
+        ["query", "数据查询"],
+        ["ops", "后台操作"],
+        ["logs", "日志"],
+        ["maintenance", "维护"]
+      ];
       $("#app").innerHTML = `
-        <div class="card topbar">
+        <div class="topbar">
           <h1>海岏团队 · 本地管理控制台</h1>
           <button class="btn ghost" id="logoutBtn">退出登录</button>
         </div>
+        <div class="tabs">
+          ${tabs.map(([k, label]) => `<button class="tab ${k === activeTab ? "active" : ""}" data-tab="${k}">${label}</button>`).join("")}
+        </div>
+        <div id="panel"></div>`;
 
+      document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+        activeTab = t.dataset.tab;
+        renderShell();
+      });
+      $("#logoutBtn").onclick = async () => {
+        await api("/api/logout", { method: "POST" });
+        location.reload();
+      };
+      renderPanel();
+    }
+
+    function renderPanel() {
+      const panel = $("#panel");
+      const map = { overview: renderOverview, status: renderStatus, query: renderQuery, ops: renderOps, logs: renderLogs, maintenance: renderMaintenance };
+      (map[activeTab] || renderOverview)(panel);
+    }
+
+    // ---------- 概览 ----------
+    async function renderOverview(panel) {
+      panel.innerHTML = `<p class="muted">加载中…</p>`;
+      const { body: o } = await api("/api/overview");
+      const health = o.reachable
+        ? `<span class="pill ok">可访问${o.statusCode ? " · " + o.statusCode : ""}</span>`
+        : `<span class="pill bad">不可访问</span>`;
+      const adminUrl = `${o.mainSiteUrl}/#/AdminPanel`;
+      const toolsUrl = `${o.mainSiteUrl}/#/Tools`;
+      panel.innerHTML = `
         <div class="grid">
           <div class="card">
-            <h2 style="font-size:16px;margin:0 0 12px;">站点概览</h2>
+            <h2>站点概览</h2>
             <div class="kv">
               <div><b>主站：</b><a href="${esc(o.mainSiteUrl)}" target="_blank" rel="noopener noreferrer">${esc(o.mainSiteUrl)}</a></div>
               <div><b>健康状态：</b>${health}</div>
-              <div><b>分支：</b>${esc(o.deploy.branch)}</div>
-              <div><b>提交号：</b>${esc(o.deploy.commit)}</div>
-              <div><b>提交时间：</b>${esc(o.deploy.commitTime)}</div>
+              <div><b>分支：</b>${esc(o.deploy?.branch || "—")}</div>
+              <div><b>提交号：</b>${esc(o.deploy?.commit || "—")}</div>
+              <div><b>提交时间：</b>${esc(o.deploy?.commitTime || "—")}</div>
               <div><b>控制台启动：</b>${esc(o.consoleStartTime)}</div>
             </div>
           </div>
           <div class="card">
-            <h2 style="font-size:16px;margin:0 0 12px;">邮件配置</h2>
+            <h2>邮件配置</h2>
             <div class="kv">
-              <div><b>启用：</b>${o.mail.enabled ? "是" : "否"}</div>
-              <div><b>SMTP：</b>${esc(o.mail.smtpHost)}</div>
-              <div><b>发件地址：</b>${esc(o.mail.fromAddress)}</div>
-              <div><b>发信账号：</b>${esc(o.mail.userName)}</div>
+              <div><b>启用：</b>${o.mail?.enabled ? "是" : "否"}</div>
+              <div><b>SMTP：</b>${esc(o.mail?.smtpHost)}</div>
+              <div><b>发件地址：</b>${esc(o.mail?.fromAddress)}</div>
+              <div><b>发信账号：</b>${esc(o.mail?.userName)}</div>
             </div>
           </div>
           <div class="card">
-            <h2 style="font-size:16px;margin:0 0 12px;">快捷入口</h2>
+            <h2>快捷入口</h2>
             <div class="kv">
               <div><a href="${esc(adminUrl)}" target="_blank" rel="noopener noreferrer">主站管理面板</a></div>
               <div><a href="${esc(toolsUrl)}" target="_blank" rel="noopener noreferrer">实用工具</a></div>
             </div>
           </div>
-        </div>
-
-        <div class="card">
-          <h2 style="font-size:16px;margin:0 0 12px;">入侵记录（7755 端口）</h2>
-          ${renderTable(intr.body, true)}
-        </div>
-
-        <div class="card">
-          <h2 style="font-size:16px;margin:0 0 12px;">整合日志（最近）</h2>
-          ${renderTable(logs.body, false)}
         </div>`;
-
-      $("#logoutBtn").onclick = async () => {
-        await api("/api/logout", { method: "POST" });
-        location.reload();
-      };
     }
 
+    // ---------- 站点状态 ----------
+    const RANGES = [["1h","最近 1 小时"],["3h","最近 3 小时"],["12h","最近 12 小时"],["1d","最近 1 天"],["3d","最近 3 天"],["7d","最近 7 天"],["1m","最近 1 个月"],["3m","最近 3 个月"],["6m","最近 6 个月"],["1y","最近 1 年"],["all","全部"]];
+    async function renderStatus(panel) {
+      panel.innerHTML = `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h2>站点状态 / 流量</h2>
+            <select id="statusRange" style="max-width:200px;">
+              ${RANGES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
+            </select>
+          </div>
+          <div id="statusBody"><p class="muted">加载中…</p></div>
+        </div>`;
+      $("#statusRange").onchange = () => loadStatus();
+      await loadStatus();
+    }
+    async function loadStatus() {
+      const range = $("#statusRange").value;
+      const body = $("#statusBody");
+      body.innerHTML = `<p class="muted">加载中…</p>`;
+      const { status, body: res } = await proxyGet("AdminStatus/Status", { range });
+      if (status !== 200 || res.success === false) {
+        body.innerHTML = `<p class="msg err">${esc(res.errmsg || "获取站点状态失败")}</p>`;
+        return;
+      }
+      const d = res.data || res;
+      const t = d.totals || {};
+      const maxCount = Math.max(1, ...(d.trend || []).map(x => x.count));
+      const trend = (d.trend || []).map(x => `
+        <div class="bar" title="${esc(new Date(x.time).toLocaleString())}：${x.count} 次 / ${fmtBytes(x.bytes)}">
+          <i style="height:${Math.round(x.count / maxCount * 100)}%"></i>
+        </div>`).join("");
+      const top = (d.topPaths || []).map((x, i) => `
+        <tr><td>${i + 1}</td><td>${esc(x.path)}</td><td>${x.count}</td><td>${fmtBytes(x.bytes)}</td><td>${x.avgMs} ms</td></tr>`).join("");
+      const codes = (d.statusCodes || []).map(x => `
+        <tr><td>${x.code}</td><td>${x.count}</td><td>${fmtBytes(x.bytes)}</td></tr>`).join("");
+      body.innerHTML = `
+        <div class="grid">
+          <div class="kv"><div><b>请求次数：</b>${t.requestCount ?? 0}</div><div><b>访问路径数：</b>${t.pathCount ?? 0}</div></div>
+          <div class="kv"><div><b>请求流量：</b>${fmtBytes(t.reqBytes)}</div><div><b>响应流量：</b>${fmtBytes(t.respBytes)}</div></div>
+          <div class="kv"><div><b>总流量：</b>${fmtBytes(t.totalBytes)}</div></div>
+        </div>
+        <h2 style="margin-top:20px;">访问趋势</h2>
+        <div class="bar-chart">${trend || '<p class="muted">暂无趋势数据</p>'}</div>
+        <div class="grid" style="margin-top:16px;">
+          <div class="card">
+            <h2>热门路径 Top 30</h2>
+            <table><thead><tr><th>#</th><th>路径</th><th>次数</th><th>流量</th><th>平均耗时</th></tr></thead><tbody>${top || '<tr><td colspan="5" class="muted">暂无</td></tr>'}</tbody></table>
+          </div>
+          <div class="card">
+            <h2>HTTP 状态码分布</h2>
+            <table><thead><tr><th>状态码</th><th>次数</th><th>流量</th></tr></thead><tbody>${codes || '<tr><td colspan="3" class="muted">暂无</td></tr>'}</tbody></table>
+          </div>
+        </div>`;
+    }
+
+    // ---------- 数据查询 ----------
+    async function renderQuery(panel) {
+      panel.innerHTML = `
+        <div class="card">
+          <h2>按 ID 查询</h2>
+          <div class="row">
+            <select id="qType" style="max-width:160px;">
+              <option value="User">用户</option>
+              <option value="Group">用户组</option>
+              <option value="Wiki">词条</option>
+              <option value="Material">素材</option>
+              <option value="File">文件</option>
+            </select>
+            <input id="qId" type="number" placeholder="输入 ID" style="max-width:220px;" />
+            <button class="btn" id="qBtn">查询</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>按站内链接解析</h2>
+          <div class="row">
+            <input id="qLink" type="text" placeholder="粘贴站内链接" style="flex:1;" />
+            <button class="btn" id="qLinkBtn">解析</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>按名称搜索</h2>
+          <div class="row">
+            <input id="qName" type="text" placeholder="名称关键字，支持部分匹配" style="flex:1;" />
+            <button class="btn" id="qNameBtn">搜索</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>后台只读数据</h2>
+          <div class="row">
+            <select id="bgSelect" style="max-width:240px;">
+              <option value="InviteCode/List">邀请码列表</option>
+              <option value="Security/ListLoginRestrictions">限制登录列表</option>
+              <option value="AdminQuery/HumanVerificationSetting">人机验证设置</option>
+              <option value="AdminQuery/EmailSettings">邮件设置</option>
+              <option value="ChatModeration/Reports">举报审核</option>
+              <option value="AdminQuery/DailyLog">每日操作日志</option>
+              <option value="Issue/List">反馈列表</option>
+              <option value="DailyNews/Get">每日新闻</option>
+            </select>
+            <button class="btn" id="bgBtn">加载</button>
+          </div>
+        </div>
+        <div id="queryResult"></div>`;
+      $("#qBtn").onclick = async () => {
+        const type = $("#qType").value, id = $("#qId").value.trim();
+        if (!id) return;
+        const { body: res } = await proxyGet("AdminQuery/Query" + type, { id });
+        showQueryResult(res);
+      };
+      $("#qLinkBtn").onclick = async () => {
+        const link = $("#qLink").value.trim();
+        if (!link) return;
+        const { body: res } = await proxyGet("AdminQuery/ResolveLink", { link });
+        showQueryResult(res);
+      };
+      $("#qNameBtn").onclick = async () => {
+        const keyword = $("#qName").value.trim();
+        if (!keyword) return;
+        const { body: res } = await proxyGet("AdminQuery/SearchByName", { keyword });
+        showQueryResult(res);
+      };
+      $("#bgBtn").onclick = async () => {
+        const seg = $("#bgSelect").value;
+        const { body: res } = await proxyGet(seg, {});
+        showQueryResult(res);
+      };
+    }
+    function showQueryResult(res) {
+      const box = $("#queryResult");
+      if (res.success === false) { box.innerHTML = `<div class="card"><p class="msg err">${esc(res.errmsg || "未查询到")}</p></div>`; return; }
+      const data = res.data;
+      box.innerHTML = `<div class="card"><h2>查询结果</h2>${renderAny(data)}</div>`;
+    }
+    function renderAny(obj) {
+      if (obj === null || obj === undefined) return `<span class="muted">—</span>`;
+      if (Array.isArray(obj)) {
+        if (!obj.length) return `<span class="muted">空列表</span>`;
+        return `<table><tbody>${obj.map(x => `<tr><td>${renderAny(x)}</td></tr>`).join("")}</tbody></table>`;
+      }
+      if (typeof obj === "object") {
+        return `<table><tbody>${Object.entries(obj).map(([k, v]) =>
+          `<tr><td class="mini" style="white-space:nowrap;">${esc(k)}</td><td>${renderAny(v)}</td></tr>`).join("")}</tbody></table>`;
+      }
+      return esc(String(obj));
+    }
+
+    // ---------- 后台操作 ----------
+    function renderOps(panel) {
+      panel.innerHTML = `
+        <div class="card">
+          <p class="muted">高危操作需填写站长密码（verifyPwd），随请求透传主站鉴权校验。未填或密码错误将被主站拒绝。</p>
+          <div class="field"><label>站长密码（高危操作确认）</label><input id="opsPwd" type="password" placeholder="用于确认下列高危操作" /></div>
+        </div>
+        <div class="ops-grid">
+          <div class="card">
+            <h2>账号登录态</h2>
+            <div class="field"><label>目标用户 ID 或用户名</label><input id="opTarget" type="text" placeholder="留空表示本人" /></div>
+            <div class="row">
+              <button class="btn" data-op="forceLogout">强制下线</button>
+              <button class="btn ghost" data-op="restrict">限制登录</button>
+              <button class="btn ghost" data-op="unrestrict">解除限制</button>
+              <button class="btn danger" data-op="logoutAll">全部退出登录</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>用户等级 / 密码 / 改名</h2>
+            <div class="field"><label>用户 ID</label><input id="opUserId" type="number" /></div>
+            <div class="row">
+              <select id="opType" style="max-width:160px;">
+                <option value="0">游客</option><option value="1">会员</option>
+                <option value="8">管理</option><option value="9">超管</option><option value="10">站长</option>
+              </select>
+              <button class="btn ghost" data-op="setType">修改等级</button>
+            </div>
+            <div class="field" style="margin-top:12px;"><label>新密码</label><input id="opNewPwd" type="text" /></div>
+            <button class="btn ghost" data-op="resetPwd">重置密码</button>
+            <div class="field" style="margin-top:12px;"><label>新用户名</label><input id="opNewName" type="text" /></div>
+            <button class="btn ghost" data-op="renameUser">修改用户名</button>
+          </div>
+          <div class="card">
+            <h2>词条 / 素材 / 文件隐藏</h2>
+            <div class="field"><label>对象 ID</label><input id="opObjId" type="number" /></div>
+            <div class="row">
+              <button class="btn ghost" data-op="sealWiki">封存/隐藏词条</button>
+              <button class="btn ghost" data-op="hideMaterial">隐藏素材</button>
+              <button class="btn ghost" data-op="hideFile">隐藏文件</button>
+            </div>
+          </div>
+        </div>
+        <div id="opResult"></div>`;
+
+      panel.querySelectorAll("[data-op]").forEach(btn => btn.onclick = () => runOp(btn.dataset.op));
+    }
+    async function runOp(op) {
+      const verifyPwd = $("#opsPwd").value;
+      const target = $("#opTarget").value.trim();
+      const userId = $("#opUserId").value.trim();
+      const objId = $("#opObjId").value.trim();
+      const out = $("#opResult");
+      const done = (res) => {
+        if (res.success === false) { out.innerHTML = `<div class="card"><p class="msg err">${esc(res.errmsg || "操作失败")}</p></div>`; }
+        else { out.innerHTML = `<div class="card"><p class="msg ok">操作已提交</p></div>`; }
+      };
+      switch (op) {
+        case "forceLogout": { const r = await proxyPostForm("Security/ForceLogout", { target, verifyPwd }); return done(r.body); }
+        case "restrict": { const r = await proxyPostForm("Security/RestrictLogin", { target, verifyPwd }); return done(r.body); }
+        case "unrestrict": { const r = await proxyPostForm("Security/UnrestrictLogin", { target, verifyPwd }); return done(r.body); }
+        case "logoutAll": { const r = await proxyPostForm("Security/LogoutAll", { verifyPwd }); return done(r.body); }
+        case "setType": { const r = await proxyPostForm("AdminQuery/SetUserType", { id: userId, type: $("#opType").value, verifyPwd }); return done(r.body); }
+        case "resetPwd": { const r = await proxyPostForm("AdminQuery/ResetUserPwd", { id: userId, pwd: $("#opNewPwd").value, verifyPwd }); return done(r.body); }
+        case "renameUser": { const r = await proxyPostForm("AdminQuery/RenameUser", { id: userId, name: $("#opNewName").value, verifyPwd }); return done(r.body); }
+        case "sealWiki": { const r = await proxyPostForm("AdminQuery/SetWikiSealed", { id: objId, sealedFlag: "true", verifyPwd }); return done(r.body); }
+        case "hideMaterial": { const r = await proxyPostForm("AdminQuery/SetMaterialHidden", { id: objId, hidden: "true", verifyPwd }); return done(r.body); }
+        case "hideFile": { const r = await proxyPostForm("AdminQuery/SetFileHidden", { id: objId, hidden: "true", verifyPwd }); return done(r.body); }
+      }
+    }
+
+    // ---------- 日志 ----------
+    async function renderLogs(panel) {
+      panel.innerHTML = `<p class="muted">加载中…</p>`;
+      const [intr, logs] = await Promise.all([api("/api/intrusions"), api("/api/security-logs")]);
+      panel.innerHTML = `
+        <div class="card">
+          <h2>入侵记录（7755 端口）</h2>
+          ${renderTable(intr.body, true)}
+        </div>
+        <div class="card">
+          <h2>整合日志（最近）</h2>
+          ${renderTable(logs.body, false)}
+        </div>`;
+    }
     function renderTable(rows, intrusionOnly) {
-      if (!Array.isArray(rows) || rows.length === 0)
-        return `<p class="muted">暂无记录</p>`;
+      if (!Array.isArray(rows) || rows.length === 0) return `<p class="muted">暂无记录</p>`;
       const head = `<table><thead><tr><th>时间</th><th>动作</th><th>操作者</th><th>对象</th><th>详情</th></tr></thead><tbody>`;
       const body = rows.map(r => `
         <tr class="${r.action === "consoleIntrusion" ? "intrusion" : ""}">
-          <td>${esc(r.time)}</td>
-          <td>${esc(r.action)}</td>
-          <td>${esc(r.operatorName)}</td>
-          <td>${esc(r.targetUserName)}</td>
-          <td>${esc(r.detail)}</td>
+          <td>${esc(r.time)}</td><td>${esc(r.action)}</td><td>${esc(r.operatorName)}</td>
+          <td>${esc(r.targetUserName)}</td><td>${esc(r.detail)}</td>
         </tr>`).join("");
       return head + body + `</tbody></table>`;
+    }
+
+    // ---------- 维护 ----------
+    async function renderMaintenance(panel) {
+      panel.innerHTML = `<p class="muted">加载中…</p>`;
+      const { body: m } = await api("/api/maintenance/overview");
+      const db = m.db || {}, docker = m.docker || {}, build = m.build || {}, backend = m.backend || {};
+      panel.innerHTML = `
+        <div class="grid">
+          <div class="card">
+            <h2>部署与环境</h2>
+            <div class="kv">
+              <div><b>分支：</b>${esc(build.branch)}</div>
+              <div><b>提交号：</b>${esc(build.commit)}</div>
+              <div><b>提交时间：</b>${esc(build.commitTime)}</div>
+              <div><b>控制台启动：</b>${esc(m.consoleStartTime)}</div>
+              <div><b>运行环境：</b>.NET ${esc(m.dotnetVersion)} · ${esc(m.machineName)}</div>
+              <div><b>数据目录：</b>${esc(m.dataDir)}</div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>主站后端</h2>
+            <div class="kv">
+              <div><b>可达性：</b>${backend.reachable ? `<span class="pill ok">可访问</span>` : `<span class="pill bad">不可访问</span>`}</div>
+              ${backend.statusCode ? `<div><b>状态码：</b>${backend.statusCode}</div>` : ""}
+              ${backend.note ? `<div class="mini">${esc(backend.note)}</div>` : ""}
+            </div>
+          </div>
+          <div class="card">
+            <h2>数据库文件</h2>
+            <div class="kv">
+              <div><b>存在：</b>${db.exists ? "是" : "否"}</div>
+              <div><b>大小：</b>${fmtBytes(db.sizeBytes)}</div>
+              <div><b>修改时间：</b>${esc(db.modifiedTime)}</div>
+              <div class="mini" style="word-break:break-all;">${esc(db.path)}</div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Docker 控制</h2>
+            <div class="kv">
+              <div><b>Socket：</b>${docker.socketPresent ? `<span class="pill ok">已挂载</span>` : `<span class="pill bad">未挂载</span>`}</div>
+              <div class="mini">${esc(docker.socketPath)}</div>
+              <div class="mini">容器启停/重启需挂载 docker.sock 后方可用。</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>初始化数据库</h2>
+          <p class="muted">调用主站 Init 接口执行数据库 Migrate（含临时数据、经济库）。属于大批量敏感操作，主站以 MasterAdminCode 鉴权。</p>
+          <button class="btn danger" id="initBtn">执行 InitDb</button>
+          <div id="initResult"></div>
+        </div>`;
+      $("#initBtn").onclick = async () => {
+        const res = await api("/api/maintenance/init-db", { method: "POST" });
+        const box = $("#initResult");
+        if (res.status === 200 && res.body.success !== false)
+          box.innerHTML = `<p class="msg ok">${esc(res.body.errmsg || "数据库初始化完成")}</p>`;
+        else
+          box.innerHTML = `<p class="msg err">${esc(res.body.errmsg || "初始化失败，请查看主站后端日志")}</p>`;
+      };
     }
 
     boot();
