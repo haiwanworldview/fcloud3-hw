@@ -243,6 +243,44 @@ onUnmounted(()=>{
             <a href="http://static.wiki.jowei19.com/upload/kjmneu1a.py" target="_blank" rel="noopener noreferrer">项目源码</a>
         </div>
     </div>
+    <div class="toolItem">
+        <h2>CentralGo 设计工作室</h2>
+        <div class="author">代码贡献 CentralGo</div>
+        <div class="intro">设计工作室 5.0，提供全流程轨道交通视觉设计体验，可用于线路站序、导向标志等内容的编辑创作</div>
+        <div class="links">
+            <a href="https://centralgo.site/vitool/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+        </div>
+    </div>
+    <div class="toolItem">
+        <h2>MiaoCut AI 抠图</h2>
+        <div class="author">代码贡献 midcodehub</div>
+        <div class="intro">免费在线 AI 抠图工具，基于 BiRefNet 分割模型，约 1 秒输出高清透明 PNG，无水印、免注册、纯内存处理，另支持去水印、证件照、老照片修复等功能</div>
+        <div class="links">
+            <a href="https://miaocut.app/zh/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/midcodehub/miaoCut" target="_blank" rel="noopener noreferrer">项目源码</a>
+        </div>
+    </div>
+    <div class="toolItem">
+        <h2>轨道交通视觉设计工坊</h2>
+        <div class="author">代码贡献 RacherMaykii</div>
+        <div class="intro">面向 Minecraft 城市与虚构轨道交通的可视化设计工坊，支持线路站序图、出入口站名标识与轨道配线图的编辑和导出</div>
+        <div class="links">
+            <a href="https://rachermaykii.github.io/transit-map-generator/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+            <a href="https://github.com/RacherMaykii/transit-map-generator" target="_blank" rel="noopener noreferrer">项目源码</a>
+        </div>
+    </div>
+    <div class="toolItem">
+        <h2>BgSub 智能背景去除</h2>
+        <div class="author">代码贡献 BgSub</div>
+        <div class="intro">在浏览器本地运行的 AI 背景去除与替换工具，图片不上传、保护隐私，另支持 AI 调色与艺术滤镜</div>
+        <div class="links">
+            <a href="https://zh.bgsub.com/" target="_blank" rel="noopener noreferrer">
+                <button class="ok">进入使用</button></a>
+        </div>
+    </div>
 </div>
 </template>
 
