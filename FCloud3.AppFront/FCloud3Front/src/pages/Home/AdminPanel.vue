@@ -20,6 +20,9 @@ const router = useRouter();
 function jumpToStatus(){
     router.push('/AdminPanel/Status');
 }
+function jumpToLocalConsole(){
+    window.open('http://localhost:7755', '_blank', 'noopener');
+}
 const { jumpToLogin } = useIdentityRoutesJump();
 const { jumpToUserCenter, jumpToUserGroup } = useIdentityRoutesJump();
 const { jumpToViewWiki, jumpToViewWikiCmt } = useWikiParsingRoutesJump();
@@ -1175,6 +1178,7 @@ onUnmounted(()=>{
         <div class="adminHead">
             <h1>管理员操作</h1>
             <button v-if="isAdmin" class="statusEntryBtn" @click="jumpToStatus">站点状态</button>
+            <button v-if="isAdmin" class="statusEntryBtn" @click="jumpToLocalConsole">本地控制台</button>
         </div>
         <div v-if="!isLoggedIn" class="guard">
             <div>请先登录管理员账号</div>

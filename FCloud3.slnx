@@ -21,5 +21,6 @@
   </Folder>
   <Folder Name="/9.App/">
     <Project Path="FCloud3.App/FCloud3.App.csproj" />
+    <Project Path="FCloud3.LocalConsole/FCloud3.LocalConsole.csproj" />
   </Folder>
 </Solution>
