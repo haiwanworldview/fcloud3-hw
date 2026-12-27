@@ -1400,13 +1400,14 @@ onUnmounted(() => {
 
                     <div v-if="voiceRecorder.recording.value" class="voiceRecordBar">
                         <span class="voiceRecDot"></span>
-                        <span class="voiceRecTime">{{ voiceRecorder.seconds.value }}"</span>
+                        <span class="voiceRecTime">{{ voiceRecorder.secondsText() }}</span>
                         <span class="voiceRecTip">正在录音，最长 60 秒</span>
                         <button class="voiceCancel" @click="cancelVoiceRecord">取消</button>
                         <button class="voiceSend" :disabled="voiceSending" @click="sendVoiceRecord">
                             {{ voiceSending ? '发送中...' : '发送语音' }}
                         </button>
                     </div>
+                    <div v-if="voiceRecorder.error.value" class="voiceRecError">{{ voiceRecorder.error.value }}</div>
 
                     <div v-if="quotePanelOpen" class="quotePanel">
                         <div class="quoteTabs">
@@ -2564,6 +2565,11 @@ h1 {
     font-weight: 600;
     color: #dc2626;
     font-variant-numeric: tabular-nums;
+}
+.voiceRecError {
+    margin-top: 6px;
+    color: #b91c1c;
+    font-size: 12px;
 }
 .voiceRecTip {
     flex: 1;

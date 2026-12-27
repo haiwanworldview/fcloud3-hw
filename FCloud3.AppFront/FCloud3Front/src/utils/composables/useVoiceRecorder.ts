@@ -53,6 +53,13 @@ export function useVoiceRecorder() {
         }
     }
 
+    /** 录音时长展示文本：不足一分钟显示 `N"`，超过则 `mm:ss` */
+    function secondsText(): string {
+        const s = seconds.value
+        if (s < 60) return `${s}"`
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+    }
+
     function releaseStream() {
         stream?.getTracks().forEach(t => t.stop())
         stream = null
@@ -90,7 +97,13 @@ export function useVoiceRecorder() {
                 stopResolve?.(finalBlob)
                 stopResolve = null
             }
-            recorder.start()
+            try {
+                recorder.start(200)
+            } catch {
+                error.value = '麦克风启动失败，请检查浏览器权限后重试'
+                releaseStream()
+                return
+            }
             recording.value = true
             seconds.value = 0
             timer = window.setInterval(() => {
@@ -98,7 +111,7 @@ export function useVoiceRecorder() {
                 if (seconds.value >= VoiceMaxSeconds) void stop()
             }, 1000)
         }).catch(() => {
-            error.value = '无法访问麦克风，请检查浏览器权限'
+            error.value = '无法访问麦克风，请检查浏览器权限后重试'
         })
     }
 
@@ -122,19 +135,20 @@ export function useVoiceRecorder() {
     function cancel() {
         if (!recorder || recorder.state === 'inactive') {
             releaseStream()
-            return
-        }
-        chunks = []
-        recorder.onstop = () => {
-            releaseStream()
-        }
-        try {
-            recorder.stop()
-        } catch {
-            releaseStream()
+        } else {
+            chunks = []
+            recorder.onstop = () => {
+                releaseStream()
+            }
+            try {
+                recorder.stop()
+            } catch {
+                releaseStream()
+            }
         }
         recording.value = false
         clearTimer()
+        error.value = ''
     }
 
     /** 把录音 Blob 包装成可上传的 File */
@@ -157,6 +171,7 @@ export function useVoiceRecorder() {
         start,
         stop,
         cancel,
-        buildFile
+        buildFile,
+        secondsText
     }
 }
