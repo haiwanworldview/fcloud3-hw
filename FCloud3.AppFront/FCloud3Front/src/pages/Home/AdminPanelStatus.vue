@@ -218,6 +218,74 @@ function fmtMomentPct(count: number | undefined): string {
                 </div>
             </div>
 
+            <!-- 访问趋势 -->
+            <div class="card">
+                <h2>访问趋势（访问量）</h2>
+                <div v-if="!status || status.Trend.length === 0" class="empty">暂无数据</div>
+                <div v-else class="trend">
+                    <div
+                        v-for="t in status.Trend"
+                        :key="t.Time"
+                        class="trendCol"
+                        :title="`${fmtAxis(t.Time)}：${t.Count} 次`"
+                    >
+                        <div class="trendCount">{{ t.Count }}</div>
+                        <div class="trendBar" :style="{ height: `${Math.max(2, (t.Count / trendMax) * 108)}px` }"></div>
+                        <div class="trendAxis">{{ fmtAxis(t.Time) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 访问排名 Top30 -->
+            <div class="card">
+                <h2>访问排名（前 30）</h2>
+                <div v-if="!status || status.TopPaths.length === 0" class="empty">暂无数据</div>
+                <table v-else class="tbl">
+                    <thead>
+                        <tr>
+                            <th class="c-rank">#</th>
+                            <th>路径</th>
+                            <th class="c-num">请求次数</th>
+                            <th class="c-num">流量</th>
+                            <th class="c-num">平均耗时</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(p, i) in status.TopPaths" :key="p.Path + i">
+                            <td class="c-rank">{{ i + 1 }}</td>
+                            <td class="c-path" :title="p.Path">{{ p.Path }}</td>
+                            <td class="c-num">{{ p.Count }}</td>
+                            <td class="c-num">{{ fmtBytes(p.Bytes) }}</td>
+                            <td class="c-num">{{ p.AvgMs }} ms</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 状态码分布 -->
+            <div class="card">
+                <h2>HTTP 状态码分布</h2>
+                <div v-if="!status || status.StatusCodes.length === 0" class="empty">暂无数据</div>
+                <table v-else class="tbl">
+                    <thead>
+                        <tr>
+                            <th>状态码</th>
+                            <th class="c-num">发生次数</th>
+                            <th class="c-num">概率</th>
+                            <th class="c-num">流量</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="c in status.StatusCodes" :key="c.Code">
+                            <td class="c-code">{{ c.Code }}</td>
+                            <td class="c-num">{{ c.Count }}</td>
+                            <td class="c-num">{{ fmtPct(c.Count) }}</td>
+                            <td class="c-num">{{ fmtBytes(c.Bytes) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
             <!-- 时刻查询（精确到秒） -->
             <div class="card">
                 <h2>时刻查询（精确到秒）</h2>
@@ -289,74 +357,6 @@ function fmtMomentPct(count: number | undefined): string {
                     </table>
                 </div>
                 <div v-else class="empty">选择时间点（留空为最近一条请求）后查询当时的请求信息</div>
-            </div>
-
-            <!-- 访问趋势 -->
-            <div class="card">
-                <h2>访问趋势（访问量）</h2>
-                <div v-if="!status || status.Trend.length === 0" class="empty">暂无数据</div>
-                <div v-else class="trend">
-                    <div
-                        v-for="t in status.Trend"
-                        :key="t.Time"
-                        class="trendCol"
-                        :title="`${fmtAxis(t.Time)}：${t.Count} 次`"
-                    >
-                        <div class="trendCount">{{ t.Count }}</div>
-                        <div class="trendBar" :style="{ height: `${Math.max(2, (t.Count / trendMax) * 108)}px` }"></div>
-                        <div class="trendAxis">{{ fmtAxis(t.Time) }}</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 访问排名 Top30 -->
-            <div class="card">
-                <h2>访问排名（前 30）</h2>
-                <div v-if="!status || status.TopPaths.length === 0" class="empty">暂无数据</div>
-                <table v-else class="tbl">
-                    <thead>
-                        <tr>
-                            <th class="c-rank">#</th>
-                            <th>路径</th>
-                            <th class="c-num">请求次数</th>
-                            <th class="c-num">流量</th>
-                            <th class="c-num">平均耗时</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(p, i) in status.TopPaths" :key="p.Path + i">
-                            <td class="c-rank">{{ i + 1 }}</td>
-                            <td class="c-path" :title="p.Path">{{ p.Path }}</td>
-                            <td class="c-num">{{ p.Count }}</td>
-                            <td class="c-num">{{ fmtBytes(p.Bytes) }}</td>
-                            <td class="c-num">{{ p.AvgMs }} ms</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- 状态码分布 -->
-            <div class="card">
-                <h2>HTTP 状态码分布</h2>
-                <div v-if="!status || status.StatusCodes.length === 0" class="empty">暂无数据</div>
-                <table v-else class="tbl">
-                    <thead>
-                        <tr>
-                            <th>状态码</th>
-                            <th class="c-num">发生次数</th>
-                            <th class="c-num">概率</th>
-                            <th class="c-num">流量</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="c in status.StatusCodes" :key="c.Code">
-                            <td class="c-code">{{ c.Code }}</td>
-                            <td class="c-num">{{ c.Count }}</td>
-                            <td class="c-num">{{ fmtPct(c.Count) }}</td>
-                            <td class="c-num">{{ fmtBytes(c.Bytes) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
             </div>
         </template>
     </div>
