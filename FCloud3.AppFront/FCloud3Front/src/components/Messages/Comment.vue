@@ -79,7 +79,7 @@ onMounted(async ()=>{
             </div>
         </div>
         <div class="write">
-            <MentionInput v-model="writing" placeholder="评论该词条(256字以内，可输入@提醒成员)" @enter="send"></MentionInput>
+            <MentionInput v-model="writing" placeholder="评论该词条(256字以内)" @enter="send"></MentionInput>
             <button class="ok" @click="send">发送</button>
         </div>
         <div class="inputTip">输入 <span class="key">/</span> 呼出功能面板，输入 <span class="key">@</span> 提醒成员</div>

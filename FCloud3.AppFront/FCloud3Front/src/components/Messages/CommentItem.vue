@@ -222,7 +222,7 @@ onBeforeUnmount(()=>{
             <div class="btn hideBtn" v-if="isAdmin" @click="toggleHide">{{ c.Hidden ? '取消隐藏' : '隐藏评论' }}</div>
             <LongPress class="del" v-if="canDelete && !c.Hidden" :reached="hide">长按删除评论</LongPress>
             <div v-if="wantWrite" class="replyWrite">
-                <MentionInput v-model="writingContent" :placeholder="'回复 '+c.UserName+'（可@提醒成员）'" @enter="send"/>
+                <MentionInput v-model="writingContent" :placeholder="'回复 '+c.UserName+'（256字以内）'" @enter="send"/>
                 <div>
                 <button class="ok" @click="send">发送</button>
                 <button class="cancel" @click="wantWrite=false">取消</button></div>
