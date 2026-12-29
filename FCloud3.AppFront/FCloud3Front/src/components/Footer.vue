@@ -1,21 +1,42 @@
 <script setup lang="ts">
 import { FooterLinks, parseFooterLinks } from '@/models/etc/footerLinks';
 import { guideInfo } from '@/utils/guideInfo';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { getTheme, toggleTheme, type ThemeName } from '@/utils/theme';
+import { getTheme, setTheme, applyTheme, clearThemePreference, type ThemeName } from '@/utils/theme';
+import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { UserType } from '@/models/identities/user';
 
 const props = defineProps<{ fixed?: boolean }>()
 const model = ref<FooterLinks>();
 const display = ref<boolean>(true);
-const theme = ref<ThemeName>(getTheme());
 const router = useRouter();
+const idenStore = useIdentityInfoStore();
+
+// 深色模式仅允许管理及以上（管理 / 超管 / 站长）使用
+const canToggleTheme = computed(() =>
+    (idenStore.iden.Type ?? UserType.Tourist) >= UserType.Admin);
+
+const theme = ref<ThemeName>(getTheme());
+
+// 身份异步加载：落地后裁决——非管理身份强制浅色并清掉本地深色偏好；管理及以上保留所选主题
+watch(() => [canToggleTheme.value, idenStore.loaded], ([allowed, loaded]) => {
+    if (!loaded) return;
+    if (!allowed) {
+        theme.value = 'light';
+        applyTheme('light');
+        clearThemePreference();
+    } else {
+        theme.value = getTheme();
+    }
+}, { immediate: true });
 
 // 全站页面均可折叠/展开页脚；折叠状态在本次会话内保持（Footer 为根部单例，切换路由不复位）
 const hidden = ref(false);
 
 function onToggleTheme(){
-    theme.value = toggleTheme();
+    if (!canToggleTheme.value) return;
+    theme.value = setTheme(getTheme() === 'dark' ? 'light' : 'dark');
 }
 function goBack(){
     const back = router.options.history.state.back
@@ -55,7 +76,7 @@ defineExpose({display})
                 <a :href="item.url||'/'" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
             </div>
             <button class="backBtn" title="返回上一页" @click="goBack">← 返回</button>
-            <button class="themeBtn" :title="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'" @click="onToggleTheme">
+            <button v-if="canToggleTheme" class="themeBtn" :title="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'" @click="onToggleTheme">
                 <svg v-if="theme === 'dark'" viewBox="0 0 24 24" width="16" height="16" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="4"/>

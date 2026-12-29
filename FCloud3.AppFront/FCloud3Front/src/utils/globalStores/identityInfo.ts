@@ -47,6 +47,7 @@ export class IdentityInfoProvider{
             console.log("获取缓存中的身份信息:",res)
         }
         useIdentityInfoStore().iden = res//更新pinia中的数据
+        useIdentityInfoStore().loaded = true
         return res;
     }
 
@@ -78,8 +79,9 @@ export class IdentityInfoProvider{
 //存储身份信息的piniaStore，获取时应该通过这里获取
 export const useIdentityInfoStore = defineStore('iden', ()=>{
     const iden = ref(defaultValue)
+    const loaded = ref(false)
     const isAdmin = computed<boolean>(()=>iden.value.Type>=UserType.Admin)
     const isSuperAdmin = computed<boolean>(()=>iden.value.Type>=UserType.SuperAdmin)
     const isLoginValid = computed<boolean>(()=>iden.value.Id>0&&iden.value.LeftSeconds>0)
-    return { iden, isAdmin, isSuperAdmin, isLoginValid }
+    return { iden, loaded, isAdmin, isSuperAdmin, isLoginValid }
 })
