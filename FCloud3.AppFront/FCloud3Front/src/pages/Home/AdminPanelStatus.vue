@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { injectApi, injectPop } from '@/provides';
 import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
+import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { UserType } from '@/models/identities/user';
 import { formatMessageTime } from '@/utils/timeStamp';
 import type { AdminStatusData } from '@/models/etc/adminPanel';
@@ -10,10 +11,34 @@ import type { AdminStatusData } from '@/models/etc/adminPanel';
 const api = injectApi();
 const pop = injectPop();
 const router = useRouter();
+const { jumpToLogin } = useIdentityRoutesJump();
 const idenStore = useIdentityInfoStore();
 
 const isLoggedIn = computed(() => idenStore.iden.Id > 0);
 const isAdmin = computed(() => (idenStore.iden.Type ?? 0) >= UserType.Admin);
+
+// 站点状态页开放级别：0 仅管理及以上 / 1 会员及以上 / 2 已登录 / 3 所有人
+const accessLevel = ref(0);
+const accessLoaded = ref(false);
+
+const level = computed(() => accessLevel.value);
+
+const allowAccess = computed(() => {
+    if (isAdmin.value) return true;
+    switch (level.value) {
+        case 3: return true;
+        case 2: return isLoggedIn.value;
+        case 1: return (idenStore.iden.Type ?? 0) >= UserType.Member;
+        default: return false;
+    }
+});
+
+const guardMessage = computed(() => {
+    if (isAdmin.value) return '';
+    if (!isLoggedIn.value) return '请先登录后再查看站点状态';
+    if (level.value === 1) return '会员及以上身份可查看站点状态';
+    return '当前身份无权查看站点状态';
+});
 
 const ranges = [
     { key: '1h', label: '1小时' },
@@ -34,7 +59,19 @@ const range = ref('all');
 const status = ref<AdminStatusData | null>(null);
 const loading = ref(false);
 
+async function loadAccess() {
+    try {
+        const res = await api.etc.adminStatus.access();
+        accessLevel.value = res.level ?? 0;
+    } catch {
+        accessLevel.value = 0;
+    } finally {
+        accessLoaded.value = true;
+    }
+}
+
 async function load() {
+    if (!allowAccess.value) return;
     loading.value = true;
     try {
         const data = await api.etc.adminStatus.status(range.value);
@@ -46,8 +83,12 @@ async function load() {
     }
 }
 
-onMounted(load);
+onMounted(async () => {
+    await loadAccess();
+    await load();
+});
 watch(range, load);
+watch(allowAccess, load);
 
 function fmtBytes(n: number | undefined): string {
     const v = n ?? 0;
@@ -106,11 +147,10 @@ const deploy = computed(() => status.value?.Deploy);
             </div>
         </div>
 
-        <div v-if="!isLoggedIn" class="guard">
-            <div>请先登录管理员账号</div>
-        </div>
-        <div v-else-if="!isAdmin" class="guard">
-            <div>该页面仅站长/超管/管理可访问</div>
+        <div v-if="!accessLoaded" class="guard">加载中…</div>
+        <div v-else-if="!allowAccess" class="guard">
+            <div>{{ guardMessage }}</div>
+            <button v-if="!isLoggedIn" @click="jumpToLogin()">前往登录</button>
         </div>
         <template v-else>
             <div v-if="loading" class="loading">加载中…</div>

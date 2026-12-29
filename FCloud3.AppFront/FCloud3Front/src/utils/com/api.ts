@@ -2172,6 +2172,23 @@ export class Api{
                 if(resp.success){
                     return resp.data as AdminStatusData
                 }
+            },
+            access: async()=>{
+                const resp = await this.httpClient.request("/api/AdminStatus/Access", "get")
+                if(resp.success){
+                    return resp.data as { level:number, updated:string, updatedByName:string }
+                }
+                return { level: 0, updated: "", updatedByName: "" }
+            },
+            saveAccess: async(level:number, verifyPwd:string)=>{
+                const resp = await this.httpClient.request(
+                    `/api/AdminStatus/SaveAccess?verifyPwd=${encodeURIComponent(verifyPwd)}`,
+                    "postForm",
+                    { level },
+                    "站点状态开放级别已保存",
+                    true
+                )
+                return resp.success
             }
         },
         quickSearch:{

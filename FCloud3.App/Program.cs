@@ -113,6 +113,7 @@ try
     FCloud3.Services.Etc.HumanVerificationSettingService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.HumanVerificationFailureLogService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Sys.DeploymentInfoService.BaseDir = app.Environment.ContentRootPath;
+    FCloud3.Services.Sys.AdminStatusAccessService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Etc.ContentHiddenService.BaseDir = app.Environment.ContentRootPath;
     FCloud3.Services.Wiki.WikiViolationService.BaseDir = app.Environment.ContentRootPath;
 

@@ -485,6 +485,32 @@ const hvOverrideTargetId = ref<number|string>('')
 const hvOverrideInterval = ref<number|string>(20)
 const hvOverrideTypes = ref<HumanVerificationTypeFlags>({ Slider: true, Icons: false, Char: false })
 
+/** 站点状态页开放级别 */
+const statusAccessLevel = ref(0)
+const statusAccessSaving = ref(false)
+const statusAccessOptions = [
+    { value: 0, label: '仅管理及以上（默认）' },
+    { value: 1, label: '会员及以上可见' },
+    { value: 2, label: '已登录用户可见' },
+    { value: 3, label: '所有人可见（含未登录）' },
+]
+async function loadStatusAccess(){
+    const res = await api.etc.adminStatus.access()
+    statusAccessLevel.value = res.level ?? 0
+}
+async function saveStatusAccess(){
+    if(statusAccessSaving.value) return
+    const pwd = await getAdminPwd('保存站点状态开放级别')
+    if(!pwd) return
+    statusAccessSaving.value = true
+    try{
+        if(await api.etc.adminStatus.saveAccess(statusAccessLevel.value, pwd))
+            pop.value?.show('站点状态开放级别已保存','success')
+    } finally{
+        statusAccessSaving.value = false
+    }
+}
+
 const hvIdentityOptions = [
     { key: 'SuperAdmin', label: '超管/站长' },
     { key: 'Admin', label: '管理' },
@@ -1168,6 +1194,7 @@ watch(isAdmin, (v)=>{
         loadHvFailures();
         loadHvSetting();
         loadEmailSetting();
+        loadStatusAccess();
         loadChatReports();
     }
 }, {immediate:true})
@@ -1855,6 +1882,20 @@ onUnmounted(()=>{
                     </table>
                     <div v-else class="issueEmpty">{{ dailyLogLoading ? '加载中…' : '当天没有操作记录' }}</div>
                 </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>站点状态开放级别</h2>
+                <p class="hint">控制站点状态页（版本信息、流量统计、访问排名等）对哪些身份开放。管理 / 超管 / 站长在任何级别下都始终可访问，不受此开关限制。</p>
+                <div class="formRow">
+                    <label>开放范围</label>
+                    <select v-model.number="statusAccessLevel">
+                        <option v-for="o in statusAccessOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                </div>
+                <div class="btns">
+                    <button class="saveBtn" :disabled="statusAccessSaving" @click="saveStatusAccess">{{ statusAccessSaving ? '保存中…' : '保存开放级别' }}</button>
                 </div>
             </div>
 

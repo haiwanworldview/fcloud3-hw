@@ -104,6 +104,9 @@ namespace FCloud3.Services.Etc
             => Record("emailSettings", operatorId, operatorName, 0, enabled ? "启用" : "停用",
                 $"SMTP {smtpHost?.Trim()}；发件地址 {fromAddress?.Trim()}");
 
+        public static void RecordAdminStatusAccess(int operatorId, string? operatorName, string? levelName, string? detail)
+            => Record("adminStatusAccess", operatorId, operatorName, 0, levelName, detail);
+
         public static List<Entry> List(DateTime day)
         {
             lock (FileLock)
