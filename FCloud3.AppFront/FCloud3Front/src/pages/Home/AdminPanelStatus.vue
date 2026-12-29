@@ -121,6 +121,13 @@ const trendMax = computed(() => {
     return Math.max(1, ...status.value.Trend.map(t => t.Count));
 });
 
+function fmtPct(count: number | undefined): string {
+    const total = totals.value?.RequestCount ?? 0;
+    const c = count ?? 0;
+    if (total <= 0) return '—';
+    return `${(c / total * 100).toFixed(1)}%`;
+}
+
 const totals = computed(() => status.value?.Totals);
 const deploy = computed(() => status.value?.Deploy);
 </script>
@@ -189,7 +196,8 @@ const deploy = computed(() => status.value?.Deploy);
                         class="trendCol"
                         :title="`${fmtAxis(t.Time)}：${t.Count} 次`"
                     >
-                        <div class="trendBar" :style="{ height: `${Math.max(2, (t.Count / trendMax) * 130)}px` }"></div>
+                        <div class="trendCount">{{ t.Count }}</div>
+                        <div class="trendBar" :style="{ height: `${Math.max(2, (t.Count / trendMax) * 108)}px` }"></div>
                         <div class="trendAxis">{{ fmtAxis(t.Time) }}</div>
                     </div>
                 </div>
@@ -230,6 +238,7 @@ const deploy = computed(() => status.value?.Deploy);
                         <tr>
                             <th>状态码</th>
                             <th class="c-num">发生次数</th>
+                            <th class="c-num">概率</th>
                             <th class="c-num">流量</th>
                         </tr>
                     </thead>
@@ -237,6 +246,7 @@ const deploy = computed(() => status.value?.Deploy);
                         <tr v-for="c in status.StatusCodes" :key="c.Code">
                             <td class="c-code">{{ c.Code }}</td>
                             <td class="c-num">{{ c.Count }}</td>
+                            <td class="c-num">{{ fmtPct(c.Count) }}</td>
                             <td class="c-num">{{ fmtBytes(c.Bytes) }}</td>
                         </tr>
                     </tbody>
@@ -386,6 +396,13 @@ const deploy = computed(() => status.value?.Deploy);
     justify-content: flex-end;
     min-width: 28px;
     height: 100%;
+}
+.trendCount {
+    font-size: 10px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    margin-bottom: 2px;
+    line-height: 1;
 }
 .trendBar {
     width: 100%;
