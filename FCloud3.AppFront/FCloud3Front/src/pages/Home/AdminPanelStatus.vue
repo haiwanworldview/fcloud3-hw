@@ -88,6 +88,12 @@ const deploy = computed(() => status.value?.Deploy);
     <div class="statusPage">
         <div class="head">
             <button class="backBtn" @click="router.push('/AdminPanel')">← 返回管理面板</button>
+            <button class="refreshBtn" :disabled="loading" @click="load">
+                <svg class="refreshIcon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                    <path fill="currentColor" d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/>
+                </svg>
+                刷新
+            </button>
             <h1>站点状态</h1>
             <div class="rangeBox">
                 <button
@@ -230,6 +236,21 @@ const deploy = computed(() => status.value?.Deploy);
     font-size: 13px;
 }
 .backBtn:hover { background: var(--bg-hover); }
+.refreshBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.refreshBtn:hover { background: var(--bg-hover); }
+.refreshBtn:disabled { opacity: .6; cursor: not-allowed; }
+.refreshIcon { flex: none; }
 .rangeBox {
     display: flex;
     flex-wrap: wrap;
