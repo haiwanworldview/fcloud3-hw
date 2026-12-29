@@ -6,7 +6,7 @@ import { useIdentityInfoStore } from '@/utils/globalStores/identityInfo';
 import { useIdentityRoutesJump } from '../Identities/routes/routesJump';
 import { UserType } from '@/models/identities/user';
 import { formatMessageTime } from '@/utils/timeStamp';
-import type { AdminStatusData } from '@/models/etc/adminPanel';
+import type { AdminStatusData, AdminStatusMomentData } from '@/models/etc/adminPanel';
 
 const api = injectApi();
 const pop = injectPop();
@@ -130,6 +130,39 @@ function fmtPct(count: number | undefined): string {
 
 const totals = computed(() => status.value?.Totals);
 const deploy = computed(() => status.value?.Deploy);
+
+// 时刻查询（精确到秒）
+const momentInput = ref('');
+const momentWindow = ref(10);
+const momentData = ref<AdminStatusMomentData | null>(null);
+const momentLoading = ref(false);
+
+async function loadMoment() {
+    momentLoading.value = true;
+    try {
+        const data = await api.etc.adminStatus.moment(momentInput.value, momentWindow.value);
+        momentData.value = data ?? null;
+    } catch (e) {
+        pop.value?.show('时刻查询失败', 'warning');
+    } finally {
+        momentLoading.value = false;
+    }
+}
+
+function fmtSec(raw: string | undefined): string {
+    if (!raw) return '—';
+    const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'));
+    if (Number.isNaN(d.getTime())) return raw;
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ` +
+        `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+
+function fmtMomentPct(count: number | undefined): string {
+    const total = momentData.value?.Totals.RequestCount ?? 0;
+    const c = count ?? 0;
+    if (total <= 0) return '—';
+    return `${(c / total * 100).toFixed(1)}%`;
+}
 </script>
 
 <template>
@@ -183,6 +216,79 @@ const deploy = computed(() => status.value?.Deploy);
                     <div class="statBox"><div class="num">{{ fmtBytes(totals?.TotalBytes) }}</div><div class="label">总流量</div></div>
                     <div class="statBox"><div class="num">{{ totals?.PathCount ?? 0 }}</div><div class="label">访问路径数</div></div>
                 </div>
+            </div>
+
+            <!-- 时刻查询（精确到秒） -->
+            <div class="card">
+                <h2>时刻查询（精确到秒）</h2>
+                <div class="momentBar">
+                    <input type="datetime-local" step="1" v-model="momentInput" class="momentInput" />
+                    <label class="winLabel">前后窗口
+                        <input type="number" min="1" max="300" v-model.number="momentWindow" class="winInput" /> 秒
+                    </label>
+                    <button class="momentBtn" :disabled="momentLoading" @click="loadMoment">查询</button>
+                </div>
+                <div v-if="momentLoading" class="loading">查询中…</div>
+                <div v-else-if="momentData" class="momentResult">
+                    <div class="momentMeta">
+                        查询时刻：{{ fmtSec(momentData.Moment) }}　｜　窗口：{{ fmtSec(momentData.WindowStart) }} ~ {{ fmtSec(momentData.WindowEnd) }}
+                    </div>
+                    <div class="statGrid">
+                        <div class="statBox"><div class="num">{{ momentData.Totals.RequestCount }}</div><div class="label">请求次数</div></div>
+                        <div class="statBox"><div class="num">{{ fmtBytes(momentData.Totals.ReqBytes) }}</div><div class="label">请求流量</div></div>
+                        <div class="statBox"><div class="num">{{ fmtBytes(momentData.Totals.RespBytes) }}</div><div class="label">响应流量</div></div>
+                        <div class="statBox"><div class="num">{{ fmtBytes(momentData.Totals.TotalBytes) }}</div><div class="label">总流量</div></div>
+                        <div class="statBox"><div class="num">{{ momentData.Totals.PathCount }}</div><div class="label">访问路径数</div></div>
+                        <div class="statBox"><div class="num">{{ momentData.Totals.AvgMs }} ms</div><div class="label">平均耗时</div></div>
+                    </div>
+
+                    <h3 class="subTitle">状态码分布</h3>
+                    <div v-if="momentData.StatusCodes.length === 0" class="empty">暂无数据</div>
+                    <table v-else class="tbl">
+                        <thead>
+                            <tr>
+                                <th>状态码</th>
+                                <th class="c-num">发生次数</th>
+                                <th class="c-num">概率</th>
+                                <th class="c-num">流量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="c in momentData.StatusCodes" :key="c.Code">
+                                <td class="c-code">{{ c.Code }}</td>
+                                <td class="c-num">{{ c.Count }}</td>
+                                <td class="c-num">{{ fmtMomentPct(c.Count) }}</td>
+                                <td class="c-num">{{ fmtBytes(c.Bytes) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h3 class="subTitle">请求明细（最多 200 条）</h3>
+                    <div v-if="momentData.Items.length === 0" class="empty">该时刻窗口内暂无请求记录</div>
+                    <table v-else class="tbl">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>方法</th>
+                                <th>路径</th>
+                                <th class="c-num">状态码</th>
+                                <th class="c-num">耗时</th>
+                                <th class="c-num">响应流量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(it, i) in momentData.Items" :key="i">
+                                <td class="c-time">{{ fmtSec(it.Time) }}</td>
+                                <td class="c-method">{{ it.Method }}</td>
+                                <td class="c-path" :title="it.Path">{{ it.Path }}</td>
+                                <td class="c-num">{{ it.StatusCode }}</td>
+                                <td class="c-num">{{ it.ElapsedMs }} ms</td>
+                                <td class="c-num">{{ fmtBytes(it.RespBytes) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-else class="empty">选择时间点（留空为最近一条请求）后查询当时的请求信息</div>
             </div>
 
             <!-- 访问趋势 -->
@@ -436,4 +542,50 @@ const deploy = computed(() => status.value?.Deploy);
 .c-rank { text-align: center; width: 48px; }
 .c-path { color: var(--text-primary); word-break: break-all; }
 .c-code { font-weight: 600; }
+
+.momentBar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.momentInput, .winInput {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    padding: 6px 10px;
+    font-size: 13px;
+}
+.winLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+.winInput { width: 64px; text-align: center; }
+.momentBtn {
+    background: var(--primary);
+    border: 1px solid var(--primary);
+    color: var(--text-on-primary);
+    border-radius: 6px;
+    padding: 6px 16px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.momentBtn:disabled { opacity: .6; cursor: not-allowed; }
+.momentMeta {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+.subTitle {
+    font-size: 14px;
+    margin: 16px 0 10px;
+    color: var(--text-primary);
+}
+.c-time { white-space: nowrap; color: var(--text-secondary); }
+.c-method { white-space: nowrap; color: var(--text-secondary); }
 </style>

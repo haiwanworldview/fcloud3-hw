@@ -125,6 +125,88 @@ namespace FCloud3.Services.Sys
                 StatusCodes = statusCodes,
             };
         }
+
+        /// <summary>
+        /// 按精确到秒的时间点查询当时信息：以该时刻为中心、前后各 windowSeconds 秒为窗口，
+        /// 返回窗口内汇总、状态码分布、路径排名与逐条请求明细。moment 为空时取最近一条请求时刻。
+        /// </summary>
+        public MomentDto GetAtMoment(string? moment, int? windowSeconds)
+        {
+            var window = Math.Clamp(windowSeconds ?? 10, 1, 300);
+            DateTime? last = _repo.LastCreated();
+            DateTime momentTime;
+            if (!string.IsNullOrWhiteSpace(moment) && DateTime.TryParse(moment, out var parsed))
+                momentTime = parsed;
+            else
+                momentTime = last ?? DateTime.Now;
+
+            var start = momentTime.AddSeconds(-window);
+            var end = momentTime.AddSeconds(window);
+            var records = _repo.InWindow(start, end).OrderBy(x => x.Created).ToList();
+
+            long reqBytes = records.Sum(x => x.ReqBytes);
+            long respBytes = records.Sum(x => x.RespBytes);
+            var pathCount = records.Select(x => x.Path).Distinct().Count();
+            var avgMs = records.Count > 0 ? (int)Math.Round(records.Average(x => x.ElapsedMs)) : 0;
+
+            var statusCodes = records
+                .GroupBy(x => x.StatusCode)
+                .Select(g => new StatusCodeItem
+                {
+                    Code = g.Key,
+                    Count = g.Count(),
+                    Bytes = g.Sum(x => x.RespBytes),
+                })
+                .OrderByDescending(x => x.Count)
+                .ToList();
+
+            var topPaths = records
+                .GroupBy(x => x.Path)
+                .Select(g => new PathRankItem
+                {
+                    Path = g.Key,
+                    Count = g.Count(),
+                    Bytes = g.Sum(x => x.RespBytes),
+                    AvgMs = g.Count() > 0 ? (int)Math.Round(g.Average(x => x.ElapsedMs)) : 0,
+                })
+                .OrderByDescending(x => x.Count)
+                .Take(30)
+                .ToList();
+
+            var items = records
+                .OrderByDescending(x => x.Created)
+                .Take(200)
+                .Select(x => new MomentItem
+                {
+                    Time = x.Created,
+                    Method = x.Method,
+                    Path = x.Path,
+                    StatusCode = x.StatusCode,
+                    ElapsedMs = x.ElapsedMs,
+                    RespBytes = x.RespBytes,
+                })
+                .ToList();
+
+            return new MomentDto
+            {
+                Moment = momentTime,
+                WindowStart = start,
+                WindowEnd = end,
+                WindowSeconds = window,
+                Totals = new MomentTotals
+                {
+                    RequestCount = records.Count,
+                    ReqBytes = reqBytes,
+                    RespBytes = respBytes,
+                    TotalBytes = reqBytes + respBytes,
+                    PathCount = pathCount,
+                    AvgMs = avgMs,
+                },
+                StatusCodes = statusCodes,
+                TopPaths = topPaths,
+                Items = items,
+            };
+        }
     }
 
     public class TrafficStatusDto
@@ -173,5 +255,37 @@ namespace FCloud3.Services.Sys
         public int Code { get; set; }
         public int Count { get; set; }
         public long Bytes { get; set; }
+    }
+
+    public class MomentDto
+    {
+        public DateTime Moment { get; set; }
+        public DateTime WindowStart { get; set; }
+        public DateTime WindowEnd { get; set; }
+        public int WindowSeconds { get; set; }
+        public MomentTotals Totals { get; set; } = new();
+        public List<StatusCodeItem> StatusCodes { get; set; } = new();
+        public List<PathRankItem> TopPaths { get; set; } = new();
+        public List<MomentItem> Items { get; set; } = new();
+    }
+
+    public class MomentTotals
+    {
+        public int RequestCount { get; set; }
+        public long ReqBytes { get; set; }
+        public long RespBytes { get; set; }
+        public long TotalBytes { get; set; }
+        public int PathCount { get; set; }
+        public int AvgMs { get; set; }
+    }
+
+    public class MomentItem
+    {
+        public DateTime Time { get; set; }
+        public string Method { get; set; } = "";
+        public string Path { get; set; } = "";
+        public int StatusCode { get; set; }
+        public int ElapsedMs { get; set; }
+        public long RespBytes { get; set; }
     }
 }

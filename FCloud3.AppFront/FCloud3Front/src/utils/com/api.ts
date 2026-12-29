@@ -36,7 +36,7 @@ import { WikiRecommendModel } from '@/models/wikiParsing/wikiRecommend';
 import { WikiCenteredHomePage } from '@/models/etc/wikiCenteredHomePage';
 import { DailyNews, DailyNewsSaveRequest, DailyNewsImageItem } from '@/models/etc/dailyNews';
 import { SiteStatistics, SiteVisitCount } from '@/models/etc/siteStatistics';
-import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, HumanVerificationPreset, HumanVerificationOverride, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem, AdminStatusData } from '@/models/etc/adminPanel';
+import { SiteAnnouncementData, AdminUserDetail, AdminGroupDetail, AdminWikiDetail, AdminMaterialDetail, LoginRestrictionItem, IssueItem, DailyLogItem, AdminFileDetail, InviteCodeItem, HumanVerificationFailureItem, HumanVerificationSettingData, HumanVerificationPreset, HumanVerificationOverride, EmailSettingsData, AdminChatLogResult, AdminQueryLinkTarget, AdminQuerySearchItem, AdminStatusData, AdminStatusMomentData } from '@/models/etc/adminPanel';
 import { WikiDisplayInfo } from '@/models/wikiParsing/wikiDisplayInfo';
 import { WikiContentSearchResult } from '@/models/etc/wikiContentSearchResult';
 import { MyWikisOverallResp } from '@/models/etc/myWikisOverall';
@@ -2179,6 +2179,12 @@ export class Api{
                     return resp.data as { level:number, updated:string, updatedByName:string }
                 }
                 return { level: 0, updated: "", updatedByName: "" }
+            },
+            moment: async(moment:string, window:number)=>{
+                const resp = await this.httpClient.request("/api/AdminStatus/AtMoment", "get", {moment, window})
+                if(resp.success){
+                    return resp.data as AdminStatusMomentData
+                }
             },
             saveAccess: async(level:number, verifyPwd:string)=>{
                 const resp = await this.httpClient.request(

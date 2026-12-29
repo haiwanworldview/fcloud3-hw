@@ -33,7 +33,7 @@
     .gate { max-width: 380px; margin: 8vh auto 0; }
     label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
     input[type="text"], input[type="email"], input[type="password"], input[type="number"],
-    input[type="date"], select, textarea {
+    input[type="date"], input[type="datetime-local"], select, textarea {
       width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
       font-size: 15px; outline: none; background: #fff; color: var(--text);
       font-family: inherit;
@@ -306,9 +306,46 @@
             </select>
           </div>
           <div id="statusBody"><p class="muted">加载中…</p></div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <h2>时刻查询（精确到秒）</h2>
+          <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;">
+            <input type="datetime-local" id="momentTime" step="1" style="max-width:240px;">
+            <label class="muted">前后窗口 <input type="number" id="momentWindow" min="1" max="300" value="10" style="width:64px;text-align:center;"> 秒</label>
+            <button id="momentBtn" class="btn">查询</button>
+          </div>
+          <div id="momentBody" style="margin-top:12px;"><p class="muted">时间留空为最近一条请求，查询当时的请求信息</p></div>
         </div>`;
       $("#statusRange").onchange = () => loadStatus();
+      $("#momentBtn").onclick = () => loadMoment();
       await loadStatus();
+    }
+    async function loadMoment() {
+      const moment = $("#momentTime").value;
+      const win = $("#momentWindow").value || 10;
+      const body = $("#momentBody");
+      body.innerHTML = `<p class="muted">查询中…</p>`;
+      const { status, body: res } = await proxyGet("AdminStatus/AtMoment", { moment, window: win });
+      if (status !== 200 || res.success === false) {
+        body.innerHTML = `<p class="msg err">${esc(res.errmsg || "时刻查询失败")}</p>`;
+        return;
+      }
+      const d = res.data || res;
+      const t = d.totals || {};
+      const codes = (d.statusCodes || []).map(x =>
+        `<tr><td>${x.code}</td><td>${x.count}</td><td>${fmtBytes(x.bytes)}</td></tr>`).join("");
+      const items = (d.items || []).map(x =>
+        `<tr><td>${esc(new Date(x.time).toLocaleString())}</td><td>${esc(x.method)}</td><td>${esc(x.path)}</td><td>${x.statusCode}</td><td>${x.elapsedMs} ms</td><td>${fmtBytes(x.respBytes)}</td></tr>`).join("");
+      body.innerHTML = `
+        <div class="muted" style="margin-bottom:10px;">窗口：${esc(new Date(d.windowStart).toLocaleString())} ~ ${esc(new Date(d.windowEnd).toLocaleString())}</div>
+        <div class="grid">
+          <div class="kv"><div><b>请求次数：</b>${t.requestCount ?? 0}</div><div><b>访问路径数：</b>${t.pathCount ?? 0}</div></div>
+          <div class="kv"><div><b>总流量：</b>${fmtBytes(t.totalBytes)}</div><div><b>平均耗时：</b>${t.avgMs ?? 0} ms</div></div>
+        </div>
+        <h2 style="margin-top:16px;">状态码分布</h2>
+        <table><thead><tr><th>状态码</th><th>次数</th><th>流量</th></tr></thead><tbody>${codes || '<tr><td colspan="3" class="muted">暂无数据</td></tr>'}</tbody></table>
+        <h2 style="margin-top:16px;">请求明细（最多 200 条）</h2>
+        <table><thead><tr><th>时间</th><th>方法</th><th>路径</th><th>状态码</th><th>耗时</th><th>响应流量</th></tr></thead><tbody>${items || '<tr><td colspan="6" class="muted">该时刻窗口内暂无请求记录</td></tr>'}</tbody></table>`;
     }
     async function loadStatus() {
       const range = $("#statusRange").value;

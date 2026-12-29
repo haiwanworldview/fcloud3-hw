@@ -37,5 +37,20 @@ namespace FCloud3.Repos.Sys
                 q = q.Where(x => x.Created >= start.Value);
             return q;
         }
+
+        /// <summary>精确时间窗：Created ∈ [start, end)。</summary>
+        public IQueryable<TrafficRecord> InWindow(DateTime start, DateTime end)
+        {
+            return ctx.TrafficRecords
+                .Where(x => !x.Deleted && x.Created >= start && x.Created < end);
+        }
+
+        /// <summary>最近一条请求的时间（无记录时返回 null）。</summary>
+        public DateTime? LastCreated()
+        {
+            var q = ctx.TrafficRecords.Where(x => !x.Deleted);
+            if (!q.Any()) return null;
+            return q.Max(x => x.Created);
+        }
     }
 }

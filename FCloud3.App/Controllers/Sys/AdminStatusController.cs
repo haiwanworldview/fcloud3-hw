@@ -31,6 +31,15 @@ namespace FCloud3.App.Controllers.Sys
             return this.ApiResp(result);
         }
 
+        /// <summary>按精确到秒的时间点查询当时的请求信息（moment 格式 yyyy-MM-ddTHH:mm:ss，可空表示最近一条）。</summary>
+        public IActionResult AtMoment(string? moment, int? window)
+        {
+            if (!AdminStatusAccessService.IsAllowed(_userInfo.Id, _userInfo.Type))
+                return this.ApiFailedResp("无权访问站点状态");
+            var result = statService.GetAtMoment(moment, window);
+            return this.ApiResp(result);
+        }
+
         /// <summary>调整状态页开放级别（仅管理及以上，需高危确认）。</summary>
         [Authorize]
         [UserTypeRestricted(UserType.Admin)]

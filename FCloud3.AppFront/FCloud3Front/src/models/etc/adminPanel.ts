@@ -302,3 +302,32 @@ export interface AdminStatusData{
     TopPaths:AdminStatusPathRank[]
     StatusCodes:AdminStatusCode[]
 }
+
+export interface AdminStatusMomentTotals{
+    RequestCount:number
+    ReqBytes:number
+    RespBytes:number
+    TotalBytes:number
+    PathCount:number
+    AvgMs:number
+}
+
+export interface AdminStatusMomentItem{
+    Time:string
+    Method:string
+    Path:string
+    StatusCode:number
+    ElapsedMs:number
+    RespBytes:number
+}
+
+export interface AdminStatusMomentData{
+    Moment:string
+    WindowStart:string
+    WindowEnd:string
+    WindowSeconds:number
+    Totals:AdminStatusMomentTotals
+    StatusCodes:AdminStatusCode[]
+    TopPaths:AdminStatusPathRank[]
+    Items:AdminStatusMomentItem[]
+}
