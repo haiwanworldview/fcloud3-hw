@@ -227,6 +227,7 @@ onBeforeUnmount(()=>{
                 <button class="ok" @click="send">发送</button>
                 <button class="cancel" @click="wantWrite=false">取消</button></div>
             </div>
+            <div v-if="wantWrite" class="replyTip">输入 <span class="key">/</span> 呼出功能面板，输入 <span class="key">@</span> 提醒成员</div>
         </div>
         <div class="replies" v-show="!needFold || foldOpened">
             <CommentItem v-for="r in c.Replies" :c="r" :siblings="c.Replies" :objType="objType" :objId="objId" @needLoad="emits('needLoad')"></CommentItem>
@@ -333,6 +334,20 @@ onBeforeUnmount(()=>{
     justify-content: center;
     input{
         height: 28px;
+    }
+}
+.replyTip{
+    margin-top: 4px;
+    font-size: 12px;
+    color: #94a3b8;
+    .key{
+        display: inline-block;
+        padding: 0 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background-color: #f1f5f9;
+        color: #475569;
+        font-size: 11px;
     }
 }
 .replies{

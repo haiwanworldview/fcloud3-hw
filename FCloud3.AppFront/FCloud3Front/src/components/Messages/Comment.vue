@@ -82,6 +82,7 @@ onMounted(async ()=>{
             <MentionInput v-model="writing" placeholder="评论该词条(256字以内，可输入@提醒成员)" @enter="send"></MentionInput>
             <button class="ok" @click="send">发送</button>
         </div>
+        <div class="inputTip">输入 <span class="key">/</span> 呼出功能面板，输入 <span class="key">@</span> 提醒成员</div>
     </div>
     <div v-else class="give needLogin">
         请<span @click="goToLogin">登录</span>后发表您的评论
@@ -117,6 +118,20 @@ onMounted(async ()=>{
         padding: 4px;
         box-sizing: border-box;
         flex-grow: 1;
+    }
+}
+.inputTip{
+    margin-top: 6px;
+    font-size: 12px;
+    color: #94a3b8;
+    .key{
+        display: inline-block;
+        padding: 0 5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background-color: #f1f5f9;
+        color: #475569;
+        font-size: 11px;
     }
 }
 .rates{
